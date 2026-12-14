@@ -52,6 +52,8 @@ export class HomeScene extends BaseScene {
     this.glowSpots = [];
     this.leafTimer = 0;
     this.moteTimer = 0;
+    this.waterGlints = [];
+    this.smokeTimer = 0;
     this.enterArea('island', { x: 368, y: 284 });
   }
 
@@ -152,6 +154,7 @@ export class HomeScene extends BaseScene {
     this.addIslandInteractions();
     this.addCritters();
     this.makeFireflies();
+    this.makeWaterGlints();
 
     const rnd = seeded(hashInt(9281));
     for (let i = 0; i < 26; i++) {
@@ -173,7 +176,8 @@ export class HomeScene extends BaseScene {
 
   addIslandDecor() {
     const deco = (sprite, x, y, scale = 1, alpha = 1) => {
-      this.mapDecor.push({ sprite, x, y, scale, alpha, sortY: y });
+      const sway = /flower|daisy|sunflower|rose/.test(sprite);
+      this.mapDecor.push({ sprite, x, y, scale, alpha, sortY: y, sway, swayAmp: 0.9 });
     };
     // flores, setos y piedras
     const rnd = seeded(441);
@@ -199,6 +203,54 @@ export class HomeScene extends BaseScene {
     this.mapDecor.push({ sprite: 'objects/bridge.png', x: 368, y: 520, scale: 1, sortY: 518 });
     // caminito de piedras hacia la tienda
     for (let i = 0; i < 4; i++) deco('objects/biome/pebble.png', 252 + i * 30, 258 + (i % 2) * 8, 1, 0.9);
+
+    // matas de hierba pixelada que se mecen al pasar (sprites cacheados)
+    let gseed = 90210;
+    const grnd = () => {
+      gseed = (gseed * 1664525 + 1013904223) >>> 0;
+      return gseed / 4294967296;
+    };
+    for (let i = 0; i < 42; i++) {
+      const x = 48 + grnd() * (IW - 96);
+      const y = 62 + grnd() * (IH - 110);
+      if (!this.pointOnLand(x, y)) continue;
+      if (this.isPath(Math.floor(x / 16), Math.floor(y / 16))) continue;
+      if (x > GARDEN.left - 16 && x < GARDEN.right + 16 && y > GARDEN.top - 16 && y < GARDEN.bottom + 34) continue;
+      if (x > 300 && x < 450 && y > 140 && y < 260) continue;
+      const variant = Math.floor(grnd() * 8);
+      const img = this.grassSprite(variant);
+      this.mapDecor.push({
+        x, y, sortY: y - 1, sway: true, swayAmp: 1.15,
+        draw: (ctx) => {
+          ctx.drawImage(img, Math.round(x) - 5, Math.round(y) - 8);
+        },
+      });
+    }
+  }
+
+  grassSprite(variant) {
+    if (!this._grassCache) this._grassCache = new Map();
+    const hit = this._grassCache.get(variant);
+    if (hit) return hit;
+    const { canvas, ctx } = makeCanvas(11, 9);
+    const dark = variant % 2 ? '#4f7242' : '#5d8248';
+    const tone = variant % 3 ? '#6f9a55' : '#86ae63';
+    const blades = 3 + (variant % 3);
+    for (let b = 0; b < blades; b++) {
+      const ox = 2 + b * 2 + (variant % 2);
+      const h = 3 + ((b + variant) % 3);
+      ctx.fillStyle = dark;
+      ctx.fillRect(ox, 8 - h, 1, h);
+    }
+    for (let b = 0; b < blades; b += 2) {
+      const ox = 2 + b * 2 + (variant % 2);
+      ctx.fillStyle = tone;
+      ctx.fillRect(ox, 5 - (b % 2), 1, 4);
+    }
+    ctx.fillStyle = '#a8c48a';
+    ctx.fillRect(1 + (variant % 3), 3, 1, 2);
+    this._grassCache.set(variant, canvas);
+    return canvas;
   }
 
   addTree(x, y, kind = 'tree-large', scale = 1) {
@@ -461,6 +513,7 @@ export class HomeScene extends BaseScene {
     }
     this.critterCooldowns.set(index, now + 45000);
     Save.addCoins(1);
+    Save.missionProgress('greet');
     this.particles.hearts(c.x, c.y - 10);
     this.particles.float(c.x, c.y - 24, '+1', '#f2ce6b');
     sfx.pet();
@@ -900,6 +953,22 @@ export class HomeScene extends BaseScene {
     }));
   }
 
+  makeWaterGlints() {
+    const rnd = seeded(7713);
+    this.waterGlints = [];
+    for (let i = 0; i < 150; i++) {
+      const x = 8 + rnd() * (IW - 16);
+      const y = 8 + rnd() * (IH - 16);
+      const tx = Math.floor(x / 16);
+      const ty = Math.floor(y / 16);
+      if (this.isWalkableTile(tx, ty)) continue;
+      this.waterGlints.push({
+        x, y, phase: rnd() * Math.PI * 2, speed: 0.8 + rnd() * 1.8,
+        size: rnd() > 0.82 ? 2 : 1,
+      });
+    }
+  }
+
   updateExtra(dt) {
     // gallinitas
     for (const ch of this.chickens) {
@@ -958,9 +1027,16 @@ export class HomeScene extends BaseScene {
       if (this.chestObj) this.chestObj.sprite = Save.chestReady() || this.chestAnim > 0 ? 'objects/chest-open.png' : 'objects/chest-closed.png';
       if (!this._smokeT) this._smokeT = 0;
       this._smokeT += dt;
-      if (this._smokeT > 0.5) {
+      if (this._smokeT > 0.55) {
         this._smokeT = 0;
-        this.particles.spawnBurst('dust', this.cabinSmoke.x, this.cabinSmoke.y, { count: 1, speedMin: 2, speedMax: 5, ttlMin: 1.2, ttlMax: 2, gravity: -8, color: 'rgba(220,215,200,0.6)', size: 2 });
+        // humo pixelado de la chimenea de la cabaña
+        this.particles.smoke(this.cabinSmoke.x + rand(-2, 2), this.cabinSmoke.y - 2, 1);
+        if (Math.random() < 0.55) {
+          this.particles.spawnBurst('mote', this.cabinSmoke.x + rand(-8, 8), this.cabinSmoke.y - rand(10, 26), {
+            count: 1, speedMin: 1, speedMax: 3, ttlMin: 1.4, ttlMax: 2.4, gravity: -2,
+            color: 'rgba(255,214,150,.4)',
+          });
+        }
       }
       // hojas cayendo y polvo dorado flotando sobre la isla
       this.leafTimer += dt;
@@ -1012,9 +1088,30 @@ export class HomeScene extends BaseScene {
 
   drawForeground(ctx) {
     if (this.area === 'island') {
+      // destellos de agua animada alrededor de la isla
+      const night = this.cycle?.night || 0;
+      for (const g of this.waterGlints) {
+        const tw = Math.sin(this.time * g.speed + g.phase);
+        if (tw < 0.45) continue;
+        const a = (tw - 0.45) / 0.55;
+        const x = Math.round(g.x + Math.sin(this.time * 0.7 + g.phase) * 1.5);
+        const y = Math.round(g.y);
+        ctx.save();
+        ctx.globalAlpha = a * (0.42 + 0.24 * (1 - night));
+        ctx.fillStyle = night > 0.55 ? '#bfe6ff' : '#efffe2';
+        ctx.fillRect(x, y, g.size, g.size);
+        if (g.size > 1 || a > 0.82) {
+          ctx.globalAlpha *= 0.55;
+          ctx.fillRect(x - 1, y, 1, 1);
+          ctx.fillRect(x + g.size, y, 1, 1);
+          ctx.fillRect(x, y - 1, 1, 1);
+          ctx.fillRect(x, y + g.size, 1, 1);
+        }
+        ctx.restore();
+      }
       // luciérnagas
       for (const f of this.fireflies) {
-        const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.time * f.speed * 2 + f.phase));
+        const a = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.time * f.speed * 2 + f.phase))) * (0.45 + 0.55 * (this.cycle?.night || 0.5));
         const x = Math.round(f.x + Math.sin(this.time * f.speed + f.phase) * 8);
         const y = Math.round(f.y + Math.cos(this.time * f.speed * 0.7 + f.phase) * 5);
         ctx.save();
@@ -1056,6 +1153,37 @@ export class HomeScene extends BaseScene {
     ctx.fillRect(0, 0, this.w, this.h);
     ctx.restore();
     this.drawPlacementGhost(ctx);
+  }
+
+  drawNightLights(ctx, night) {
+    if (night <= 0.02) return;
+    const a = Math.min(1, night * 1.15);
+    // ventanas iluminadas de la cabaña
+    drawGlow(ctx, 356, 186, 20, '255,201,108', 0.2 * a, this.time);
+    drawGlow(ctx, 382, 186, 20, '255,201,108', 0.2 * a, this.time);
+    ctx.save();
+    ctx.globalAlpha = 0.55 * a;
+    ctx.fillStyle = '#ffd98a';
+    ctx.fillRect(352, 181, 8, 7);
+    ctx.fillRect(379, 181, 8, 7);
+    ctx.fillStyle = '#b98a2f';
+    ctx.fillRect(355, 181, 1, 7);
+    ctx.fillRect(382, 181, 1, 7);
+    ctx.restore();
+    // antorchas, cristales y faroles más vivos de noche
+    for (const g of this.glowSpots) {
+      drawGlow(ctx, g.x, g.y, g.r * 1.25, g.color || '255,196,100', (g.alpha ?? 0.16) * (0.7 + a * 0.9), this.time);
+    }
+    // reflejos de las luciérnagas sobre el agua
+    for (const f of this.fireflies.slice(0, 14)) {
+      const x = Math.round(f.x + Math.sin(this.time * f.speed + f.phase) * 8);
+      const y = Math.round(f.y + Math.cos(this.time * f.speed * 0.7 + f.phase) * 5);
+      ctx.save();
+      ctx.globalAlpha = 0.5 * a * (0.5 + 0.5 * Math.sin(this.time * 2 + f.phase));
+      ctx.fillStyle = '#ffe9a6';
+      ctx.fillRect(x, y, 1, 1);
+      ctx.restore();
+    }
   }
 
   drawPlacementGhost(ctx) {

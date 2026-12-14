@@ -122,6 +122,7 @@
           </div>
           <div class="menu-links">
             <button id="how-to-btn" class="link-btn" type="button">Cómo se juega</button>
+            <button id="missions-link" class="link-btn" type="button">Misiones diarias</button>
             <button id="credits-btn" class="link-btn" type="button">Créditos y licencias</button>
             <span id="server-pill" class="server-pill">Servidor local</span>
           </div>
@@ -178,6 +179,7 @@
             <span id="zone-kicker" class="zone-kicker">Zona 1</span>
             <h2 id="zone-name">Mi Mundito</h2>
             <span id="zone-sub" class="zone-sub">Isla de Trigo</span>
+            <span id="cycle-chip" class="cycle-chip" data-phase="día">☀ Día</span>
           </div>
 
           <div id="room-plaque" class="room-plaque hidden">
@@ -202,6 +204,13 @@
             <button id="players-btn" class="icon-btn hidden" type="button" aria-label="Ver jugadores">
               <span class="people-icon" aria-hidden="true"><i></i><i></i></span>
               <span id="players-count" class="badge-count">1</span>
+            </button>
+            <button id="missions-btn" class="icon-btn missions-btn" type="button" aria-label="Misiones diarias">
+              <span class="quest-icon" aria-hidden="true">▤</span>
+              <span id="missions-count" class="badge-count hidden">0</span>
+            </button>
+            <button id="sound-btn" class="icon-btn sound-btn" type="button" aria-label="Silenciar sonido" data-sound="on">
+              <span class="sound-icon" aria-hidden="true">♫</span>
             </button>
             <button id="menu-btn" class="icon-btn" type="button" aria-label="Menú">
               <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -256,6 +265,8 @@
             <button type="button" id="chat-close" class="chat-close" aria-label="Cerrar chat">×</button>
           </form>
         </div>
+
+        <div id="emote-bar" class="emote-bar hidden" role="toolbar" aria-label="Emotes rápidos"></div>
 
         <div id="zone-banner" class="zone-banner hidden" role="status">
           <span id="zone-banner-kicker"></span>

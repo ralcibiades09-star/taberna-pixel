@@ -1,8 +1,9 @@
-import { clamp, dist, lerp, rand } from '../core/utils.js';
+import { clamp, dist, lerp, rand, seeded } from '../core/utils.js';
 import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
+import { AmbientCycle, starField } from '../core/daycycle.js';
 import { Particles } from './particles.js';
-import { animFrame, drawCharacter, drawPet, drawCritter, nameTag, speechBubble, pixelShadow } from './sprites.js';
+import { animFrame, drawCharacter, drawPet, drawCritter, nameTag, speechBubble, pixelShadow, drawEmote } from './sprites.js';
 
 export class BaseScene {
   constructor(app, opts = {}) {
@@ -34,6 +35,10 @@ export class BaseScene {
     this.bubbles = new Map();
     this.mapDecor = [];
     this.snow = null;
+    this.emotes = new Map();
+    this.cycle = new AmbientCycle({ period: 180, start: 0.33 });
+    this.stars = starField(1949, 36);
+    this._cycleLabel = '';
   }
 
   get canvas() { return this.app.canvas; }
@@ -311,6 +316,7 @@ export class BaseScene {
     }
     Save.markPet();
     const res = Save.addPetXp(5, 'pet');
+    Save.missionProgress('pet');
     this.particles.hearts(this.pet.x, this.pet.y - 12);
     this.particles.float(this.pet.x, this.pet.y - 28, '+5 ♥', '#e97d8c');
     sfx.pet();
@@ -328,6 +334,7 @@ export class BaseScene {
     }
     const levelBefore = Save.petLevel();
     const res = Save.addPetXp(18, 'feed');
+    Save.missionProgress('feed');
     this.particles.hearts(this.pet.x, this.pet.y - 12);
     this.particles.sparkle(this.pet.x, this.pet.y - 20, '#f2ce6b', 8);
     this.particles.float(this.pet.x, this.pet.y - 30, '+18 ♥', '#f2ce6b');
@@ -356,6 +363,7 @@ export class BaseScene {
     if (!Save.takeItem(foodId, 1)) return false;
     const levelBefore = Save.petLevel();
     const res = Save.addPetXp(food.hearts || 8, 'feed');
+    Save.missionProgress('feed');
     this.particles.hearts(this.pet.x, this.pet.y - 12);
     this.particles.sparkle(this.pet.x, this.pet.y - 22, '#f2ce6b', 10);
     this.particles.float(this.pet.x, this.pet.y - 32, `+${res.gained} ♥`, '#e97d8c');
@@ -448,15 +456,104 @@ export class BaseScene {
   }
 
   drawDecor(ctx, d) {
-    if (d.draw) { d.draw(ctx, this); return; }
-    const img = this.assets.img(d.sprite);
-    if (!img) return;
-    const scale = d.scale ?? 1;
+    const sway = this.swayOffset(d);
     ctx.save();
+    if (sway) ctx.translate(sway, 0);
+    if (d.draw) { d.draw(ctx, this); ctx.restore(); return; }
+    const img = this.assets.img(d.sprite);
+    if (!img) { ctx.restore(); return; }
+    const scale = d.scale ?? 1;
     if (d.alpha != null) ctx.globalAlpha = d.alpha;
     ctx.drawImage(img, Math.round(d.x - (img.width * scale) / 2), Math.round(d.y - img.height * scale), img.width * scale, img.height * scale);
     ctx.restore();
   }
+
+  /** Desplazamiento pixelado de hierba/flores al paso del personaje o mascota. */
+  swayOffset(d) {
+    if (!d.sway) return 0;
+    const near = Math.min(dist(d.x, d.y, this.player.x, this.player.y), dist(d.x, d.y, this.pet.x, this.pet.y));
+    const influence = clamp(1 - near / 48, 0, 1);
+    const breeze = Math.sin(this.time * 2.1 + d.x * 0.13 + d.y * 0.07) * (d.swayAmp ?? 1) * 0.55;
+    const push = influence > 0.01 ? Math.sign((this.player.x - d.x) || 1) * influence * 1.9 : 0;
+    return Math.round(breeze + push);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Emotes                                                             */
+  /* ------------------------------------------------------------------ */
+  showEmote(id, emote) {
+    if (!id || !emote) return;
+    this.emotes.set(id, { emote, ts: performance.now() / 1000 });
+    if (this.emotes.size > 16) {
+      const first = this.emotes.keys().next().value;
+      if (first !== id) this.emotes.delete(first);
+    }
+  }
+
+  emoteTargets() {
+    return [{ id: 'you', x: this.player.x, y: this.player.y - 46 }];
+  }
+
+  drawEmotes(ctx) {
+    const now = performance.now() / 1000;
+    const targets = this.emoteTargets();
+    for (const [id, e] of [...this.emotes.entries()]) {
+      const age = now - e.ts;
+      if (age > 2.5) { this.emotes.delete(id); continue; }
+      const target = targets.find((t) => t.id === id);
+      if (!target) continue;
+      const pop = age < 0.18 ? 0.55 + (age / 0.18) * 0.45 : 1;
+      const rise = Math.min(14, age * 12);
+      const bob = Math.sin(age * 7 + target.x * 0.1) * 1.2;
+      const alpha = age > 1.9 ? Math.max(0, 1 - (age - 1.9) / 0.6) : 1;
+      drawEmote(ctx, e.emote, target.x, target.y - rise + bob, pop, alpha, age);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Ciclo día / atardecer / noche                                      */
+  /* ------------------------------------------------------------------ */
+  drawAmbient(ctx) {
+    const cycle = this.cycle;
+    if (!cycle) return;
+    if (cycle.sunset > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = 0.1 * cycle.sunset;
+      ctx.fillStyle = '#ff9a3c';
+      ctx.fillRect(0, 0, this.w, this.h);
+      ctx.globalAlpha = 0.06 * cycle.sunset;
+      ctx.fillStyle = '#ffcf6b';
+      ctx.fillRect(0, 0, this.w, this.h * 0.46);
+      ctx.restore();
+    }
+    if (cycle.night > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = 0.42 * cycle.night;
+      ctx.fillStyle = '#111a3c';
+      ctx.fillRect(0, 0, this.w, this.h);
+      // estrellas pixeladas
+      ctx.globalAlpha = 0.75 * cycle.night;
+      for (const s of this.stars) {
+        const twinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(this.time * s.speed + s.phase));
+        ctx.globalAlpha = 0.7 * cycle.night * twinkle;
+        ctx.fillStyle = s.size > 1 ? '#fff3c9' : '#dce7ff';
+        ctx.fillRect(Math.round(s.x * this.w), Math.round(s.y * this.h), s.size, s.size);
+        if (s.size > 1 && twinkle > 0.82) {
+          ctx.fillRect(Math.round(s.x * this.w) - 1, Math.round(s.y * this.h), 1, 1);
+          ctx.fillRect(Math.round(s.x * this.w) + 2, Math.round(s.y * this.h), 1, 1);
+        }
+      }
+      ctx.restore();
+    }
+    this.drawNightLights?.(ctx, cycle.night, cycle.sunset);
+  }
+
+  drawNightLights() {}
+
+  setCycle(normalized) {
+    this.cycle?.set(normalized);
+  }
+
 
   drawPetSprite(ctx, petX, petY, dir, moving, animT, bubble, name, level, isLocal) {
     const def = this.assets.pet(Save.data.profile?.pet || 'cat-orange-0');
@@ -527,10 +624,15 @@ export class BaseScene {
     for (const item of list) item.draw(ctx);
 
     this.drawForeground?.(ctx);
+    this.drawAmbient(ctx);
     this.particles.draw(ctx);
     this.drawOverlays?.(ctx);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  drawOverlays(ctx) {
+    this.drawEmotes(ctx);
   }
 
   drawPlayer(ctx) {
@@ -553,6 +655,7 @@ export class BaseScene {
 
   update(dt) {
     this.time += dt;
+    this.cycle?.update(dt);
     this.particles.update(dt);
     if (!this.paused) {
       this.updateMovement(dt);
@@ -568,6 +671,10 @@ export class BaseScene {
 
   updateHUD() {
     this.app.ui.tickNearby?.(this);
+    if (this.cycle && this.cycle.label !== this._cycleLabel) {
+      this._cycleLabel = this.cycle.label;
+      this.app.ui.setCycle?.(this.cycle.label, this.cycle.icon);
+    }
   }
 
   destroy() {}

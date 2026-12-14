@@ -1,7 +1,7 @@
 import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
 import { escapeHTML, formatCoins, cssUrl } from '../core/utils.js';
-import { drawCharacter, drawPet } from '../game/sprites.js';
+import { drawCharacter, drawPet, drawEmote, EMOTES } from '../game/sprites.js';
 
 const PET_BLURB = {
   cat: 'Ronronea cuando le rascas la barbilla.',
@@ -35,6 +35,7 @@ export class UI {
       'joystick', 'joystick-knob', 'key-hint', 'chat-bar', 'chat-log', 'chat-input', 'chat-form', 'chat-close',
       'toast-layer', 'invite-layer', 'modal-layer', 'minigame-layer', 'zone-banner', 'zone-banner-kicker',
       'zone-banner-title', 'zone-banner-sub', 'room-banner', 'game-canvas',
+      'missions-btn', 'missions-count', 'missions-link', 'sound-btn', 'emote-bar', 'cycle-chip',
     ];
     for (const id of ids) this.el[id] = document.getElementById(id);
     this.el.zoneBannerTimer = null;
@@ -74,6 +75,64 @@ export class UI {
     el['modal-layer'].addEventListener('click', (e) => {
       if (e.target === el['modal-layer']) this.closeModal();
     });
+    el['missions-btn']?.addEventListener('click', () => { sfx.open(); this.openMissions(); });
+    el['missions-link']?.addEventListener('click', () => { sfx.open(); this.openMissions(); });
+    el['sound-btn']?.addEventListener('click', () => {
+      const muted = Save.toggleMute();
+      this.app.setMuted(muted);
+      this.syncSound();
+      this.toast(muted ? 'Música y efectos apagados.' : 'Música de taberna encendida.', muted ? 'info' : 'good');
+    });
+    this.buildEmoteBar();
+    this.syncSound();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Emotes rápidos                                                     */
+  /* ------------------------------------------------------------------ */
+  buildEmoteBar() {
+    const bar = this.el['emote-bar'];
+    if (!bar || bar.dataset.built) return;
+    bar.dataset.built = '1';
+    bar.innerHTML = EMOTES.map((e, i) => `
+      <button class="emote-btn" type="button" data-emote="${e.id}" title="${escapeHTML(e.name)} · tecla ${i + 1}" aria-label="Emote ${escapeHTML(e.name)}">
+        <canvas width="26" height="26" aria-hidden="true"></canvas>
+      </button>
+    `).join('');
+    bar.querySelectorAll('canvas').forEach((canvas, i) => {
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      drawEmote(ctx, EMOTES[i].id, 13, 13, 1.25, 1, 0);
+    });
+    bar.querySelectorAll('[data-emote]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.app.sendEmote(btn.dataset.emote);
+      });
+    });
+  }
+
+  setEmoteUI(enabled) {
+    this.el['emote-bar']?.classList.toggle('hidden', !enabled);
+  }
+
+  syncSound() {
+    const btn = this.el['sound-btn'];
+    if (!btn) return;
+    const muted = !!Save.data.muted;
+    btn.classList.toggle('muted', muted);
+    btn.setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar sonido');
+    btn.title = muted ? 'Activar sonido' : 'Silenciar sonido';
+    btn.innerHTML = `<span class="sound-icon" aria-hidden="true">${muted ? '♪' : '♫'}</span>`;
+    btn.dataset.sound = muted ? 'off' : 'on';
+  }
+
+  setCycle(label, icon = '☀') {
+    const chip = this.el['cycle-chip'];
+    if (!chip) return;
+    const text = `${icon} ${label}`;
+    if (chip.textContent === text) return;
+    chip.textContent = text;
+    chip.dataset.phase = label.toLowerCase();
   }
 
   /* ------------------------------------------------------------------ */
@@ -269,6 +328,10 @@ export class UI {
     this.el['profile-edit'].onclick = () => { sfx.open(); app.editProfile(); };
     this.el['how-to-btn'].onclick = () => { sfx.open(); this.openHowTo(); };
     this.el['credits-btn'].onclick = () => { sfx.open(); this.openCredits(); };
+    const claimable = Save.missionsClaimableCount();
+    if (this.el['missions-link']) {
+      this.el['missions-link'].textContent = claimable > 0 ? `Misiones diarias · ${claimable} lista${claimable === 1 ? '' : 's'}` : 'Misiones diarias';
+    }
   }
 
   setServerPill(text) {
@@ -318,6 +381,16 @@ export class UI {
     const petDef = this.app.assets.pet(Save.data.profile?.pet || 'cat-orange-0');
     if (petDef) this.el['hud-pet-portrait'].src = cssUrl(petDef.portrait);
     this.el['pet-chip'].title = `${petDef?.name || 'Mascota'} · Nivel ${level} · ${Save.petXp()}/${need} ♥`;
+    const claimable = Save.missionsClaimableCount();
+    if (this.el['missions-count']) {
+      this.el['missions-count'].textContent = claimable;
+      this.el['missions-count'].classList.toggle('hidden', claimable <= 0);
+    }
+    if (this.el['missions-btn']) {
+      this.el['missions-btn'].title = claimable > 0 ? `${claimable} misiones listas para reclamar` : 'Misiones diarias';
+      this.el['missions-btn'].classList.toggle('has-reward', claimable > 0);
+    }
+    this.syncSound();
   }
 
   setPrompt({ label, sub, key = this.app.isTouch ? 'TOCA' : 'E', icon = '✦', onAct }) {
@@ -364,6 +437,7 @@ export class UI {
   setChatUI(enabled) {
     this.el['chat-log'].classList.toggle('hidden', !enabled);
     this.el['chat-btn'].classList.toggle('hidden', !enabled);
+    this.setEmoteUI(enabled);
     if (!enabled) {
       this.el['chat-bar'].classList.add('hidden');
       this.chatOpen = false;
@@ -800,6 +874,64 @@ export class UI {
     this.openModal({ kicker: 'Bolsillo', title: 'Tus monedas', body, actions: [{ label: 'Cerrar', kind: 'ghost', close: true }] });
   }
 
+  openMissions() {
+    const render = () => {
+      const missions = Save.missionList();
+      const claimable = missions.filter((m) => m.claimable).length;
+      const done = missions.filter((m) => m.claimed).length;
+      const cards = missions.map((m) => {
+        const stateClass = m.claimed ? 'claimed' : m.claimable ? 'ready' : '';
+        const action = m.claimed
+          ? `<span class="mission-done">✓ Reclamada</span>`
+          : m.claimable
+            ? `<button class="btn btn-primary mission-claim" type="button" data-claim="${m.id}">Reclamar</button>`
+            : `<span class="mission-progress">${m.progress} / ${m.goal}</span>`;
+        return `<article class="mission-card ${stateClass}" data-mission="${m.id}">
+          <div class="mission-icon"><img src="${cssUrl(m.icon)}" alt="" /></div>
+          <div class="mission-copy">
+            <span class="mission-tag">${escapeHTML(m.tag)}</span>
+            <strong>${escapeHTML(m.name)}</strong>
+            <p>${escapeHTML(m.desc)}</p>
+            <div class="mission-bar" aria-label="${m.progress} de ${m.goal}"><i style="width:${m.percent}%"></i></div>
+          </div>
+          <div class="mission-side">
+            <span class="mission-reward"><img src="/assets/props/coin.png" alt="" />${m.reward}</span>
+            ${action}
+          </div>
+        </article>`;
+      }).join('');
+      const { body } = this.openModal({
+        kicker: 'Tablero de la taberna',
+        title: 'Misiones diarias',
+        sub: claimable > 0
+          ? `${claimable} recompensa${claimable === 1 ? '' : 's'} esperando. Vuelve cada día por tres encargos nuevos.`
+          : `Tres encargos nuevos cada día. ${done}/3 completadas hoy.`,
+        wide: true,
+        body: `<div class="missions-summary">
+          <span class="meta-chip"><img src="/assets/props/coin.png" alt="" /> <b>${formatCoins(Save.data.coins)}</b> monedas</span>
+          <span class="missions-reset">Se renuevan a medianoche</span>
+        </div>
+        <div class="missions-grid">${cards}</div>
+        <p class="shop-hint">Las misiones se reinician cada día y sus monedas se guardan al instante. Juega en la isla y en la taberna para completarlas todas.</p>`,
+        actions: [
+          { label: 'Ir a la taberna', kind: 'secondary', onClick: () => { this.closeModal(); this.app.openTavernDialog?.(); } },
+          { label: 'Cerrar', kind: 'ghost', close: true },
+        ],
+      });
+      body.querySelectorAll('[data-claim]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = Save.claimMission(btn.dataset.claim);
+          if (!res.ok) { sfx.error(); this.toast(res.error, 'bad'); return; }
+          sfx.mission();
+          this.refreshStats();
+          this.toast(`¡Misión completada! +${res.reward} monedas.`, 'good');
+          render();
+        });
+      });
+    };
+    render();
+  }
+
   openPlayers(scene) {
     const app = this.app;
     if (!scene || scene.key !== 'tavern') {
@@ -1131,6 +1263,7 @@ export class UI {
       <button class="pause-btn" type="button" id="pause-resume"><span class="pause-icon">▶</span><div><strong>Seguir jugando</strong><span>Volver a la isla o a la taberna.</span></div></button>
       ${inTavern ? `<button class="pause-btn" type="button" id="pause-island"><span class="pause-icon">⌂</span><div><strong>Ir a mi mundito</strong><span>Sal de la sala y vuelve a tu isla.</span></div></button>` : `<button class="pause-btn" type="button" id="pause-tavern"><span class="pause-icon">♪</span><div><strong>Ir a la taberna</strong><span>Abrir o unirte a una sala privada.</span></div></button>`}
       <button class="pause-btn" type="button" id="pause-bag"><span class="pause-icon">▣</span><div><strong>Mochila y mejoras</strong><span>Muebles, niveles de mejora y objetos guardados.</span></div></button>
+      <button class="pause-btn" type="button" id="pause-missions"><span class="pause-icon">▤</span><div><strong>Misiones diarias</strong><span>Tres encargos y monedas extra.</span></div></button>
       <button class="pause-btn" type="button" id="pause-pet"><span class="pause-icon">♥</span><div><strong>Tu mascota</strong><span>Nivel, cariño y comida.</span></div></button>
       <button class="pause-btn" type="button" id="pause-how"><span class="pause-icon">?</span><div><strong>Cómo se juega</strong><span>Controles, oficios y minijuegos.</span></div></button>
       <button class="pause-btn" type="button" id="pause-sound"><span class="pause-icon">${mute ? '♪' : '♫'}</span><div><strong>Sonido: ${mute ? 'apagado' : 'encendido'}</strong><span>Efectos sintetizados, sin descargas.</span></div></button>
@@ -1148,6 +1281,7 @@ export class UI {
     document.getElementById('pause-island')?.addEventListener('click', () => closeFirst(() => app.goIslandFromTavern()));
     document.getElementById('pause-tavern')?.addEventListener('click', () => closeFirst(() => this.openTavernDialog()));
     document.getElementById('pause-bag')?.addEventListener('click', () => closeFirst(() => this.openInventory(scene)));
+    document.getElementById('pause-missions')?.addEventListener('click', () => closeFirst(() => this.openMissions()));
     document.getElementById('pause-pet')?.addEventListener('click', () => closeFirst(() => this.openPetPanel(scene)));
     document.getElementById('pause-how')?.addEventListener('click', () => closeFirst(() => this.openHowTo()));
     document.getElementById('pause-sound')?.addEventListener('click', () => {

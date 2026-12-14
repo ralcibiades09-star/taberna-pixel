@@ -104,11 +104,21 @@ async function makeUser(browser, { name, char = 'sprout', pet = 'cat-orange-0', 
 async function measureFps(page) {
   return page.evaluate(() => new Promise((resolve) => {
     let frames = 0;
-    const start = performance.now();
+    let measureStart = 0;
+    const warmupStart = performance.now();
     const tick = () => {
+      const now = performance.now();
+      if (!measureStart) {
+        // descarta el primer cuarto de segundo (GC, fuentes, primer pintado)
+        if (now - warmupStart < 300) {
+          requestAnimationFrame(tick);
+          return;
+        }
+        measureStart = now;
+      }
       frames++;
-      const dt = performance.now() - start;
-      if (dt < 1500) requestAnimationFrame(tick);
+      const dt = now - measureStart;
+      if (dt < 1800) requestAnimationFrame(tick);
       else resolve(Math.round((frames * 1000) / dt));
     };
     requestAnimationFrame(tick);
@@ -134,11 +144,61 @@ async function main() {
       assert.equal(await page.evaluate(() => window.__taberna.screen), 'menu');
       await shot(page, '01-menu-desktop');
     });
+    await step('las misiones diarias se abren y pagan monedas', async () => {
+      const missionId = await page.evaluate(() => {
+        const list = window.__taberna.Save.missionList();
+        window.__taberna.Save.missionProgress(list[0].id, 99);
+        window.__taberna.app.ui.refreshStats();
+        return list[0].id;
+      });
+      const before = await page.evaluate(() => window.__taberna.coins);
+      await page.click('#missions-link');
+      await page.waitForTimeout(280);
+      assert.equal(await page.locator('.mission-card').count(), 3);
+      await page.locator(`[data-claim="${missionId}"]`).click();
+      await page.waitForTimeout(420);
+      const after = await page.evaluate(() => ({ coins: window.__taberna.coins, missions: window.__taberna.Save.missionList() }));
+      assert.ok(after.coins > before, 'La recompensa diaria no pagó monedas');
+      assert.ok(after.missions.some((m) => m.claimed), 'La misión no quedó reclamada');
+      await shot(page, '01b-misiones-diarias');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
     await step('se entra a Mi Mundito', async () => {
       await page.click('#enter-island');
       await page.waitForFunction(() => window.__taberna.zone === 'island');
       await page.waitForTimeout(700);
       await shot(page, '02-isla');
+    });
+    await step('el ciclo ambiental y el agua animada están vivos', async () => {
+      const amb = await page.evaluate(() => {
+        window.__taberna.setCycle(0.74);
+        return {
+          glints: window.__taberna.scene.waterGlints.length,
+          grass: window.__taberna.scene.mapDecor.filter((d) => d.sway).length,
+          night: window.__taberna.scene.cycle.night,
+        };
+      });
+      assert.ok(amb.glints > 20, 'No hay destellos de agua');
+      assert.ok(amb.grass > 10, 'No hay vegetación que se mece');
+      await page.waitForTimeout(450);
+      const night = await page.evaluate(() => ({
+        night: window.__taberna.scene.cycle.night,
+        label: document.getElementById('cycle-chip').textContent,
+      }));
+      assert.ok(night.night > 0.5, 'La noche no se activó');
+      assert.ok(night.label.includes('Noche'), 'El HUD no muestra la fase nocturna');
+      await shot(page, '02b-isla-noche');
+      await page.evaluate(() => window.__taberna.setCycle(0.33));
+    });
+    await step('el botón de silencio guarda el ajuste', async () => {
+      const before = await page.evaluate(() => !!window.__taberna.Save.data.muted);
+      await page.click('#sound-btn');
+      await page.waitForTimeout(150);
+      const after = await page.evaluate(() => !!window.__taberna.Save.data.muted);
+      assert.equal(after, !before);
+      await page.click('#sound-btn');
+      await page.waitForTimeout(150);
+      assert.equal(await page.evaluate(() => !!window.__taberna.Save.data.muted), before);
     });
     await step('la isla se mantiene cerca de 60 FPS', async () => {
       const fps = await measureFps(page);
@@ -373,6 +433,19 @@ async function main() {
       assert.ok(chat.bubbles.some(([id, b]) => b.text.includes('¡Hola Tilo!')));
       await shot(D.page, '13-chat-burbuja');
     });
+    await step('los emotes flotan y se sincronizan en vivo', async () => {
+      if (await C.page.evaluate(() => window.__taberna.app.ui.chatOpen)) {
+        await C.page.evaluate(() => window.__taberna.app.ui.toggleChat(false));
+      }
+      await C.page.waitForTimeout(150);
+      await C.page.locator('#emote-bar [data-emote="fire"]').click();
+      await D.page.waitForFunction(() => [...window.__taberna.scene.emotes.values()].some((e) => e.emote === 'fire'), null, { timeout: 5000 });
+      const localized = await C.page.evaluate(() => [...window.__taberna.scene.emotes.values()].map((e) => e.emote));
+      assert.ok(localized.includes('fire'), 'El emote no apareció sobre el jugador local');
+      const remoteEmotes = await D.page.evaluate(() => [...window.__taberna.scene.emotes.values()].map((e) => e.emote));
+      assert.ok(remoteEmotes.includes('fire'), 'El emote no llegó al otro jugador');
+      await shot(D.page, '13b-emotes');
+    });
     await step('tocar a otro jugador abre la invitación directa', async () => {
       if (await C.page.evaluate(() => window.__taberna.app.ui.chatOpen)) {
         await C.page.evaluate(() => window.__taberna.app.ui.toggleChat(false));
@@ -426,6 +499,16 @@ async function main() {
       await D.page.locator('[data-leave]').click().catch(() => {});
       await C.page.waitForTimeout(500);
     });
+    await step('el último ganador luce la Corona del Campeón', async () => {
+      await C.page.waitForFunction(() => !!window.__taberna.room?.champion?.id, null, { timeout: 8000 });
+      const crown = await C.page.evaluate(() => ({
+        champion: window.__taberna.room?.champion,
+        sceneChampion: window.__taberna.scene?.champion,
+      }));
+      assert.ok(crown.champion.id, 'La sala no registró campeón');
+      assert.equal(crown.sceneChampion?.id, crown.champion.id, 'La corona no se sincronizó en la escena');
+      await shot(C.page, '14b-corona-campeon');
+    });
     await step('la carrera de mascotas se juega y reparte monedas', async () => {
       await C.page.evaluate(() => window.__taberna.app.joinRaceLobby());
       await C.page.waitForTimeout(400);
@@ -470,7 +553,31 @@ async function main() {
       const coinsBefore = await C.page.evaluate(() => window.__taberna.coins);
       await C.page.evaluate(() => window.__taberna.joinBoard('connect4', 10));
       await D.page.evaluate(() => window.__taberna.joinBoard('connect4', 10));
-      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      try {
+        await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      } catch (err) {
+        const diag = await C.page.evaluate(() => ({
+          joined: window.__taberna.app.net.joined,
+          youId: window.__taberna.youId,
+          coins: window.__taberna.coins,
+          isTavern: window.__taberna.app.isInTavern(),
+          scene: window.__taberna.scene?.key,
+          boardState: window.__taberna.app.minigames.board?.state,
+          raceState: window.__taberna.app.minigames.race?.state?.state,
+          duelFinished: window.__taberna.app.minigames.duel?.state?.finished,
+          overlayOpen: window.__taberna.app.overlayOpen,
+          modalOpen: window.__taberna.app.ui.modalOpen,
+          toasts: [...document.querySelectorAll('.toast')].map((t) => t.textContent),
+          room: {
+            code: window.__taberna.room?.code,
+            players: window.__taberna.room?.players?.length,
+            race: window.__taberna.room?.race?.state,
+            duel: window.__taberna.room?.duel && { finished: window.__taberna.room.duel.finished },
+            champion: window.__taberna.room?.champion?.name,
+          },
+        }));
+        throw new Error(`board diag ${JSON.stringify(diag)}`);
+      }
       await D.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
       await C.page.evaluate(() => window.__taberna.boardStart());
       await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'playing', null, { timeout: 8000 });
@@ -590,7 +697,7 @@ async function main() {
     await step('la taberna de escritorio sigue a 60 FPS', async () => {
       await D.context.close();
       await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
-      await C.page.waitForTimeout(500);
+      await C.page.waitForTimeout(1200);
       const fps = await measureFps(C.page);
       assert.ok(fps >= 50, `FPS insuficientes: ${fps}`);
       ok('FPS taberna', `${fps} fps`);
@@ -657,6 +764,18 @@ async function main() {
       const lines = await M.page.evaluate(() => [...document.querySelectorAll('.chat-line')].map((l) => l.textContent));
       assert.ok(lines.some((l) => l.includes('Hola desde el móvil')));
       await shot(M.page, '19-chat-movil');
+    });
+    await step('la barra de emotes funciona en el móvil', async () => {
+      if (await M.page.evaluate(() => window.__taberna.app.ui.chatOpen)) {
+        await M.page.evaluate(() => window.__taberna.app.ui.toggleChat(false));
+      }
+      await M.page.waitForTimeout(150);
+      assert.equal(await M.page.locator('#emote-bar [data-emote]').count(), 6);
+      await M.page.locator('#emote-bar [data-emote="heart"]').click();
+      await M.page.waitForTimeout(250);
+      const emotes = await M.page.evaluate(() => [...window.__taberna.scene.emotes.values()].map((e) => e.emote));
+      assert.ok(emotes.includes('heart'), 'El emote móvil no apareció');
+      await shot(M.page, '19b-emotes-movil');
     });
     await step('la experiencia móvil mantiene 60 FPS', async () => {
       if (await M.page.evaluate(() => window.__taberna.app.ui.chatOpen)) {

@@ -68,6 +68,7 @@ export class Net {
       this.app.onRoomState?.(room);
     });
     s.on('room:chat', (msg) => this.app.onRoomChat?.(msg));
+    s.on('room:emote', (data) => this.app.onRoomEmote?.(data));
     s.on('room:notice', (msg) => this.app.onRoomNotice?.(msg));
     s.on('room:error', (msg) => this.app.ui?.toast?.(msg.message || 'No pude hacer eso.', 'bad'));
     s.on('room:left', () => {
@@ -146,6 +147,11 @@ export class Net {
   sendChat(text) {
     if (!this.joined) return;
     this.socket.emit('room:chat', { text });
+  }
+
+  sendEmote(emote) {
+    if (!this.joined) return;
+    this.socket.emit('room:emote', { emote });
   }
 
   invite(to, game) {

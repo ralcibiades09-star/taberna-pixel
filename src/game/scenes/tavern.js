@@ -2,8 +2,8 @@ import { BaseScene } from '../base-scene.js';
 import { Save } from '../../core/save.js';
 import { sfx } from '../../core/audio.js';
 import { clamp, dist, lerp, rand } from '../../core/utils.js';
-import { buildRoomGround, drawWallPanels, drawBeams } from '../terrain.js';
-import { drawCharacter, drawPet, animFrame, nameTag, speechBubble, pixelShadow, drawSprite, drawGlow } from '../sprites.js';
+import { buildRoomGround, drawWallPanels, drawBeams, makeCanvas } from '../terrain.js';
+import { drawCharacter, drawPet, animFrame, nameTag, speechBubble, pixelShadow, drawSprite, drawGlow, drawCrown } from '../sprites.js';
 
 const T = 16;
 const W = 640;
@@ -28,6 +28,8 @@ export class TavernScene extends BaseScene {
     this.tavernGlow = 0;
     this.dustTimer = 0;
     this.ambientTimer = 0;
+    this.champion = room?.champion || null;
+    this.smokeTimer = 0;
     this.buildTavern();
     this.syncRoom(this.room);
     this.app.ui.setChatUI(true);
@@ -253,6 +255,7 @@ export class TavernScene extends BaseScene {
   syncRoom(room) {
     this.room = room;
     this.ownId = this.app.net.youId;
+    this.champion = room.champion || null;
     const seen = new Set();
     if (!this.syncedToMe) {
       const me = room.players?.find((p) => p.id === this.ownId);
@@ -354,6 +357,12 @@ export class TavernScene extends BaseScene {
     if (Math.random() < dt * 0.5) {
       this.particles.leaves(rand(30, W - 30), 70, 1);
     }
+    // humo pixelado que sube de la chimenea
+    this.smokeTimer += dt;
+    if (this.smokeTimer > 0.7) {
+      this.smokeTimer = 0;
+      this.particles.smoke(92, 150, 1);
+    }
     // mantener orden de la lista de jugadores
     if (this._uiTimer == null) this._uiTimer = 0;
     this._uiTimer += dt;
@@ -375,6 +384,7 @@ export class TavernScene extends BaseScene {
             bob: r.moving ? 0 : Math.sin(this.time * 2 + r.x) * 0.4,
           });
           nameTag(ctx, r.name, r.x, r.y - 40, '#f3e9c6', this.bubbleBounds());
+          if (this.champion?.id === r.id) drawCrown(ctx, r.x, r.y - 56, this.time, 1);
           if (r.bubble) {
             const age = performance.now() / 1000 - r.bubble.ts;
             if (age < 7) speechBubble(ctx, r.bubble.text, r.x, r.y - 44, 26, this.bubbleBounds());
@@ -411,6 +421,51 @@ export class TavernScene extends BaseScene {
       });
     }
     return list;
+  }
+
+  drawPlayer(ctx) {
+    super.drawPlayer(ctx);
+    if (this.champion?.id === this.ownId) {
+      drawCrown(ctx, this.player.x, this.player.y - 56, this.time, 1);
+    }
+  }
+
+  emoteTargets() {
+    const list = [{ id: 'you', x: this.player.x, y: this.player.y - 46 }];
+    for (const r of this.remotes.values()) list.push({ id: r.id, x: r.x, y: r.y - 46 });
+    return list;
+  }
+
+  drawNightLights(ctx, night) {
+    if (night <= 0.02) return;
+    const a = Math.min(1, night * 1.12);
+    // ventanas del fondo encendidas
+    for (const x of [116, 372, 560]) {
+      drawGlow(ctx, x, 34, 26, '255,196,100', 0.18 * a, this.time);
+      ctx.save();
+      ctx.globalAlpha = 0.4 * a;
+      ctx.fillStyle = '#ffd98a';
+      ctx.fillRect(x - 8, 22, 16, 18);
+      ctx.fillStyle = '#b98a2f';
+      ctx.fillRect(x - 1, 22, 1, 18);
+      ctx.fillRect(x - 8, 30, 16, 1);
+      ctx.restore();
+    }
+    // velas, candelabros y antorchas: los halos base ya se dibujan abajo;
+    // de noche solo reforzamos las ventanas y las dos lámparas grandes.
+    for (const c of this.chandeliers) {
+      drawGlow(ctx, c.x, c.y + 26, 58, '255,201,108', 0.2 * a, this.time);
+    }
+    // polvo dorado de la taberna de noche
+    ctx.save();
+    ctx.globalAlpha = 0.32 * a;
+    ctx.fillStyle = '#ffe9a6';
+    for (let i = 0; i < 10; i++) {
+      const x = Math.round((i * 67 + this.time * 3) % W);
+      const y = Math.round(90 + ((i * 43 + Math.sin(this.time + i) * 12) % 240));
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.restore();
   }
 
   drawForeground(ctx) {
@@ -467,23 +522,38 @@ export class TavernScene extends BaseScene {
   }
 
   warmGlow(ctx, x, y, r, alpha) {
+    const sprite = this.warmGlowSprite(r);
     ctx.save();
     ctx.globalAlpha = alpha * (0.85 + 0.15 * Math.sin(this.time * 4 + x));
-    ctx.fillStyle = '#ffd98a';
-    // glow pixelado en capas
-    for (let i = 3; i >= 1; i--) {
-      ctx.globalAlpha *= 0.42;
-      const rr = (r * i) / 3;
-      const blocks = Math.max(1, Math.round(rr / 8));
-      const step = (rr * 2) / blocks;
-      for (let yy = -blocks; yy <= blocks; yy++) {
-        const span = Math.round(Math.sqrt(Math.max(0, blocks * blocks - yy * yy)));
-        for (let xx = -span; xx <= span; xx++) {
-          ctx.fillRect(Math.round(x + xx * step), Math.round(y + yy * step), Math.ceil(step), Math.ceil(step));
-        }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprite, Math.round(x - r), Math.round(y - r), Math.round(r * 2), Math.round(r * 2));
+    ctx.restore();
+  }
+
+  warmGlowSprite(r) {
+    if (!this._warmCache) this._warmCache = new Map();
+    const key = Math.max(8, Math.round(r / 8) * 8);
+    const hit = this._warmCache.get(key);
+    if (hit) return hit;
+    const blocks = Math.max(1, Math.round(key / 8));
+    const size = blocks * 2 + 1;
+    const { canvas, ctx } = makeCanvas(size, size);
+    const layers = [
+      { b: blocks, a: 0.42 },
+      { b: Math.max(1, Math.round(blocks * 0.66)), a: 0.176 },
+      { b: Math.max(1, Math.round(blocks * 0.33)), a: 0.074 },
+    ];
+    const cx = blocks;
+    const cy = blocks;
+    for (const layer of layers) {
+      ctx.fillStyle = `rgba(255,217,138,${layer.a})`;
+      for (let yy = -layer.b; yy <= layer.b; yy++) {
+        const span = Math.round(Math.sqrt(Math.max(0, layer.b * layer.b - yy * yy)));
+        ctx.fillRect(cx - span, cy + yy, span * 2 + 1, 1);
       }
     }
-    ctx.restore();
+    this._warmCache.set(key, canvas);
+    return canvas;
   }
 
   orderDrink() {
@@ -533,6 +603,7 @@ export class TavernScene extends BaseScene {
   }
 
   updateHUD() {
+    super.updateHUD();
     if (this.remotes.size + 1 !== this._lastCount) {
       this._lastCount = this.remotes.size + 1;
       this.app.ui.refreshPlayersCount?.();

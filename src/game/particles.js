@@ -53,6 +53,13 @@ export class Particles {
     this.spawnBurst('mote', x, y, { count: 1, speedMin: 1, speedMax: 4, ttlMin: 1.4, ttlMax: 3.2, gravity: -1, color });
   }
 
+  smoke(x, y, count = 1) {
+    this.spawnBurst('smoke', x, y, {
+      count, speedMin: 1, speedMax: 5, ttlMin: 1.6, ttlMax: 2.8, gravity: -5,
+      color: 'rgba(214,209,198,0.55)', size: 2,
+    });
+  }
+
   confetti(x, y, count = 30) {
     const colors = ['#f2ce6b', '#e97d8c', '#7fbfb0', '#a8c48a', '#f3e9c6'];
     for (let i = 0; i < count; i++) {
@@ -128,6 +135,14 @@ export class Particles {
           ctx.globalAlpha = a * 0.45;
           ctx.fillRect(x - 1, y, 3, 1);
         }
+      } else if (p.kind === 'smoke') {
+        const grow = Math.floor(p.life * 2.4);
+        const size = Math.max(1, p.size + grow);
+        ctx.globalAlpha = a * 0.55;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(x - (size >> 1), y, size, size);
+        ctx.globalAlpha = a * 0.22;
+        ctx.fillRect(x - (size >> 1) - 1, y - 1, size + 2, size + 1);
       }
       ctx.restore();
     }

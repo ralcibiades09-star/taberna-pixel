@@ -3,6 +3,15 @@
 **Sala de juegos social multijugador en tiempo real con estética HD Pixel Art.**
 Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minijuegos en vivo. PC y móvil. Lista para Render.
 
+## Novedades · capa HD Pixel UI y vida diaria
+
+- **Interfaz RPG pixelada:** marcos de madera oscura con dorado biselado, botones con presión táctil, tarjetas de tienda/mochila, chat y HUD rediseñados. Tipografía Jersey 10 para titulares y números, Karla para lectura.
+- **Ciclo ambiental vivo:** Día → Atardecer → Noche estrellada → Amanecer. El agua tiene destellos animados, la hierba y las flores se mecen al pasar, las chimeneas echan humo pixelado y de noche brillan ventanas, antorchas y luciérnagas.
+- **Emotes y Corona del Campeón:** barra rápida de 6 emotes pixelados sincronizados en vivo con la sala. El último ganador de cualquier minijuego luce una corona dorada sobre la cabeza.
+- **Misiones diarias:** tres encargos rotativos cada día con recompensas en monedas, progreso persistente y panel dedicado en el menú, el HUD y la pausa.
+- **Audio retro WebAudio:** música ambiental sintetizada de isla/taberna, pasos, monedas, comida, emotes y victoria. Botón de silencio en el HUD y en la pausa.
+
+
 ![Taberna Pixel](https://img.shields.io/badge/pixel%20art-HD-E9A73C) ![Vite](https://img.shields.io/badge/Vite-6-646CFF) ![Express](https://img.shields.io/badge/Express-4-2B2033) ![Socket.io](https://img.shields.io/badge/Socket.io-4-9C3B4B)
 
 ## Lo que hay dentro
@@ -39,6 +48,8 @@ Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minij
 | Mover | `WASD` / flechas / clic en el suelo | Joystick virtual |
 | Interactuar | `E` o `Espacio` | Botón grande de acción |
 | Chat | `Enter` o botón Chat | Botón Chat |
+| Emotes rápidos | `1`–`6` o barra de emotes | Barra de emotes |
+| Silenciar audio | Botón ♫ del HUD | Botón ♫ del HUD |
 | Menú / pausa | `M` o botón ☰ / `Esc` | Botón ☰ |
 | Correr en la carrera | `Espacio` o botón | Botón `¡CORRE!` |
 | Desenvainar | `Espacio` o botón | Botón / toque |

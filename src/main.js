@@ -1,6 +1,6 @@
 import { Assets } from './core/assets.js';
 import { Save } from './core/save.js';
-import { sfx, setMuted } from './core/audio.js';
+import { sfx, setMuted, setAmbient } from './core/audio.js';
 import { Input } from './core/input.js';
 import { UI } from './ui/ui.js';
 import { MenuBackdrop } from './ui/backdrop.js';
@@ -51,6 +51,7 @@ class App {
       this.ui.setServerPill(this.net.connected ? 'Servidor conectado' : 'Conectando…');
       const wait = Math.max(0, 650 - (performance.now() - this._bootTime));
       setTimeout(() => {
+        setAmbient('tavern');
         if (Save.hasProfile()) {
           this.ui.showMenu();
           this.backdrop.start();
@@ -109,6 +110,14 @@ class App {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.screen === 'game' && !this.ui.modalOpen && !this.ui.chatOpen && !this.overlayOpen && this.scene?.placement) {
         this.scene.cancelPlacement?.();
+      }
+      if (this.screen === 'game' && this.isInTavern() && !this.ui.modalOpen && !this.ui.chatOpen && !this.overlayOpen) {
+        const n = Number(e.key);
+        if (n >= 1 && n <= 6) {
+          e.preventDefault();
+          const ids = ['heart', 'laugh', 'fire', 'crown', 'surprise', 'music'];
+          this.sendEmote(ids[n - 1]);
+        }
       }
     });
   }
@@ -198,6 +207,7 @@ class App {
     this.ui.refreshStats();
     this.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.profileName()}` });
     this.ui.showZoneBanner('Zona 1', 'Mi Mundito', 'Tu isla, tu cabaña y tu mascota.', 3200);
+    setAmbient('island');
     this.syncInputState();
   }
 
@@ -231,6 +241,7 @@ class App {
     });
     this.ui.addChatSystem(`Entraste en la sala ${data.code}. Comparte el código para invitar.`);
     this.ui.showZoneBanner('Zona 2', `Sala ${data.code}`, 'La taberna está abierta. Comparte el código de 4 letras.', 3600);
+    setAmbient('tavern');
     this.syncInputState();
     this.refreshServerStatus();
   }
@@ -383,8 +394,23 @@ class App {
     const t = String(text || '').trim().slice(0, 80);
     if (!t) return;
     this.net.sendChat(t);
+    Save.missionProgress('chat');
+    this.ui.refreshStats?.();
     this.ui.closeModal?.();
     sfx.chat();
+  }
+
+  sendEmote(emote) {
+    if (!this.isInTavern() || !emote) return;
+    this.scene?.showEmote?.('you', emote);
+    this.net.sendEmote(emote);
+    sfx.emote();
+  }
+
+  onRoomEmote(data) {
+    if (this.scene?.key !== 'tavern' || !data?.emote) return;
+    const id = data.playerId === this.net.youId ? 'you' : data.playerId;
+    this.scene.showEmote?.(id, data.emote);
   }
 
   isInTavern() {
@@ -405,6 +431,7 @@ class App {
     this.overlayOpen = false;
     this.ui.showMenu();
     this.backdrop?.start();
+    setAmbient('tavern');
     this.refreshServerStatus();
     setTimeout(() => { this._leaving = false; }, 400);
   }
@@ -434,6 +461,7 @@ class App {
     this.overlayOpen = false;
     this.ui.showMenu();
     this.backdrop?.start();
+    setAmbient('tavern');
     if (!silent) this.refreshServerStatus();
     setTimeout(() => { this._leaving = false; }, 400);
   }
@@ -445,6 +473,7 @@ class App {
 
   setMuted(value) {
     setMuted(value);
+    this.ui?.syncSound?.();
   }
 
   profileName() { return Save.data.profile?.name || 'Tú'; }
@@ -492,8 +521,13 @@ class App {
       get youId() { return this.app.net?.youId; },
       get room() { return this.app.net?.room; },
       get players() { return this.app.scene?.remotes ? [...this.app.scene.remotes.values()] : []; },
+      get champion() { return this.app.scene?.champion || this.app.net?.room?.champion || null; },
+      get cycle() { return this.app.scene?.cycle?.norm ?? 0; },
       enterIsland: () => this.enterIsland(),
       leaveToMenu: () => this.leaveToMenu(),
+      setCycle: (n) => this.scene?.setCycle?.(n),
+      sendEmote: (id) => this.sendEmote(id),
+      openMissions: () => this.ui.openMissions(),
       openTavernDialog: () => this.ui.openTavernDialog(),
       createRoom: () => this.net.createRoom(),
       joinRoom: (code) => this.net.joinRoom(code),

@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  MAX_PLAYERS, ROOM_CODE_ALPHABET, TAVERN, RACE, DUEL, BOARD,
+  MAX_PLAYERS, ROOM_CODE_ALPHABET, TAVERN, RACE, DUEL, BOARD, EMOTE_IDS,
   clamp, sanitizeText,
 } from './src/shared/constants.js';
 
@@ -84,8 +84,22 @@ function roomPayload(room) {
     hostId: room.hostId,
     max: MAX_PLAYERS,
     players: [...room.players.values()].map(publicPlayer),
+    champion: room.champion || null,
     race: room.race ? racePayload(room.race) : null,
     duel: room.duel ? duelPayload(room.duel) : null,
+  };
+}
+
+function setChampion(room, winnerId, game) {
+  const p = room.players.get(winnerId);
+  if (!p) return;
+  room.champion = {
+    id: p.id,
+    name: p.name,
+    char: p.char,
+    pet: p.pet,
+    game: game || 'la taberna',
+    ts: now(),
   };
 }
 
@@ -264,7 +278,9 @@ function finishRace(room, reason) {
   });
   race.winner = ordered[0]?.id || null;
   race.reason = reason || null;
+  setChampion(room, race.winner, 'la carrera de mascotas');
   broadcastRace(room);
+  broadcastRoom(room);
   notice(room, reason ? `Carrera interrumpida: ${reason}.` : '¡Carrera terminada! Vuelvan a la taberna.');
   scheduleRaceCleanup(room);
 }
@@ -411,7 +427,9 @@ function finishDuel(room, duel) {
     const p = room.players.get(id);
     if (p) p.busy = false;
   });
+  setChampion(room, duel.winner, 'el duelo de reflejos');
   emitDuel(room);
+  broadcastRoom(room);
   const winner = room.players.get(duel.winner);
   notice(room, `¡${winner?.name || 'Alguien'} gana el duelo de reflejos!`);
   if (duel.cleanupTimer) clearTimeout(duel.cleanupTimer);
@@ -678,6 +696,7 @@ function finishBoard(room, reason, winnerIds = [], extra = {}) {
   board.winnerIds = winnerIds;
   board.winnerId = winnerIds[0] || null;
   const cfg = BOARD[board.game] || {};
+  if (winnerIds.length) setChampion(room, winnerIds[0], cfg.name || 'la mesa');
   const payouts = extra.payouts || {};
   board.rewards = {};
   for (const p of board.players.values()) {
@@ -1067,7 +1086,7 @@ io.on('connection', (socket) => {
       const code = makeCode();
       const room = {
         code, hostId: socket.id, players: new Map(), invites: new Map(),
-        race: null, duel: null, board: null, createdAt: now(),
+        race: null, duel: null, board: null, champion: null, createdAt: now(),
       };
       rooms.set(code, room);
       addPlayerToRoom(room, socket, profile);
@@ -1139,6 +1158,20 @@ io.on('connection', (socket) => {
     p.lastChatAt = t;
     p.bubble = { text, ts: t };
     io.to(room.code).emit('room:chat', { playerId: socket.id, name: p.name, text, ts: t });
+  });
+
+  socket.on('room:emote', (payload) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return;
+    const p = room.players.get(socket.id);
+    if (!p) return;
+    const emote = sanitizeText(payload?.emote, 16);
+    if (!EMOTE_IDS.includes(emote)) return;
+    const t = now();
+    if (t - (p.lastEmoteAt || 0) < 420) return;
+    p.lastEmoteAt = t;
+    p.emote = { id: emote, ts: t };
+    io.to(room.code).emit('room:emote', { playerId: socket.id, emote, ts: t });
   });
 
   socket.on('invite:send', (payload, ack) => {

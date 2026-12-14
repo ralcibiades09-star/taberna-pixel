@@ -17,6 +17,62 @@ const STARTER_INVENTORY = {
   chair: 1,
 };
 
+export const MISSION_POOL = [
+  {
+    id: 'harvest', name: 'Cosecha del día', desc: 'Recoge 3 cultivos de tu huerto.',
+    goal: 3, reward: 30, icon: 'objects/crops/wheat-item.png', tag: 'Huerto',
+  },
+  {
+    id: 'pet', name: 'Mimos para la mascota', desc: 'Acaricia a tu mascota 3 veces.',
+    goal: 3, reward: 25, icon: 'objects/biome/heart.png', tag: 'Cariño',
+  },
+  {
+    id: 'feed', name: 'Hora de comer', desc: 'Dale de comer o de beber 2 veces.',
+    goal: 2, reward: 35, icon: 'props/food/food-steak.png', tag: 'Cocina',
+  },
+  {
+    id: 'play', name: 'Una partida más', desc: 'Juega 1 minijuego en la taberna.',
+    goal: 1, reward: 40, icon: 'props/table-cards.png', tag: 'Taberna',
+  },
+  {
+    id: 'win', name: 'Campeón de la taberna', desc: 'Gana 1 partida o carrera.',
+    goal: 1, reward: 60, icon: 'props/coin.png', tag: 'Gloria',
+  },
+  {
+    id: 'chat', name: 'Vida social', desc: 'Saluda a la sala con un mensaje.',
+    goal: 1, reward: 15, icon: 'props/signpost.png', tag: 'Taberna',
+  },
+  {
+    id: 'chest', name: 'Cofre del día', desc: 'Abre el cofre de la isla.',
+    goal: 1, reward: 30, icon: 'objects/chest-closed.png', tag: 'Tesoro',
+  },
+  {
+    id: 'greet', name: 'Buenos vecinos', desc: 'Saluda a un animalito del bosque.',
+    goal: 1, reward: 20, icon: 'critters/portrait-fox.png', tag: 'Isla',
+  },
+];
+
+const MISSION_BY_ID = new Map(MISSION_POOL.map((m) => [m.id, m]));
+
+function dayKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function pickDailyMissions(key) {
+  const pool = [...MISSION_POOL];
+  let seed = hashInt(Number(key.replace(/-/g, '')) || 1);
+  for (let i = pool.length - 1; i > 0; i--) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const j = seed % (i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3).map((m) => ({ id: m.id, progress: 0, claimed: false }));
+}
+
+function freshMissions() {
+  return { date: dayKey(), list: pickDailyMissions(dayKey()) };
+}
+
 function freshData() {
   return {
     v: 1,
@@ -29,6 +85,7 @@ function freshData() {
     plots: null,
     chestReadyAt: 0,
     stats: { harvests: 0, races: 0, duels: 0, wins: 0, petLevels: 0 },
+    missions: freshMissions(),
     lastRoom: null,
     muted: false,
     createdAt: Date.now(),
@@ -50,6 +107,9 @@ function migrate(raw) {
       cabin: Array.isArray(raw.placed?.cabin) ? raw.placed.cabin : [],
     },
     stats: { ...base.stats, ...(raw.stats || {}) },
+    missions: raw.missions && typeof raw.missions === 'object'
+      ? { date: raw.missions.date || null, list: Array.isArray(raw.missions.list) ? raw.missions.list : [] }
+      : base.missions,
   };
   if (!data.profile || !data.profile.char || !data.profile.pet) data.profile = null;
   return data;
@@ -228,6 +288,7 @@ class SaveStore {
     const r = this.chestReward();
     this.data.chestReadyAt = Date.now() + 90000;
     this.data.coins += r;
+    this.missionProgress('chest');
     this.persist();
     return r;
   }
@@ -313,6 +374,7 @@ class SaveStore {
     this.data.plots[slot] = null;
     this.data.coins += coins;
     this.data.stats.harvests++;
+    this.missionProgress('harvest');
     this.persist();
     return { ok: true, coins, kind: p.kind };
   }
@@ -324,6 +386,65 @@ class SaveStore {
 
   plotReady(p) {
     return !!p && Date.now() - p.plantedAt >= 22000;
+  }
+
+  /* Misiones diarias ------------------------------------------------ */
+  ensureDailyMissions() {
+    const key = dayKey();
+    const current = this.data.missions;
+    const valid = current
+      && current.date === key
+      && Array.isArray(current.list)
+      && current.list.length === 3
+      && current.list.every((m) => MISSION_BY_ID.has(m?.id));
+    if (!valid) {
+      this.data.missions = { date: key, list: pickDailyMissions(key) };
+      this.persist();
+    }
+    return this.data.missions;
+  }
+
+  missionList() {
+    const state = this.ensureDailyMissions();
+    return state.list.map((entry) => {
+      const def = MISSION_BY_ID.get(entry.id);
+      const progress = Math.min(def?.goal || 1, Number(entry.progress) || 0);
+      return {
+        ...def,
+        progress,
+        goal: def?.goal || 1,
+        claimed: !!entry.claimed,
+        claimable: !entry.claimed && progress >= (def?.goal || 1),
+        percent: Math.min(100, Math.round((progress / (def?.goal || 1)) * 100)),
+      };
+    });
+  }
+
+  missionsClaimableCount() {
+    return this.missionList().filter((m) => m.claimable).length;
+  }
+
+  missionProgress(id, amount = 1) {
+    if (!MISSION_BY_ID.has(id)) return;
+    const state = this.ensureDailyMissions();
+    const entry = state.list.find((m) => m.id === id);
+    if (!entry || entry.claimed) return;
+    const def = MISSION_BY_ID.get(id);
+    const before = Number(entry.progress) || 0;
+    entry.progress = Math.min(def.goal, before + Math.max(0, amount));
+    if (entry.progress !== before) this.persist();
+  }
+
+  claimMission(id) {
+    const state = this.ensureDailyMissions();
+    const entry = state.list.find((m) => m.id === id);
+    const def = MISSION_BY_ID.get(id);
+    if (!entry || !def || entry.claimed) return { ok: false, error: 'Esa misión ya está reclamada.' };
+    if ((Number(entry.progress) || 0) < def.goal) return { ok: false, error: 'Aún falta un poco para completarla.' };
+    entry.claimed = true;
+    this.data.coins += def.reward;
+    this.persist();
+    return { ok: true, reward: def.reward, mission: def };
   }
 
   /* Salas ----------------------------------------------------------- */
@@ -346,6 +467,10 @@ class SaveStore {
 
   addStat(key, n = 1) {
     this.data.stats[key] = (this.data.stats[key] || 0) + n;
+    if (key === 'wins') this.missionProgress('win', n);
+    if (key === 'races' || key === 'duels' || key === 'boardGames' || key === 'games') {
+      this.missionProgress('play', n);
+    }
     this.persist();
   }
 }
