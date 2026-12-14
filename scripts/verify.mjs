@@ -245,7 +245,7 @@ async function main() {
           return m ? { progress: m.progress, claimed: m.claimed } : null;
         })(),
       }), spawnedId);
-      assert.ok(after.coins > before.coins, 'Limpiar no dio monedas');
+      assert.equal(after.coins - before.coins, 1, `Limpiar debería dar 1 moneda, dio ${after.coins - before.coins}`);
       assert.ok(after.xp > before.xp, 'Limpiar no dio experiencia de limpieza');
       assert.equal(after.stats, before.stats + 1, 'No se registró la limpieza');
       assert.equal(after.stillThere, false, 'La hoja no desapareció del mapa');
@@ -327,7 +327,7 @@ async function main() {
       await page.keyboard.press('e');
       await page.waitForTimeout(500);
       const state = await page.evaluate(() => ({ coins: window.__taberna.coins, plot: window.__taberna.Save.data.plots[0] }));
-      assert.ok(state.coins > before, 'Las monedas no aumentaron');
+      assert.equal(state.coins - before, 1, `Cosechar debería dar 1 moneda, dio ${state.coins - before}`);
       assert.equal(state.plot, null);
       await shot(page, '03-cosecha');
     });
@@ -474,11 +474,226 @@ async function main() {
       await page.waitForTimeout(1100);
       assert.equal(await page.evaluate(() => window.__taberna.scene.area), 'cabin');
       await shot(page, '09-cabana');
-      await page.evaluate(() => window.__taberna.teleport(240, 280));
+      await page.evaluate(() => window.__taberna.teleport(480, 596));
       await page.waitForTimeout(300);
       await page.keyboard.press('e');
       await page.waitForTimeout(1100);
       assert.equal(await page.evaluate(() => window.__taberna.scene.area), 'island');
+    });
+
+    await step('el mundo de aventura tiene 5 zonas, 5 jefes y cofres', async () => {
+      await page.evaluate(() => window.__taberna.enterAdventureSolo());
+      await page.waitForFunction(() => window.__taberna.zone === 'adventure', null, { timeout: 12000 });
+      await page.waitForTimeout(700);
+      const info = await page.evaluate(() => ({
+        w: window.__taberna.scene.w,
+        h: window.__taberna.scene.h,
+        zones: window.__taberna.adventure.zone?.id,
+        enemies: window.__taberna.rpgEnemies.length,
+        bosses: window.__taberna.rpgBosses.length,
+        chests: window.__taberna.rpgChests.length,
+        minimap: !!document.querySelector('#rpg-minimap'),
+        hud: !document.querySelector('#rpg-hud').classList.contains('hidden'),
+      }));
+      assert.equal(info.w, 1920);
+      assert.equal(info.h, 1152);
+      assert.equal(info.bosses, 5);
+      assert.ok(info.enemies >= 25);
+      assert.ok(info.chests >= 10);
+      assert.equal(info.minimap, true);
+      assert.equal(info.hud, true);
+      await shot(page, '21-mundo-aventura');
+    });
+
+    await step('el combo de 3 cortes hace daño, da XP y monedas', async () => {
+      const res = await page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        const e = window.__taberna.rpgEnemies.find((x) => x.type === 'slime' && !x.dead);
+        sc.player.x = e.x - 20;
+        sc.player.y = e.y;
+        sc.player.dir = 'right';
+        sc.snapCamera();
+        const before = { hp: e.hp, coins: window.__taberna.coins, xp: window.__taberna.rpg.xp, kills: window.__taberna.rpg.stats.kills };
+        sc.attackCd = 0; sc.attack();
+        const afterFirst = e.hp;
+        for (let i = 0; i < 10 && !e.dead; i++) { sc.attackCd = 0; sc.attack(); }
+        return { before, afterFirst, dead: e.dead, coins: window.__taberna.coins, xp: window.__taberna.rpg.xp, kills: window.__taberna.rpg.stats.kills, floaters: sc.particles.floaters.length };
+      });
+      assert.ok(res.afterFirst < res.before.hp, 'El primer corte no hizo daño');
+      assert.equal(res.dead, true, 'El slime no murió tras el combo');
+      assert.ok(res.coins > res.before.coins, 'El combate no dio monedas');
+      assert.ok(res.xp > res.before.xp || res.kills > res.before.kills, 'El combate no dio XP');
+      await shot(page, '21b-combate-cortes');
+    });
+
+    await step('los cofres de 4 niveles dan recompensas crecientes', async () => {
+      const res = await page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        const out = [];
+        for (let tier = 1; tier <= 4; tier++) {
+          const chest = sc.addChest({ id: `verify-chest-${tier}`, x: sc.player.x + 24, y: sc.player.y, tier, world: false });
+          const before = window.__taberna.coins;
+          sc.openChestById(chest.id, window.__taberna.youId || 'solo');
+          out.push({ tier, coins: window.__taberna.coins - before, opened: chest.opened, chests: window.__taberna.rpg.stats.chests });
+          window.__taberna.app.ui.closeModal();
+        }
+        return out;
+      });
+      for (let i = 1; i < res.length; i++) assert.ok(res[i].coins > res[i - 1].coins, `El cofre ${i + 1} no pagó más que el ${i}`);
+      assert.ok(res.every((r) => r.opened));
+      assert.ok(res[3].coins >= 420, 'El cofre Mítico pagó poco');
+      await shot(page, '21c-cofres-niveles');
+    });
+
+    await step('el equipo legendario activa la habilidad especial del arma', async () => {
+      const res = await page.evaluate(() => {
+        window.__taberna.addGear('espada-flamigera');
+        window.__taberna.equipGear('espada-flamigera');
+        const sc = window.__taberna.adventure;
+        sc.stats = window.__taberna.rpgStats;
+        const e = window.__taberna.rpgEnemies.find((x) => !x.dead);
+        sc.player.x = e.x - 24;
+        sc.player.y = e.y;
+        sc.player.dir = 'right';
+        sc.snapCamera();
+        sc.skillCd = 0;
+        sc.useSkill();
+        return { weapon: sc.stats.weapon?.id, effect: sc.stats.weapon?.effect, hp: e.hp, burn: !!e.burn, cd: sc.skillCd };
+      });
+      assert.equal(res.weapon, 'espada-flamigera');
+      assert.equal(res.effect, 'burn');
+      assert.ok(res.burn, 'La Espada Flamígera no quemó al enemigo');
+      assert.ok(res.cd > 0, 'La habilidad no activó su enfriamiento');
+      await shot(page, '21d-habilidad-flamigera');
+    });
+
+    await step('el equipo especial aplica robo, aturde, ralentiza, refleja y acelera', async () => {
+      const res = await page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        const out = {};
+        const spawnDummy = () => {
+          const e = sc.makeEnemy('slime', sc.player.x + 20, sc.player.y, `verify-dummy-${Math.random()}`);
+          sc.enemies.set(e.id, e);
+          return e;
+        };
+        window.__taberna.equipGear('hoja-vampirica');
+        sc.stats = window.__taberna.rpgStats;
+        out.lifesteal = sc.stats.lifesteal;
+        window.__taberna.equipGear('martillo-sismico');
+        sc.stats = window.__taberna.rpgStats;
+        let e = spawnDummy();
+        sc.skillCd = 0;
+        sc.useSkill();
+        out.stun = e.stunUntil > sc.time;
+        window.__taberna.equipGear('baston-escarcha');
+        sc.stats = window.__taberna.rpgStats;
+        e = spawnDummy();
+        sc.player.x = e.x - 20; sc.player.y = e.y;
+        sc.attackCd = 0;
+        sc.attack();
+        out.slow = e.slowUntil > sc.time;
+        window.__taberna.equipGear('armadura-espinas');
+        sc.stats = window.__taberna.rpgStats;
+        out.reflect = sc.stats.reflect;
+        e = spawnDummy();
+        const hpBefore = e.hp;
+        sc.hp = sc.stats.maxHp;
+        sc.applyLocalDamage(20, e.id);
+        out.reflectedHit = e.hp < hpBefore;
+        window.__taberna.equipGear('botas-viento');
+        sc.stats = window.__taberna.rpgStats;
+        out.speed = sc.stats.speed;
+        out.dashCd = sc.stats.dashCd;
+        return out;
+      });
+      assert.equal(res.lifesteal, 0.12);
+      assert.equal(res.stun, true);
+      assert.equal(res.slow, true);
+      assert.equal(res.reflect, 0.2);
+      assert.equal(res.reflectedHit, true);
+      assert.ok(res.speed >= 1.25);
+      assert.ok(res.dashCd < 1.8);
+      await shot(page, '21d2-equipo-especial');
+    });
+
+    await step('el minimapa abre el mapa completo con leyenda de zonas', async () => {
+      await page.click('#rpg-minimap-wrap');
+      await page.waitForTimeout(500);
+      assert.equal(await page.locator('#world-map-canvas').isVisible(), true);
+      assert.equal(await page.locator('.world-zone').count(), 5);
+      await shot(page, '21e-mapa-completo');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+
+    await step('la isla y la cabaña están ampliadas y tienen forja y trofeos', async () => {
+      await page.evaluate(() => window.__taberna.exitAdventure('island'));
+      await page.waitForFunction(() => window.__taberna.zone === 'island', null, { timeout: 12000 });
+      const island = await page.evaluate(() => ({
+        w: window.__taberna.scene.w, h: window.__taberna.scene.h,
+        portal: !!window.__taberna.scene.adventurePortal,
+      }));
+      assert.ok(island.w >= 1472 && island.h >= 1088, `La isla no se duplicó (${island.w}×${island.h})`);
+      assert.equal(island.portal, true);
+      await page.evaluate(() => { const sc = window.__taberna.scene; sc.player.x = 368; sc.player.y = 250; sc.enterCabin(); });
+      await page.waitForFunction(() => window.__taberna.scene.area === 'cabin', null, { timeout: 8000 });
+      await page.waitForTimeout(500);
+      const cabin = await page.evaluate(() => ({
+        w: window.__taberna.scene.w, h: window.__taberna.scene.h,
+        forge: !!window.__taberna.scene.cabinForge,
+        trophies: window.__taberna.scene.trophySpots?.length || 0,
+        hasForge: window.__taberna.scene.interactables.some((i) => i.id === 'forge'),
+        hasTrophies: window.__taberna.scene.interactables.some((i) => i.id === 'trophies'),
+      }));
+      assert.ok(cabin.w >= 960 && cabin.h >= 640, `La cabaña no se duplicó (${cabin.w}×${cabin.h})`);
+      assert.equal(cabin.forge, true);
+      assert.equal(cabin.trophies, 5);
+      assert.equal(cabin.hasForge, true);
+      assert.equal(cabin.hasTrophies, true);
+      await shot(page, '21f-cabana-ampliada');
+      await page.evaluate(() => window.__taberna.app.ui.openForge(window.__taberna.scene));
+      await page.waitForTimeout(400);
+      assert.ok(await page.locator('.forge-slot').count() >= 2);
+      await shot(page, '21g-forja');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await page.evaluate(() => window.__taberna.app.ui.openTrophyRoom(window.__taberna.scene));
+      await page.waitForTimeout(400);
+      assert.equal(await page.locator('.trophy-card').count(), 5);
+      await shot(page, '21h-trofeos');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await page.evaluate(() => window.__taberna.exitAdventure('island'));
+      await page.waitForTimeout(500);
+    });
+
+    await step('la forja sube el equipo de +1 a +5', async () => {
+      const res = await page.evaluate(() => {
+        const Save = window.__taberna.Save;
+        Save.addCoins(8000);
+        Save.addMaterial('hierro', 30);
+        Save.addMaterial('hueso', 30);
+        const out = [];
+        for (let i = 0; i < 5; i++) {
+          const r = Save.forgeGear('weapon');
+          out.push({ ok: r.ok, level: r.level, error: r.error });
+        }
+        return { out, level: Save.rpg().forge.weapon };
+      });
+      assert.ok(res.out.every((r) => r.ok), `La forja falló: ${JSON.stringify(res.out)}`);
+      assert.equal(res.level, 5);
+      await page.evaluate(() => window.__taberna.app.ui.openForge(window.__taberna.scene));
+      await page.waitForTimeout(400);
+      await shot(page, '21i-forja-maxima');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+
+    await step('la aventura de escritorio mantiene 60 FPS', async () => {
+      await page.evaluate(() => window.__taberna.enterAdventureSolo());
+      await page.waitForFunction(() => window.__taberna.zone === 'adventure', null, { timeout: 12000 });
+      await page.waitForTimeout(600);
+      const fps = await measureFps(page);
+      assert.ok(fps >= 55, `FPS de aventura insuficientes: ${fps}`);
+      ok('FPS aventura', `${fps} fps`);
+      await page.evaluate(() => window.__taberna.exitAdventure('island'));
+      await page.waitForTimeout(500);
       // Cierra la isla para medir la taberna con una sola pestaña activa.
       await A.context.close();
     });
@@ -994,6 +1209,75 @@ async function main() {
     });
     await C.context.close();
 
+    /* ---------------- Cooperativo RPG ---------------- */
+    const R1 = await makeUser(browser, { name: 'Alba', char: 'menta', pet: 'cat-gold-0' });
+    const R2 = await makeUser(browser, { name: 'Ceniza', char: 'noche', pet: 'cat-black-0' });
+    contexts.push(R1.context, R2.context);
+    await step('dos aventureros comparten la misma zona cooperativa', async () => {
+      await R1.page.evaluate(() => window.__taberna.startAdventure(true));
+      await R1.page.waitForFunction(() => window.__taberna.zone === 'adventure', null, { timeout: 12000 });
+      await R2.page.evaluate(() => window.__taberna.startAdventure(true));
+      await R2.page.waitForFunction(() => window.__taberna.zone === 'adventure', null, { timeout: 12000 });
+      await R1.page.waitForFunction(() => window.__taberna.adventure?.remotes?.size >= 1, null, { timeout: 10000 });
+      await R2.page.waitForFunction(() => window.__taberna.adventure?.remotes?.size >= 1, null, { timeout: 10000 });
+      const a = await R1.page.evaluate(() => ({ code: window.__taberna.roomCode, host: window.__taberna.adventure.hostId, me: window.__taberna.youId, mode: window.__taberna.room?.mode, remotes: [...window.__taberna.adventure.remotes.values()].map((r) => r.name) }));
+      const b = await R2.page.evaluate(() => ({ code: window.__taberna.roomCode, host: window.__taberna.adventure.hostId, me: window.__taberna.youId, mode: window.__taberna.room?.mode, remotes: [...window.__taberna.adventure.remotes.values()].map((r) => r.name) }));
+      assert.equal(a.code, b.code);
+      assert.equal(a.mode, 'adventure');
+      assert.equal(a.host, a.me);
+      assert.equal(b.host, a.me);
+      assert.ok(a.remotes.includes('Ceniza'));
+      assert.ok(b.remotes.includes('Alba'));
+      await shot(R2.page, '22c-aventura-coop');
+    });
+    await step('el daño y los jefes se comparten en cooperativo', async () => {
+      const eid = await R1.page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        const e = window.__taberna.rpgEnemies.find((x) => !x.dead);
+        sc.damageEnemy(e, 15, window.__taberna.youId, {});
+        return e.id;
+      });
+      await R2.page.waitForFunction((id) => {
+        const e = window.__taberna.adventure?.enemies?.get(id);
+        return e && e.hp < e.maxHp;
+      }, eid, { timeout: 6000 });
+      const target = await R1.page.evaluate(() => {
+        const e = window.__taberna.rpgEnemies.find((x) => !x.dead && x.type === 'mushroom');
+        return { id: e.id, hp: e.hp };
+      });
+      await R2.page.evaluate((id) => {
+        const sc = window.__taberna.adventure;
+        const e = sc.enemies.get(id);
+        sc.player.x = e.x - 20; sc.player.y = e.y; sc.player.dir = 'right'; sc.snapCamera();
+        sc.attackCd = 0;
+        sc.attack();
+      }, target.id);
+      await R1.page.waitForFunction(({ id, hp }) => {
+        const e = window.__taberna.adventure?.enemies?.get(id);
+        return e && e.hp < hp;
+      }, target, { timeout: 6000 });
+      const bossBefore = await R2.page.evaluate(() => window.__taberna.coins);
+      await R1.page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        const b = sc.bosses.get('golem');
+        sc.player.x = b.x - 24; sc.player.y = b.y; sc.snapCamera();
+        sc.wakeBoss('golem');
+        for (let i = 0; i < 24; i++) sc.damageBoss(b, 20, window.__taberna.youId, {});
+      });
+      await R2.page.waitForFunction(() => window.__taberna.trophies.golem === true, null, { timeout: 8000 });
+      const after = await R2.page.evaluate(() => ({ coins: window.__taberna.coins, trophy: window.__taberna.trophies.golem, boss: window.__taberna.adventure.bosses.get('golem')?.state }));
+      assert.ok(after.coins > bossBefore, 'El invitado no recibió las monedas del jefe');
+      assert.equal(after.trophy, true);
+      assert.equal(after.boss, 'dead');
+      await shot(R1.page, '22d-coop-jefe');
+    });
+    await step('sin errores de consola (aventura cooperativa)', async () => {
+      assert.deepEqual(R1.errors, []);
+      assert.deepEqual(R2.errors, []);
+    });
+    await R1.context.close();
+    await R2.context.close();
+
     /* ---------------- Móvil ---------------- */
     const M = await makeUser(browser, { name: 'Luna', char: 'oro', pet: 'cat-white-0', mobile: true });
     contexts.push(M.context);
@@ -1160,6 +1444,45 @@ async function main() {
         assert.deepEqual(E.errors, []);
       });
       await E.context.close();
+    });
+    await step('la aventura RPG móvil tiene HUD, minimapa y combate', async () => {
+      await M.page.evaluate(() => window.__taberna.enterAdventureSolo());
+      await M.page.waitForFunction(() => window.__taberna.zone === 'adventure', null, { timeout: 12000 });
+      await M.page.waitForTimeout(700);
+      const hud = await M.page.evaluate(() => ({
+        hidden: document.getElementById('rpg-hud').classList.contains('hidden'),
+        mapW: document.getElementById('rpg-minimap-wrap').getBoundingClientRect().width,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        hp: window.__taberna.hp,
+        zones: window.__taberna.rpgBosses.length,
+      }));
+      assert.equal(hud.hidden, false);
+      assert.ok(hud.mapW <= 160, `Minimapa móvil demasiado ancho: ${hud.mapW}`);
+      assert.ok(hud.overflow <= 1, `La aventura móvil desborda ${hud.overflow}px`);
+      assert.equal(hud.zones, 5);
+      const target = await M.page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        const e = window.__taberna.rpgEnemies.find((x) => !x.dead);
+        sc.player.x = e.x - 20; sc.player.y = e.y; sc.player.dir = 'right'; sc.snapCamera();
+        return { id: e.id, hp: e.hp };
+      });
+      await M.page.locator('#rpg-attack').click();
+      await M.page.waitForTimeout(500);
+      assert.ok(await M.page.evaluate(({ id, hp }) => window.__taberna.adventure.enemies.get(id).hp < hp, target), 'El botón de ataque móvil no hizo daño');
+      await M.page.locator('#rpg-dash').click();
+      await M.page.waitForTimeout(120);
+      assert.ok(await M.page.evaluate(() => window.__taberna.adventure.iframes > 0 || window.__taberna.adventure.dashT > 0), 'El esquive móvil no activó la invulnerabilidad');
+      await M.page.evaluate(() => { window.__taberna.adventure.hp = 12; });
+      await M.page.locator('#rpg-heal').click();
+      await M.page.waitForTimeout(300);
+      assert.ok(await M.page.evaluate(() => window.__taberna.hp > 12), 'La curación rápida móvil no funcionó');
+      await shot(M.page, '22e-aventura-movil');
+    });
+    await step('la aventura móvil mantiene 60 FPS', async () => {
+      await M.page.waitForTimeout(500);
+      const fps = await measureFps(M.page);
+      assert.ok(fps >= 55, `FPS aventura móvil insuficientes: ${fps}`);
+      ok('FPS aventura móvil', `${fps} fps`);
     });
     await step('sin errores de consola (móvil)', async () => {
       assert.deepEqual(M.errors, []);

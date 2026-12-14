@@ -122,6 +122,10 @@ export class Net {
     s.on('pinata:hit', (data) => this.app.onPinataHit?.(data));
     s.on('pinata:break', (data) => this.app.onPinataBreak?.(data));
     s.on('jukebox:set', (data) => this.app.onJukebox?.(data));
+    s.on('rpg:snapshot', (data) => this.app.onRpgSnapshot?.(data));
+    s.on('rpg:action', (data) => this.app.onRpgAction?.(data));
+    s.on('rpg:event', (data) => this.app.onRpgEvent?.(data));
+    s.on('rpg:host', (data) => this.app.onRpgHost?.(data?.hostId));
   }
 
   profile() {
@@ -145,6 +149,37 @@ export class Net {
   syncProfile() {
     if (!this.socket?.connected) return;
     this.socket.emit('profile:sync', { profile: this.profile() });
+  }
+
+  startAdventure() {
+    if (!this.connected) {
+      this.app.ui?.toast?.('El servidor no responde. Entras en aventura en solitario.', 'info');
+      this.app.enterAdventureSolo?.();
+      return;
+    }
+    this.socket.emit('room:adventure', { profile: this.profile() }, (res) => {
+      if (!res?.ok) {
+        this.app.ui?.toast?.(res?.error || 'No pude abrir la aventura cooperativa.', 'bad');
+        this.app.enterAdventureSolo?.();
+        return;
+      }
+      this.pendingRoom = res.code;
+    });
+  }
+
+  rpgSnapshot(data) {
+    if (!this.socket?.connected || !this.joined) return;
+    this.socket.emit('rpg:snapshot', data);
+  }
+
+  rpgAction(data) {
+    if (!this.socket?.connected || !this.joined) return;
+    this.socket.emit('rpg:action', data);
+  }
+
+  rpgEvent(data) {
+    if (!this.socket?.connected || !this.joined) return;
+    this.socket.emit('rpg:event', data);
   }
 
   publicTavern() {
@@ -201,6 +236,8 @@ export class Net {
     this.socket.emit('room:leave');
     this.joined = false;
     this.pendingRoom = null;
+    this.room = null;
+    this.spawn = null;
   }
 
   sendMove(x, y, dir, moving) {

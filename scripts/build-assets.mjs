@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { PNG } from 'pngjs';
+import { buildRpgAssets, RPG_CREDITS } from './rpg-assets.mjs';
 
 const ROOT = process.cwd();
 const RAW = path.join(ROOT, 'public/assets/raw');
@@ -1553,6 +1554,7 @@ async function main() {
   if (!fs.existsSync(RAW)) {
     if (PREV) {
       PREV.characters = (PREV.characters || []).map(normalizeCharacter);
+      PREV.credits = [...new Set([...(PREV.credits || []), ...RPG_CREDITS])];
       fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(PREV, null, 2));
       console.log('· raw/ ya no existe; se conserva el build actual y se normalizan direcciones.');
       return;
@@ -1598,6 +1600,20 @@ async function main() {
     food,
     shopExtra,
   });
+
+  // Pase RPG: monstruos, jefes, biomas, iconos, cofres y efectos.
+  const rpgBuilt = await safe('assets RPG', async () => buildRpgAssets(), null);
+  if (rpgBuilt?.rpg) {
+    manifest.rpg = rpgBuilt.rpg;
+    const known = new Set(manifest.files.map((f) => f.path));
+    for (const rel of rpgBuilt.files) {
+      if (known.has(rel)) continue;
+      const abs = path.join(OUT, rel);
+      if (fs.existsSync(abs)) manifest.files.push({ path: rel, bytes: fs.statSync(abs).size });
+    }
+    manifest.credits = [...(manifest.credits || []), ...RPG_CREDITS];
+    fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  }
 
   const total = manifest.files.reduce((s, f) => s + f.bytes, 0);
   console.log(`✓ ${manifest.files.length} archivos · ${(total / 1024).toFixed(1)} KB`);

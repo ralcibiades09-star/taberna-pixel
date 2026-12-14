@@ -8,8 +8,8 @@ import { Particles } from '../particles.js';
 import { TILE_UNITS, TILE_SIZE, TEX_SCALE } from '../../shared/constants.js';
 
 const T = TILE_UNITS;
-const IW = 736;
-const IH = 544;
+const IW = 1472;
+const IH = 1088;
 
 const CRITTER_SPOTS = [
   { id: 'fox', x: 168, y: 320, home: 54 },
@@ -20,6 +20,12 @@ const CRITTER_SPOTS = [
   { id: 'boar', x: 556, y: 420, home: 36 },
   { id: 'deer1', x: 180, y: 368, home: 40 },
   { id: 'wolf', x: 612, y: 280, home: 44 },
+  { id: 'wolf', x: 1120, y: 620, home: 62 },
+  { id: 'deer1', x: 930, y: 760, home: 58 },
+  { id: 'fox', x: 1240, y: 930, home: 56 },
+  { id: 'bunny', x: 620, y: 930, home: 48 },
+  { id: 'bear', x: 1320, y: 760, home: 60 },
+  { id: 'bird', x: 860, y: 540, home: 42 },
 ];
 
 const GARDEN = {
@@ -91,16 +97,16 @@ export class HomeScene extends BaseScene {
       this.mobileZoom = 2;
       this.app.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.app.profileName()}` });
     } else {
-      this.w = 480;
-      this.h = 320;
+      this.w = 960;
+      this.h = 640;
       this.waterFrames = null;
       this.buildCabin();
-      this.player.x = spawn?.x ?? 240;
-      this.player.y = spawn?.y ?? 260;
+      this.player.x = spawn?.x ?? 480;
+      this.player.y = spawn?.y ?? 520;
       this.player.dir = 'up';
-      this.zoomDesktop = 3;
-      this.mobileZoom = 3;
-      this.app.ui.setZone({ kicker: 'Mi Mundito · Cabaña', name: 'Tu cabaña', sub: 'Un rincón cálido y pequeño' });
+      this.zoomDesktop = 2.8;
+      this.mobileZoom = 2.4;
+      this.app.ui.setZone({ kicker: 'Mi Mundito · Cabaña', name: 'Tu cabaña', sub: 'Forja, trofeos y un rincón junto al fuego' });
     }
     this.pet.x = this.player.x - 20;
     this.pet.y = this.player.y + 4;
@@ -128,13 +134,15 @@ export class HomeScene extends BaseScene {
   /* Mapa isla                                                           */
   /* ------------------------------------------------------------------ */
   land(tx, ty) {
-    if (tx < 2 || ty < 2 || tx > 43 || ty > 31) return false;
-    const cx = 23, cy = 16.2, rx = 20.2, ry = 13.4;
+    if (tx < 2 || ty < 2 || tx > 89 || ty > 65) return false;
+    const cx = 46, cy = 34, rx = 46, ry = 33;
     const dx = (tx - cx) / rx;
     const dy = (ty - cy) / ry;
     let v = dx * dx + dy * dy;
-    v += 0.042 * Math.sin(tx * 1.37 + 1.2) + 0.035 * Math.sin(ty * 1.91 + 0.4) + 0.025 * Math.sin((tx + ty) * 0.83);
+    v += 0.032 * Math.sin(tx * 1.37 + 1.2) + 0.03 * Math.sin(ty * 1.91 + 0.4) + 0.022 * Math.sin((tx + ty) * 0.83);
     if (tx >= 21 && tx <= 25 && ty >= 27 && ty <= 33) return true;
+    // ensenada del portal de aventura
+    if (tx >= 52 && tx <= 62 && ty >= 29 && ty <= 36) return true;
     return v < 1;
   }
 
@@ -144,6 +152,12 @@ export class HomeScene extends BaseScene {
     if (ty >= 15 && ty <= 16 && tx >= 14 && tx <= 21) return true;
     if (ty >= 18 && ty <= 19 && tx >= 23 && tx <= 26) return true;
     if (ty >= 29 && ty <= 33 && tx >= 22 && tx <= 23) return true;
+    // sendero al portal de aventura
+    if (ty >= 31 && ty <= 32 && tx >= 23 && tx <= 58) return true;
+    if (tx >= 56 && tx <= 58 && ty >= 28 && ty <= 35) return true;
+    // sendero al mirador de trofeos y al huerto nuevo
+    if (tx >= 39 && tx <= 40 && ty >= 20 && ty <= 56) return true;
+    if (ty >= 55 && ty <= 56 && tx >= 25 && tx <= 47) return true;
     return false;
   }
 
@@ -174,7 +188,7 @@ export class HomeScene extends BaseScene {
     this.makeWaterGlints();
 
     const rnd = seeded(hashInt(9281));
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 58; i++) {
       const x = 40 + rnd() * (IW - 80);
       const y = 60 + rnd() * (IH - 100);
       if (!this.pointOnLand(x, y)) continue;
@@ -334,7 +348,7 @@ export class HomeScene extends BaseScene {
     // flores, setos y piedras
     const rnd = seeded(441);
     const flowers = ['flower-butter', 'daisy', 'pink-flower', 'rose', 'lantern-flower', 'sunflower'];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 58; i++) {
       const x = 80 + rnd() * (IW - 160);
       const y = 80 + rnd() * (IH - 160);
       if (!this.pointOnLand(x, y)) continue;
@@ -343,9 +357,9 @@ export class HomeScene extends BaseScene {
       if (x > 304 && x < 432 && y > 100 && y < 220) continue;
       deco(`objects/biome/${flowers[Math.floor(rnd() * flowers.length)]}.png`, x, y, 1, 0.95);
     }
-    const bushes = [[100, 260], [250, 300], [610, 190], [596, 388], [300, 430], [120, 352], [560, 396], [460, 130]];
+    const bushes = [[100, 260], [250, 300], [610, 190], [596, 388], [300, 430], [120, 352], [560, 396], [460, 130], [820, 250], [980, 180], [1120, 360], [1280, 520], [1360, 300], [780, 720], [1020, 880], [1220, 720], [1360, 900], [620, 980], [500, 820], [880, 1040]];
     for (const [x, y] of bushes) deco(`objects/biome/${rnd() > 0.45 ? 'bush' : 'berry-bush'}.png`, x, y);
-    const rocks = [[86, 300], [210, 430], [620, 240], [622, 342], [286, 360]];
+    const rocks = [[86, 300], [210, 430], [620, 240], [622, 342], [286, 360], [900, 380], [1180, 260], [1330, 620], [760, 840], [1130, 1000], [640, 700]];
     for (const [x, y] of rocks) deco(`objects/biome/${rnd() > 0.5 ? 'rock-moss' : 'stone-pile'}.png`, x, y);
     // nenúfares en el agua
     for (const [x, y] of [[80, 120], [620, 90], [60, 490], [680, 470], [310, 80], [500, 510]]) {
@@ -362,7 +376,7 @@ export class HomeScene extends BaseScene {
       gseed = (gseed * 1664525 + 1013904223) >>> 0;
       return gseed / 4294967296;
     };
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 88; i++) {
       const x = 48 + grnd() * (IW - 96);
       const y = 62 + grnd() * (IH - 110);
       if (!this.pointOnLand(x, y)) continue;
@@ -425,6 +439,29 @@ export class HomeScene extends BaseScene {
       [340, 110, 'tree-hearts'],
     ];
     for (const [x, y, k] of trees) this.addTree(x, y, k);
+    // bosque nuevo del este y del sur
+    const newTrees = [
+      [800, 260, 'tree-large'], [930, 180, 'tree-small'], [1060, 300, 'tree-hearts'],
+      [1200, 200, 'tree-large'], [1320, 360, 'tree-small'], [1390, 520, 'tree-large'],
+      [860, 620, 'tree-small'], [980, 540, 'tree-large'], [1110, 700, 'tree-hearts'],
+      [1260, 820, 'tree-large'], [1370, 980, 'tree-small'], [1160, 940, 'tree-large'],
+      [880, 900, 'tree-small'], [700, 1020, 'tree-hearts'], [520, 960, 'tree-small'],
+      [420, 860, 'tree-large'], [600, 720, 'tree-small'], [300, 760, 'tree-large'],
+    ];
+    for (const [x, y, k] of newTrees) this.addTree(x, y, k);
+    // mirador del portal
+    this.objects.push({ sprite: 'objects/biome/stone-pile.png', x: 840, y: 560, sortY: 560, shadowW: 18 });
+    this.objects.push({ sprite: 'objects/biome/stone-pile.png', x: 960, y: 560, sortY: 560, shadowW: 18 });
+    this.objects.push({ sprite: 'props/signpost.png', x: 840, y: 500, sortY: 500, shadowW: 12 });
+    this.solids.push({ x: 834, y: 492, w: 12, h: 6 });
+    this.objects.push({ sprite: 'props/new/lantern-stand.png', x: 810, y: 580, sortY: 580, shadowW: 8 });
+    this.objects.push({ sprite: 'props/new/lantern-stand.png', x: 990, y: 580, sortY: 580, shadowW: 8 });
+    this.glowSpots.push({ x: 810, y: 566, r: 22, alpha: 0.16 }, { x: 990, y: 566, r: 22, alpha: 0.16 });
+    this.adventurePortal = { x: 900, y: 520 };
+    this.objects.push({
+      x: 900, y: 520, sortY: 520,
+      draw: (ctx) => this.drawAdventurePortal(ctx, 900, 520),
+    });
 
     // cabaña
     const cabin = { x: 368, y: 208, sprite: 'objects/cabin.png', scale: 1, sortY: 208, shadowW: 64, shadowAlpha: 0.18 };
@@ -576,6 +613,42 @@ export class HomeScene extends BaseScene {
     }
   }
 
+  drawAdventurePortal(ctx, x, y) {
+    const t = this.time;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    // círculo de piedra
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = '#5d4b38';
+    ctx.beginPath(); ctx.ellipse(0, 0, 34, 22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8b7a60';
+    ctx.beginPath(); ctx.ellipse(0, -3, 27, 16, 0, 0, Math.PI * 2); ctx.fill();
+    // portal
+    ctx.globalAlpha = 0.32 + 0.14 * Math.sin(t * 2.4);
+    ctx.fillStyle = '#66d8e8';
+    ctx.beginPath(); ctx.ellipse(0, -24, 19, 28, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#a8f0ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, -24, 13, 22, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(230,255,255,.7)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 4; i++) {
+      const a = t * 1.3 + (i / 4) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(0, -24, 6 + i * 2, 14 + i * 3, a, 0, Math.PI * 1.2);
+      ctx.stroke();
+    }
+    // runas
+    for (let i = 0; i < 8; i++) {
+      const a = t * 0.3 + (i / 8) * Math.PI * 2;
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#a8f0ff';
+      ctx.fillRect(Math.round(Math.cos(a) * 24) - 1, Math.round(Math.sin(a) * 14) - 1, 3, 3);
+    }
+    ctx.restore();
+  }
+
   addIslandInteractions() {
     this.baseInteractables = [
       {
@@ -603,6 +676,11 @@ export class HomeScene extends BaseScene {
         id: 'sign', x: 420, y: 430, radius: 28, priority: 9, icon: '➜',
         label: 'Leer el cartel', sub: '«La Taberna Central · abierta hasta tarde»',
         action: () => this.app.ui.openTavernDialog(),
+      },
+      {
+        id: 'adventure-portal', x: 900, y: 520, radius: 42, priority: 18, icon: '⚔',
+        label: 'Partir a la aventura', sub: '5 zonas, 5 jefes, cofres y equipo legendario.',
+        action: () => this.app.ui.openAdventureDialog(),
       },
     ];
     this.rebuildPlotInteractions();
@@ -938,11 +1016,11 @@ export class HomeScene extends BaseScene {
   /* Cabaña                                                             */
   /* ------------------------------------------------------------------ */
   buildCabin() {
-    const tw = 30, th = 20;
+    const tw = 60, th = 40;
     this.walkable = new Uint8Array(tw * th);
     for (let ty = 0; ty < th; ty++) {
       for (let tx = 0; tx < tw; tx++) {
-        if (tx === 0 || tx === tw - 1 || ty < 3 || ty > 17) continue;
+        if (tx === 0 || tx === tw - 1 || ty < 3 || ty > 37) continue;
         this.walkable[ty * tw + tx] = 1;
       }
     }
@@ -952,19 +1030,22 @@ export class HomeScene extends BaseScene {
     drawBeams(g, this.w, 46);
     // pared inferior y zócalos
     g.fillStyle = '#2b1d26';
-    g.fillRect(0, 288, this.w, 32);
+    g.fillRect(0, 608, this.w, 32);
     g.fillStyle = '#3a2832';
-    g.fillRect(0, 288, this.w, 8);
+    g.fillRect(0, 608, this.w, 8);
     g.fillStyle = '#5c3b31';
-    g.fillRect(0, 290, this.w, 2);
+    g.fillRect(0, 610, this.w, 2);
     g.fillStyle = '#4a2d22';
-    for (let x = 0; x < this.w; x += 40) g.fillRect(x, 298, 2, 22);
-    // alfombra grande y luz de ventana
+    for (let x = 0; x < this.w; x += 40) g.fillRect(x, 618, 2, 22);
+    // alfombras y luz de ventana
     g.fillStyle = 'rgba(255, 205, 120, 0.045)';
     g.fillRect(56, 60, 90, 130);
     g.fillRect(286, 60, 90, 130);
+    g.fillRect(596, 60, 300, 150);
     this.mapDecor.push({ sprite: 'props/rug-red.png', x: 290, y: 272, sortY: -9998, scale: 1 });
     this.mapDecor.push({ sprite: 'props/rug-green.png', x: 178, y: 214, sortY: -9998, scale: 1 });
+    this.mapDecor.push({ sprite: 'props/new/rug-purple.png', x: 752, y: 390, sortY: -9997, scale: 2.4 });
+    this.mapDecor.push({ sprite: 'props/new/rug-blue.png', x: 752, y: 214, sortY: -9996, scale: 3 });
 
     const add = (sprite, x, y, opts = {}) => {
       this.objects.push({ sprite, x, y, sortY: y, ...opts });
@@ -992,34 +1073,91 @@ export class HomeScene extends BaseScene {
     add('objects/biome/log-pile.png', 344, 154, { solid: false, scale: 1 });
     add('objects/furniture/furn-plant-leaf.png', 414, 284, { solid: false, scale: 2 });
     add('objects/furniture/furn-rug-small-sun.png', 198, 300, { solid: false, scale: 2 });
+
+    // Sala de Trofeos (ala este)
+    this.trophySpots = [
+      { x: 612, y: 146, boss: 'golem' },
+      { x: 682, y: 146, boss: 'nightborne' },
+      { x: 752, y: 146, boss: 'necromancer' },
+      { x: 822, y: 146, boss: 'frost' },
+      { x: 892, y: 146, boss: 'bringer' },
+    ];
+    this.objects.push({
+      x: 752, y: 92, sortY: 92,
+      draw: (ctx) => {
+        ctx.save();
+        ctx.fillStyle = '#2b1d26';
+        ctx.fillRect(556, 52, 392, 44);
+        ctx.fillStyle = '#6b422b';
+        ctx.fillRect(560, 56, 384, 36);
+        ctx.fillStyle = '#8a5b3b';
+        ctx.fillRect(564, 60, 376, 28);
+        ctx.fillStyle = '#f2ce6b';
+        ctx.font = '18px "Jersey 10", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SALA DE TROFEOS', 752, 81);
+        ctx.fillStyle = '#c5b98f';
+        ctx.font = '9px "Karla", sans-serif';
+        ctx.fillText('Cinco jefes. Cinco estatuas. Una historia.', 752, 93);
+        ctx.restore();
+      },
+    });
+    for (const spot of this.trophySpots) {
+      this.objects.push({ x: spot.x, y: spot.y, sortY: spot.y, draw: (ctx) => this.drawTrophyPedestal(ctx, spot) });
+      this.solids.push({ x: spot.x - 12, y: spot.y - 6, w: 24, h: 7 });
+    }
+
+    // Forja / yunque (ala este)
+    this.cabinForge = { x: 700, y: 500 };
+    this.objects.push({
+      x: 700, y: 500, sortY: 500,
+      draw: (ctx) => this.drawForge(ctx, 700, 500),
+    });
+    this.solids.push({ x: 658, y: 478, w: 86, h: 24 });
+    add('props/barrel.png', 640, 540, { solid: false, scale: 2 });
+    add('objects/furniture/furn-plant-leaf.png', 800, 540, { solid: false, scale: 2 });
+    // rincón central de reunión
+    this.mapDecor.push({ sprite: 'props/rug-red.png', x: 520, y: 430, sortY: -9995, scale: 2.2 });
+    add('props/table.png', 520, 400, { shadowW: 38, fw: 34, fh: 13, scale: 1.15 });
+    add('objects/furniture/furn-chair-a.png', 480, 414, { shadowW: 16, fw: 14, fh: 7, scale: 2 });
+    add('objects/furniture/furn-chair-b.png', 560, 414, { shadowW: 16, fw: 14, fh: 7, scale: 2 });
+    add('props/new/lantern-stand.png', 470, 340, { solid: false, scale: 2 });
+    add('objects/furniture/furn-plant-tall.png', 590, 340, { solid: false, scale: 2 });
+    add('props/new/bookshelf-tall.png', 886, 300, { shadowW: 18, fw: 20, fh: 9 });
+    add('props/new/table-map.png', 660, 392, { shadowW: 20, fw: 22, fh: 8 });
+    this.glowSpots.push({ x: 752, y: 486, r: 50, alpha: 0.22 });
+    this.glowSpots.push({ x: 752, y: 120, r: 40, alpha: 0.1 });
+
     // puerta y felpudo
     this.objects.push({
       draw: (ctx) => {
         ctx.fillStyle = '#3a2832';
-        ctx.fillRect(224, 270, 32, 44);
+        ctx.fillRect(448, 552, 64, 60);
         ctx.fillStyle = '#2b1d26';
-        ctx.fillRect(228, 276, 24, 38);
+        ctx.fillRect(454, 560, 52, 52);
         const door = this.assets.img('objects/door.png');
-        if (door) ctx.drawImage(door, 232, 280, 16, 28);
+        if (door) ctx.drawImage(door, 468, 570, 24, 42);
         ctx.fillStyle = '#6b422b';
-        ctx.fillRect(232, 308, 16, 2);
+        ctx.fillRect(468, 612, 24, 3);
         ctx.fillStyle = '#f2ce6b';
-        ctx.fillRect(236, 312, 8, 2);
+        ctx.fillRect(474, 618, 12, 2);
       },
-      sortY: 314,
+      sortY: 620,
     });
-    
+
     this.solids.push({ x: 0, y: 0, w: this.w, h: 48 });
-    this.solids.push({ x: 0, y: 288, w: 224, h: 32 });
-    this.solids.push({ x: 256, y: 288, w: 224, h: 32 });
-    this.solids.push({ x: 0, y: 48, w: 6, h: 240 });
-    this.solids.push({ x: this.w - 6, y: 48, w: 6, h: 240 });
+    this.solids.push({ x: 0, y: 608, w: 448, h: 32 });
+    this.solids.push({ x: 512, y: 608, w: 448, h: 32 });
+    this.solids.push({ x: 0, y: 48, w: 6, h: 560 });
+    this.solids.push({ x: this.w - 6, y: 48, w: 6, h: 560 });
 
     this.firePos = { x: 406, y: 218 };
     this.glowSpots = [
       { x: 406, y: 218, r: 54, alpha: 0.24 },
       { x: 76, y: 246, r: 24, alpha: 0.1 },
       { x: 348, y: 112, r: 18, alpha: 0.08 },
+      { x: 700, y: 466, r: 50, alpha: 0.22 },
+      { x: 752, y: 120, r: 40, alpha: 0.1 },
     ];
     this.interactables = [
       {
@@ -1029,7 +1167,7 @@ export class HomeScene extends BaseScene {
         action: () => this.petPet(),
       },
       {
-        id: 'exit', x: 240, y: 292, radius: 26, priority: 4, icon: '➜',
+        id: 'exit', x: 480, y: 596, radius: 50, priority: 4, icon: '➜',
         label: 'Salir al jardín', sub: 'La isla te espera fuera.',
         action: () => this.exitCabin(),
       },
@@ -1048,7 +1186,100 @@ export class HomeScene extends BaseScene {
         label: 'Mirar el cofre', sub: 'Vacío, pero huele a aventura.',
         action: () => this.app.ui.toast('El cofre está vacío. Has gastado todas tus monedas en muebles, ¿eh?', 'info'),
       },
+      {
+        id: 'forge', x: 700, y: 508, radius: 56, priority: 16, icon: '⚒',
+        label: 'Usar la forja y el yunque', sub: 'Refuerza tu arma y tu armadura de +1 a +5.',
+        action: () => this.app.ui.openForge(this),
+      },
+      {
+        id: 'trophies', x: 752, y: 172, radius: 110, priority: 15, icon: '★',
+        label: 'Visitar la Sala de Trofeos', sub: 'Estatuas de los jefes que has derrotado.',
+        action: () => this.app.ui.openTrophyRoom(this),
+      },
     ];
+  }
+
+  drawForge(ctx, x, y) {
+    const t = this.time;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    // chimenea de piedra
+    ctx.fillStyle = '#3a2832';
+    ctx.fillRect(-42, -78, 84, 82);
+    ctx.fillStyle = '#5b4636';
+    ctx.fillRect(-38, -74, 76, 74);
+    ctx.fillStyle = '#6e5742';
+    for (let yy = -70; yy < 0; yy += 14) ctx.fillRect(-34, yy, 68, 2);
+    ctx.fillStyle = '#2b1d26';
+    ctx.fillRect(-22, -42, 44, 36);
+    // fuego
+    const fire = this.assets.img(`props/fire-${Math.floor(t * 8) % 6}.png`);
+    if (fire) ctx.drawImage(fire, -15, -34, 30, 27);
+    ctx.globalAlpha = 0.25 + 0.06 * Math.sin(t * 6);
+    ctx.fillStyle = '#ffb85c';
+    ctx.beginPath(); ctx.arc(0, -22, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    // yunque
+    ctx.fillStyle = '#2b1d26';
+    ctx.fillRect(-26, 4, 52, 10);
+    ctx.fillStyle = '#7b8790';
+    ctx.fillRect(-20, -2, 40, 10);
+    ctx.fillStyle = '#a9bcc4';
+    ctx.fillRect(-24, -6, 48, 8);
+    ctx.fillStyle = '#59636b';
+    ctx.fillRect(-12, -14, 24, 9);
+    ctx.fillStyle = '#8b98a1';
+    ctx.fillRect(-10, -16, 20, 4);
+    ctx.fillStyle = '#c7d5da';
+    ctx.fillRect(-8, -17, 12, 2);
+    // martillo colgado
+    ctx.fillStyle = '#6b422b';
+    ctx.fillRect(36, -54, 3, 24);
+    ctx.fillStyle = '#59636b';
+    ctx.fillRect(30, -58, 16, 7);
+    ctx.restore();
+  }
+
+  drawTrophyPedestal(ctx, spot) {
+    const def = this.app.assets.manifest.rpg?.bosses?.find((b) => b.id === spot.boss);
+    const unlocked = Save.rpg().trophies?.[spot.boss];
+    ctx.save();
+    ctx.translate(Math.round(spot.x), Math.round(spot.y));
+    // pedestal
+    ctx.fillStyle = '#2b1d26';
+    ctx.fillRect(-14, -4, 28, 8);
+    ctx.fillStyle = '#6e5742';
+    ctx.fillRect(-12, -2, 24, 5);
+    ctx.fillStyle = '#8b7a60';
+    ctx.fillRect(-9, -9, 18, 8);
+    ctx.fillStyle = '#a9977a';
+    ctx.fillRect(-7, -11, 14, 3);
+    if (unlocked && def) {
+      const meta = def.animations.idle;
+      const img = this.assets.img(meta.sheet);
+      if (img) {
+        const size = 32;
+        const sx = 0;
+        const sy = 0;
+        ctx.globalAlpha = 0.95;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, sx, sy, meta.frameW, meta.frameH, -size / 2, -11 - size, size, size);
+        // brillo de estatua
+        ctx.globalAlpha = 0.16 + 0.06 * Math.sin(this.time * 2 + spot.x);
+        ctx.fillStyle = '#f2ce6b';
+        ctx.beginPath(); ctx.ellipse(0, -24, 20, 16, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = '#2b2033';
+      ctx.fillRect(-10, -30, 20, 20);
+      ctx.fillStyle = '#4a3550';
+      ctx.fillRect(-7, -27, 14, 14);
+      ctx.fillStyle = '#b8ad96';
+      ctx.font = '12px "Jersey 10", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('?', 0, -16);
+    }
+    ctx.restore();
   }
 
   warmByFire() {
@@ -1076,7 +1307,7 @@ export class HomeScene extends BaseScene {
     if (this.transitionLock > Date.now()) return;
     this.transitionLock = Date.now() + 900;
     this.app.ui.fadeTo(() => {
-      this.enterArea('cabin', { x: 240, y: 260 });
+      this.enterArea('cabin', { x: 480, y: 520 });
       this.area = 'cabin';
     });
   }
@@ -1106,7 +1337,7 @@ export class HomeScene extends BaseScene {
 
   makeFireflies() {
     const rnd = seeded(1307);
-    this.fireflies = Array.from({ length: 26 }, () => ({
+    this.fireflies = Array.from({ length: 46 }, () => ({
       x: 40 + rnd() * (IW - 80),
       y: 80 + rnd() * (IH - 120),
       phase: rnd() * Math.PI * 2,
@@ -1118,7 +1349,7 @@ export class HomeScene extends BaseScene {
   makeWaterGlints() {
     const rnd = seeded(7713);
     this.waterGlints = [];
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 280; i++) {
       const x = 8 + rnd() * (IW - 16);
       const y = 8 + rnd() * (IH - 16);
       const tx = Math.floor(x / T);

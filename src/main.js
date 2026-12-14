@@ -8,6 +8,8 @@ import { Minigames } from './ui/minigames.js';
 import { Net } from './net.js';
 import { HomeScene } from './game/scenes/island.js';
 import { TavernScene } from './game/scenes/tavern.js';
+import { AdventureScene } from './game/scenes/adventure.js';
+import { ZONE_BY_ID, RPG_ZONES, RPG_ENEMIES, RPG_BOSSES, RPG_GEAR, playerStats, xpNeeded } from './shared/rpg.js';
 
 class App {
   constructor() {
@@ -205,6 +207,7 @@ class App {
     this.scene = new HomeScene(this);
     this.resize();
     this.ui.refreshStats();
+    this.ui.showRpgHud?.(false);
     this.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.profileName()}` });
     this.ui.showZoneBanner('Zona 1', 'Mi Mundito', 'Tu isla, tu cabaña y tu mascota.', 3200);
     setAmbient('island');
@@ -226,9 +229,13 @@ class App {
     this.ui.hideRoom();
     this.ui.clearChat();
     this.ui.clearInvites();
+    this.scene?.destroy?.();
+    if (data.mode === 'adventure') {
+      this.enterAdventureRoom(data);
+      return;
+    }
     this.ui.setChatUI(true);
     this.ui.showGame();
-    this.scene?.destroy?.();
     this.scene = new TavernScene(this, this.net.room || { code: data.code, players: [], hostId: data.hostId, public: data.public });
     this.resize();
     this.ui.refreshStats();
@@ -247,11 +254,24 @@ class App {
     setAmbient('tavern');
     this._roomMusic = 'tavern';
     this.ui.syncBuffChip?.();
+    this.ui.showRpgHud?.(false);
     this.syncInputState();
     this.refreshServerStatus();
   }
 
   onRoomState(room) {
+    if (this.scene?.key === 'adventure') {
+      if (room?.mode === 'adventure') {
+        this.scene.syncRoom?.(room);
+        if (this.ui) {
+          this.ui.setRoom({ code: room.code, count: room.players?.length || 1, max: room.max || 8, hostId: room.hostId, public: !!room.public, mode: 'adventure' });
+          this.ui.refreshPlayersCount?.();
+        }
+      } else {
+        this.ui.hideRoom?.();
+      }
+      return;
+    }
     if (this.scene?.key !== 'tavern') return;
     this.scene.syncRoom(room);
     if (this.ui) {
@@ -363,6 +383,114 @@ class App {
 
   onRanking(rankings) {
     this.ui?.renderRanking?.(rankings);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Mundo de aventura                                                  */
+  /* ------------------------------------------------------------------ */
+  startAdventure(coop = true) {
+    if (coop && this.net?.connected) {
+      this.minigames?.forceCloseAll();
+      this.ui.closeModal();
+      this.net.startAdventure();
+      this.ui.toast('Buscando grupo de aventura…', 'info');
+      return;
+    }
+    this.enterAdventureSolo();
+  }
+
+  enterAdventureSolo() {
+    if (this._leaving) return;
+    this._leaving = false;
+    if (this.net?.joined) this.net.leaveRoom();
+    this.minigames?.forceCloseAll();
+    this.ui.closeModal();
+    this.ui.hideRoom();
+    this.ui.clearChat();
+    this.ui.clearInvites();
+    this.ui.setChatUI(false);
+    this.ui.showGame();
+    this.scene?.destroy?.();
+    const spawn = ZONE_BY_ID.pradera.spawn;
+    this.scene = new AdventureScene(this, { spawn });
+    this.resize();
+    this.ui.refreshStats();
+    this.ui.showRpgHud(true);
+    setTimeout(() => this.ui.hideRoom?.(), 180);
+    this.ui.setZone({
+      kicker: ZONE_BY_ID.pradera.kicker, name: ZONE_BY_ID.pradera.name,
+      sub: ZONE_BY_ID.pradera.description,
+    });
+    setAmbient('adventure');
+    this.syncInputState();
+  }
+
+  enterAdventureRoom(data) {
+    this.ui.setChatUI(false);
+    this.ui.showGame();
+    const room = (this.net.room && this.net.room.mode === 'adventure')
+      ? this.net.room
+      : { code: data.code, hostId: data.hostId, players: [], max: 8, mode: 'adventure' };
+    this.scene = new AdventureScene(this, { room, spawn: ZONE_BY_ID.pradera.spawn });
+    this.resize();
+    this.ui.refreshStats();
+    this.ui.showRpgHud(true);
+    this.ui.setRoom({
+      code: room.code || data.code,
+      count: room.players?.length || 1,
+      max: room.max || 8,
+      hostId: data.hostId,
+      public: !!data.public,
+      mode: 'adventure',
+    });
+    this.ui.setZone({
+      kicker: ZONE_BY_ID.pradera.kicker, name: ZONE_BY_ID.pradera.name,
+      sub: ZONE_BY_ID.pradera.description,
+    });
+    this.ui.showZoneBanner('Aventura cooperativa', `Sala ${data.code}`, 'Comparte el código. Los jefes y los cofres son de todos.', 4200);
+    setAmbient('adventure');
+    this.syncInputState();
+  }
+
+  exitAdventure(target = 'island') {
+    this._leaving = true;
+    this.scene?.destroy?.();
+    this.scene = null;
+    if (this.net?.joined) this.net.leaveRoom();
+    this.ui.showRpgHud?.(false);
+    this.ui.hideRoom();
+    this.ui.closeModal();
+    this.ui.clearChat();
+    this.ui.clearInvites();
+    this.ui.setChatUI(false);
+    if (target === 'menu') {
+      this._leaving = false;
+      this.leaveToMenu(true);
+      return;
+    }
+    this._leaving = false;
+    this.enterIsland();
+    setTimeout(() => { this._leaving = false; }, 400);
+  }
+
+  isInAdventure() {
+    return this.screen === 'game' && this.scene?.key === 'adventure';
+  }
+
+  onRpgSnapshot(data) {
+    if (this.isInAdventure()) this.scene.applySnapshot?.(data);
+  }
+
+  onRpgAction(data) {
+    if (this.isInAdventure()) this.scene.handleRemoteAction?.(data);
+  }
+
+  onRpgEvent(data) {
+    if (this.isInAdventure()) this.scene.handleEvent?.(data);
+  }
+
+  onRpgHost(hostId) {
+    if (this.isInAdventure()) this.scene.setHost?.(hostId);
   }
 
   publicTavern() {
@@ -662,7 +790,57 @@ class App {
       get cycle() { return this.app.scene?.cycle?.norm ?? 0; },
       get pinata() { return this.app.net?.room?.pinata || null; },
       get music() { return this.app._roomMusic || null; },
+      get rpg() { return Save.rpg(); },
+      get rpgStats() { return Save.rpgStats(); },
+      get rpgLevel() { return Save.rpgLevel(); },
+      get rpgXp() { return Save.rpgXp(); },
+      get rpgXpNeeded() { return Save.rpgXpNeeded(); },
+      get materials() { return Save.rpg().materials; },
+      get gear() { return Save.rpg().gear; },
+      get trophies() { return Save.rpg().trophies; },
+      get adventure() { return this.app.scene?.key === 'adventure' ? this.app.scene : null; },
+      get hp() { return this.app.scene?.hp ?? null; },
+      get maxHp() { return this.app.scene?.stats?.maxHp ?? Save.rpgStats().maxHp; },
+      get rpgZone() { return this.app.scene?.zone || null; },
+      get rpgEnemies() { return this.app.scene ? [...this.app.scene.enemies.values()] : []; },
+      get rpgBosses() { return this.app.scene ? [...this.app.scene.bosses.values()] : []; },
+      get rpgChests() { return this.app.scene?.chests || []; },
+      get rpgBossBar() { return this.app.scene?.bossBar || null; },
       enterIsland: () => this.enterIsland(),
+      startAdventure: (coop = true) => this.startAdventure(coop),
+      enterAdventure: (coop = true) => this.startAdventure(coop),
+      enterAdventureSolo: () => this.enterAdventureSolo(),
+      exitAdventure: (target = 'island') => this.exitAdventure(target),
+      rpgAttack: () => this.scene?.attack?.(),
+      rpgDash: () => this.scene?.dash?.(),
+      rpgSkill: () => this.scene?.useSkill?.(),
+      rpgHeal: () => this.scene?.quickHeal?.(),
+      openRpgMap: () => this.ui.openWorldMap(this.scene),
+      openRpgEquipment: () => this.ui.openEquipment(this.scene),
+      equipGear: (id) => Save.equipGear(id),
+      forgeGear: (slot) => Save.forgeGear(slot),
+      addGear: (id) => Save.addGear(id),
+      damageRpgEnemy: (id, amount = 10) => {
+        const e = this.scene?.enemies.get(id);
+        return e ? this.scene.damageEnemy(e, amount, this.net?.youId || 'solo', {}) : false;
+      },
+      damageRpgBoss: (id, amount = 10) => {
+        const b = this.scene?.bosses.get(id);
+        return b ? this.scene.damageBoss(b, amount, this.net?.youId || 'solo', {}) : false;
+      },
+      wakeRpgBoss: (id) => this.scene?.wakeBoss?.(id),
+      openRpgChest: (id) => this.scene?.openChestById?.(id, this.net?.youId || 'solo'),
+      setRpgLevel: (level) => {
+        const rpg = Save.rpg();
+        rpg.level = Math.max(1, Math.min(20, Math.floor(level)));
+        rpg.xp = 0;
+        Save.persist();
+        this.scene && (this.scene.stats = Save.rpgStats());
+        this.scene && (this.scene.hp = Save.rpgStats().maxHp);
+        this.ui.refreshStats();
+        this.ui.syncRpgHud?.(this.scene);
+        return Save.rpgStats();
+      },
       leaveToMenu: () => this.leaveToMenu(),
       setCycle: (n) => this.scene?.setCycle?.(n),
       sendEmote: (id) => this.sendEmote(id),

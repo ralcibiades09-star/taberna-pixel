@@ -356,6 +356,17 @@ function main() {
   if (!ensureCache()) return;
   const baseManifest = readJson(path.join(CACHE, 'manifest.json'));
   if (!baseManifest) throw new Error('La caché no tiene manifest.json');
+  // El pase base acaba de generar los assets RPG. La caché guarda el arte
+  // original de los packs clásicos, pero no debe perder las claves nuevas.
+  const liveManifest = readJson(MANIFEST);
+  if (liveManifest?.rpg) baseManifest.rpg = liveManifest.rpg;
+  if (Array.isArray(liveManifest?.files)) {
+    const known = new Set((baseManifest.files || []).map((f) => f.path));
+    baseManifest.files = baseManifest.files || [];
+    for (const f of liveManifest.files) {
+      if (!known.has(f.path)) baseManifest.files.push(f);
+    }
+  }
   console.log('▶ Taberna Pixel — generando texturas HD 64×64…');
 
   const files = baseManifest.files || [];
@@ -415,8 +426,10 @@ function main() {
   baseManifest.tileSize = 64;
   baseManifest.texScale = 4;
   baseManifest.generatedAt = new Date().toISOString();
+  const liveCredits = (liveManifest?.credits || []).filter((c) => !c.startsWith('Mejora HD'));
+  const baseCredits = (baseManifest.credits || []).filter((c) => !c.startsWith('Mejora HD'));
   baseManifest.credits = [
-    ...(baseManifest.credits || []).filter((c) => !c.includes('HD')),
+    ...new Set([...liveCredits, ...baseCredits]),
     'Mejora HD 64×64 (bisel, sombreado y reempaquetado) — Taberna Pixel',
   ];
   fs.writeFileSync(MANIFEST, JSON.stringify(baseManifest, null, 2));

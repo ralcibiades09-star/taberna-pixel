@@ -3,6 +3,19 @@
 **Sala de juegos social multijugador en tiempo real con estética HD Pixel Art.**
 Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minijuegos en vivo. PC y móvil. Lista para Render.
 
+## Novedades · Mundo de Aventura RPG de 5 zonas
+
+- **Mundo gigante de 1920×1152** (3× la taberna en cada eje) dividido en **5 zonas conectadas**: Pradera Verde, Bosque Otoñal, Ruinas Malditas, Tundra Helada y Abismo del Segador. Cada zona sube de nivel y tiene su propio bioma, enemigos y jefe.
+- **Combate en tiempo real:** combo de 3 cortes, críticos, números flotantes, esquive con invulnerabilidad, habilidad especial de arma y acceso rápido a pociones/comida. Niveles **1–20** con HP, ataque y defensa crecientes.
+- **5 jefes escalados:** Mecha-Stone Golem (450 PV), NightBorne Warrior (900), Necromancer (1.600), Frost Guardian (2.800) y Bringer of Death (4.800), con ataques telegrafiados y recompensas de 80 / 180 / 350 / 650 / 1.200 monedas.
+- **Equipo de 5 rarezas** (Común, Hierro, Oro, Épico y Legendario) con efectos únicos: Espada Flamígera (quema), Hoja Vampírica (robo de vida 12%), Martillo Sísmico (aturde en área), Bastón de Escarcha (ralentiza), Armadura de Espinas (refleja 20%) y Botas del Viento (+25% velocidad y dash más rápido).
+- **Cofres de 4 niveles** (Madera, Hierro, Oro y Mítico) con animación de apertura y recompensas crecientes. El Bringer of Death garantiza un **Cofre Mítico Nivel 4**.
+- **Cooperativo sincronizado:** sala pública o por código; los enemigos, el daño y los jefes son compartidos. El anfitrión simula y el servidor retransmite; si se va, otro jugador toma el relevo.
+- **Minimapa HUD en tiempo real** con terreno, jugador y amigos, enemigos rojos, cofres dorados y calavera brillante del jefe activo. Al tocarlo se abre el **Mapa Completo** con leyenda de las cinco zonas.
+- **Mi Mundito al doble:** isla de 1472×1088 y cabaña de 960×640, con **Forja/Yunque** para subir armas y armaduras de +1 a +5 y **Sala de Trofeos** con estatuas de los jefes derrotados.
+- **Economía de aventura:** limpiar basura y cosechar dan solo **1 moneda**; las monedas grandes, materiales y equipo legendario salen de enemigos, cofres y jefes.
+- **Verificación ampliada a 80 pasos:** combate, daño, críticos, equipo especial, cofres por nivel, minimapa, mapa completo, isla/cabaña ampliadas, forja, trofeos, cooperativo y 60–61 FPS en escritorio y móvil.
+
 ## Novedades · taberna pública, perfiles, amigos, buffs y fiesta
 
 - **Multijugador total + Taberna Pública:** los seis juegos (Carrera de Mascotas, Duelo de Reflejos, El Impostor, Conecta 4 Rápido, Piedra/Papel/Tijera/Hechizo y Blackjack) tienen cola abierta, invitación directa y **bot de reserva a los 10 segundos** si nadie se sienta. El botón **Taberna Pública** hace matchmaking automático junto a la sala privada de 4 letras.
@@ -34,7 +47,7 @@ Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minij
 
 ### Zona 1 · Mi Mundito (isla y cabaña)
 
-- Isla personal con cabaña, huerto cercado, gallinero, puesto de la mercader, cofre diario y animalitos del bosque.
+- Isla personal **al doble de tamaño** (1472×1088) con cabaña, huerto cercado, gallinero, puesto de la mercader, cofre diario, animalitos del bosque, un bosque nuevo al este y un **portal de aventura**.
 - Tu personaje camina con su mascota. La mascota te sigue, se sienta, recibe caricias y comida, y sube de nivel con un bonus de velocidad para las carreras.
 - Huerto de 4 parcelas ampliable hasta 8. Siembra, espera, cosecha monedas. Las parcelas bloqueadas se ven atadas con cuerdas.
 - Tienda con muebles clásicos y del nuevo pack de interiores (calderos, pociones, cristales, libreros, mesas, alfombras, antorchas, faroles y árboles), además de 6 mejoras permanentes.
@@ -42,7 +55,7 @@ Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minij
 - Coloca muebles comprados en la isla o en la cabaña, recógelos y vuelve a colocarlos. El inventario y las mejoras se guardan en `localStorage`.
 - **Carta de perfil y amigos:** tu personaje tiene ID `#TP-XXXX`, título, bio y estadísticas. Desde el menú puedes abrir tu carta, buscar amigos por ID y ver el ranking global.
 - Iluminación cálida dinámica, sombras proyectadas, polvo dorado, luciérnagas, hojas cayendo y polvo de pasos con `imageSmoothingEnabled = false`.
-- La cabaña tiene cama, mesa, sillas, chimenea, reloj, plantas y cofre. Se entra y se sale por la puerta.
+- La cabaña **también se duplica** (960×640): cama, mesa, sillas, chimenea, reloj, plantas, cofre, un ala de **Forja/Yunque** con mejoras +1 a +5 y una **Sala de Trofeos** con una estatua por cada jefe derrotado.
 
 ### Zona 2 · La Taberna Central (hub multijugador)
 
@@ -60,6 +73,15 @@ Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minij
 - **Eventos:** piñata cooperativa, pastelazos/tomatazos y rockola con cuatro canciones. El tablón del Ranking Global Top 10 y la Carta de Perfil se abren tocando el mundo.
 - Todos los minijuegos son server-authoritative, aceptan apuestas opcionales y calculan recompensas y victorias reales para el ranking.
 
+### Zona 3 · Mundo de Aventura (RPG cooperativo)
+
+- **5 zonas conectadas** con dificultad progresiva: Pradera Verde (Nv. 1–2), Bosque Otoñal (Nv. 3–4), Ruinas Malditas (Nv. 5–6), Tundra Helada (Nv. 7–8) y Abismo del Segador (Nv. 9–10).
+- **Enemigos por zona:** Slimes, Hongos, Zombis diminutos, Duendes Bomba, Orcos, Calabazas, Esqueletos con Escudo, Ojos Voladores, Bestias de Hielo, Caballeros Caídos y Espectros de Élite.
+- **5 jefes** con telegraphs de área, embestidas, rayos, invocaciones y ondas de hielo. Sueltan monedas, XP y un cofre del nivel correspondiente.
+- **Combate, niveles y equipo:** combo de 3 cortes, crítico, dash, habilidad del arma, pociones/comida rápida, 5 rarezas y efectos especiales.
+- **Cofres animados** de Madera, Hierro, Oro y Mítico; materiales (hierro, oro, esencia, hueso, hielo y esquirlas abisales) para la forja; pociones y equipo.
+- **Minimapa y mapa completo**, cooperativo en vivo, y entrada desde el menú, la isla o la pausa de la taberna.
+
 ## Controles
 
 | Acción | PC | Móvil |
@@ -72,6 +94,11 @@ Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minij
 | Menú / pausa | `M` o botón ☰ / `Esc` | Botón ☰ |
 | Correr en la carrera | `Espacio` o botón | Botón `¡CORRE!` |
 | Desenvainar | `Espacio` o botón | Botón / toque |
+| Atacar (RPG) | `Espacio` / `J` o botón Atacar | Botón Atacar |
+| Esquivar (RPG) | `Shift` / `K` | Botón Esquivar |
+| Habilidad del arma | `F` | Botón Habilidad |
+| Poción / comida rápida | `Q` / `1` | Botón Curar |
+| Mapa / equipo (RPG) | `M` / `I` | Botones Mapa y Equipo |
 
 El canvas usa `imageSmoothingEnabled = false` y texturas de 64 px por tile (3.5× en la isla de escritorio, 3× en interiores, 2× en la isla móvil y 3× en interiores móviles). El HUD es DOM para que el texto sea legible en cualquier pantalla.
 
@@ -103,7 +130,7 @@ npm start          # Express + Socket.io en http://localhost:3000
 | Script | Qué hace |
 | --- | --- |
 | `npm run dev` | Servidor único con Vite en middleware mode. |
-| `npm run build` | Pipeline de assets (borra `raw/`) + pase HD 64×64 + build de Vite. |
+| `npm run build` | Pipeline de assets clásico + pase RPG (borra `raw/`) + pase HD 64×64 + build de Vite. |
 | `npm run build:hd` | Regenera texturas HD desde `.asset-cache/original/`. |
 | `npm start` | Servidor de producción sobre `dist/`. |
 | `npm run assets:inspect` | Vuelve a recortar assets **conservando** `public/assets/raw/`. |
@@ -129,7 +156,8 @@ El script:
 5. Usa los Mini* como **criaturas del bosque** ambientales, con sprite limpio y retrato.
 6. Genera props originales con la paleta de Sprout Lands: mesas, mesa de cartas, barra, chimenea, fuego animado, lámpara, barriles, cajas, puesto, cartel, pista de baile, alfombras, moneda, suelo de madera/piedra y tablones.
 7. Exporta `public/assets/manifest.json` con personajes, mascotas, criaturas, objetos, tienda y mejoras.
-8. Borra `public/assets/raw/` para que el repo pese poco. Si no existe `raw/`, conserva los assets ya generados.
+8. Ejecuta el **pase RPG** (`scripts/rpg-assets.mjs`): recorta monstruos (`Monsters_Creatures_Fantasy`, Tiny RPG, MiniWorld, `pumpkin_dude`, `doc`), los 5 jefes, biomas (Nature, Autumn, Ice y 0x72), iconos de Shikashi, cortes de SLASH101, cofres animados y props; normaliza animaciones, escala tiles a 64×64 y añade la clave `rpg` al manifiesto.
+9. Borra `public/assets/raw/` (incluida `raw/rpg/`) para que el repo pese poco. Si no existe `raw/`, conserva los assets ya generados.
 
 Después, `scripts/build-hd-assets.mjs` guarda una copia del arte base en `.asset-cache/original/` y genera el pase HD:
 
@@ -138,7 +166,9 @@ Después, `scripts/build-hd-assets.mjs` guarda una copia del arte base en `.asse
 - agua animada de 4 frames sin costuras;
 - personajes recortados y reempaquetados en celdas de 128 px (4× el detalle original) sin perder la alineación de los pies;
 - mascotas a celdas de 64×64 y criaturas a 4×;
-- `manifest.json` actualizado con `tileSize: 64`, `texScale` y los nuevos tamaños.
+- `manifest.json` actualizado con `tileSize: 64`, `texScale`, la clave `rpg` y los nuevos tamaños.
+
+El pase HD conserva las claves y archivos RPG generados por el pase base.
 
 > Guarda una copia de los paquetes originales fuera del repo. El pipeline no vuelve a descargarlos. **`public/assets/` generado sí debe ir en el repositorio** (es lo que se despliega); `public/assets/raw/` y `.asset-cache/` están en `.gitignore`.
 
@@ -151,9 +181,10 @@ Después, `scripts/build-hd-assets.mjs` guarda una copia del arte base en `.asse
 ├── vite.config.js
 ├── render.yaml
 ├── scripts/
-│   ├── build-assets.mjs      # pipeline pngjs
+│   ├── build-assets.mjs      # pipeline pngjs clásico + llamada al pase RPG
+│   ├── rpg-assets.mjs        # monstruos, jefes, biomas, iconos, cofres y efectos RPG
 │   ├── build-hd-assets.mjs   # pase HD 64×64 (bisel, agua y césped procedurales)
-│   └── verify.mjs            # verificación Playwright
+│   └── verify.mjs            # verificación Playwright (80 pasos)
 ├── public/
 │   ├── fonts/                # Jersey 10 + Karla self-hosted
 │   └── assets/               # sprites, props y manifest.json
@@ -168,9 +199,10 @@ Después, `scripts/build-hd-assets.mjs` guarda una copia del arte base en `.asse
 │   │   ├── sprites.js        # dibujo HD de personajes/mascotas/criaturas
 │   │   ├── litter.js         # hojas, jarras, manchas, monedas y objetos perdidos
 │   │   ├── particles.js
-│   │   └── scenes/island.js, tavern.js
+│   │   └── scenes/island.js, tavern.js, adventure.js
 │   ├── shared/constants.js   # constantes compartidas con el servidor
 │   ├── shared/social.js      # buffs, carta de barra, rockola y lanzamientos
+│   ├── shared/rpg.js         # zonas, enemigos, jefes, equipo, cofres y XP
 │   └── ui/                   # UI, diorama de menú, minijuegos
 ├── data/                     # perfiles, amigos y ranking (generado, en .gitignore)
 └── dist/                     # generado por npm run build
@@ -178,9 +210,9 @@ Después, `scripts/build-hd-assets.mjs` guarda una copia del arte base en `.asse
 
 ## Multijugador: eventos principales
 
-Cliente → servidor: `profile:register`, `profile:sync`, `profile:get`, `friend:request`, `friend:respond`, `friend:search`, `friend:gift`, `ranking:get`, `room:create`, `room:public`, `room:join`, `room:leave`, `room:move`, `room:chat`, `invite:send`, `invite:respond`, `race:join`, `race:ready`, `race:start`, `race:tap`, `race:leave`, `race:bot`, `duel:press`, `duel:leave`, `duel:queue`, `duel:bot`, `board:join`, `board:start`, `board:bot`, `buff:use`, `throw:send`, `pinata:hit`, `pinata:call`, `jukebox:set`.
+Cliente → servidor: `profile:register`, `profile:sync`, `profile:get`, `friend:request`, `friend:respond`, `friend:search`, `friend:gift`, `ranking:get`, `room:create`, `room:public`, `room:adventure`, `room:join`, `room:leave`, `room:move`, `room:chat`, `invite:send`, `invite:respond`, `race:join`, `race:ready`, `race:start`, `race:tap`, `race:leave`, `race:bot`, `duel:press`, `duel:leave`, `duel:queue`, `duel:bot`, `board:join`, `board:start`, `board:bot`, `buff:use`, `throw:send`, `pinata:hit`, `pinata:call`, `jukebox:set`, `rpg:snapshot`, `rpg:action`, `rpg:event`.
 
-Servidor → cliente: `profile:me`, `friend:state`, `friend:request`, `friend:accepted`, `gift:received`, `ranking:update`, `room:entered`, `room:state`, `room:chat`, `room:notice`, `room:error`, `invite:new`, `invite:sent`, `invite:declined`, `invite:expired`, `race:state`, `duel:state`, `board:state`, `buff:set`, `throw:land`, `pinata:spawn`, `pinata:hit`, `pinata:break`, `jukebox:set`.
+Servidor → cliente: `profile:me`, `friend:state`, `friend:request`, `friend:accepted`, `gift:received`, `ranking:update`, `room:entered`, `room:state`, `room:chat`, `room:notice`, `room:error`, `invite:new`, `invite:sent`, `invite:declined`, `invite:expired`, `race:state`, `duel:state`, `board:state`, `buff:set`, `throw:land`, `pinata:spawn`, `pinata:hit`, `pinata:break`, `jukebox:set`, `rpg:snapshot`, `rpg:action`, `rpg:event`, `rpg:host`.
 
 El servidor valida límites, sanea texto, limita la tasa de chat, taps, buffs y lanzamientos, expulsa a los jugadores al desconectarse, transfiere el anfitrión y limpia salas y timers. Los perfiles, amigos y ranking se guardan en `data/profiles.json` (`TP_DATA_DIR` permite usar otra carpeta). Los minijuegos se resuelven en el servidor (progreso de carrera, señales, reacciones, turnos, bots y marcadores).
 
@@ -216,7 +248,8 @@ La suite levanta su propio servidor, abre Chromium y comprueba:
 - **dos usuarios en paralelo:** carta de perfil `#TP-XXXX`, título y bio editables, solicitud de amistad por ID, amigos en línea, ranking global con victorias reales, buffs compartidos, piñata cooperativa, rockola y pastelazos;
 - **Taberna Pública** con matchmaking y una mesa de Conecta 4 que se cubre automáticamente con un bot a los 10 segundos;
 - móvil: menú sin desbordes, joystick funcional, limpieza tocando la pantalla, colisión con árboles, taberna a zoom 3, chat, multijugador, un juego de mesa a 60 FPS y dirección del personaje;
-- ausencia de errores de consola y capturas en `scripts/verify-shots/`.
+- **RPG:** 5 zonas y 5 jefes, combo de 3 cortes con daño/XP/monedas, cofres de 4 niveles con recompensas crecientes, Espada Flamígera y todos los efectos especiales, minimapa y mapa completo, isla/cabaña al doble, forja y trofeos, cooperativo con daño/jefe compartido, HUD y combate móvil, FPS 60–61 y ausencia de errores de consola;
+- capturas en `scripts/verify-shots/`.
 
 Requisitos de la verificación: `npx playwright install chromium` o un Chromium del sistema en `CHROMIUM=/ruta/a/chromium`.
 

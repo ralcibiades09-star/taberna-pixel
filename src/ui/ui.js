@@ -3,6 +3,7 @@ import { sfx } from '../core/audio.js';
 import { escapeHTML, formatCoins, cssUrl } from '../core/utils.js';
 import { drawCharacter, drawPet, drawEmote, EMOTES } from '../game/sprites.js';
 import { BUFF_DEFS, BAR_MENU, THROW_DEFS, JUKEBOX_TRACKS, buffForFood } from '../shared/social.js';
+import { RPG_GEAR, RPG_RARITIES, RPG_ZONES, CHEST_TIERS, playerStats, xpNeeded, RPG_BOSSES, forgeCost, MATERIALS, RPG_MAX_LEVEL } from '../shared/rpg.js';
 
 const PET_BLURB = {
   cat: 'Ronronea cuando le rascas la barbilla.',
@@ -38,7 +39,10 @@ export class UI {
       'toast-layer', 'invite-layer', 'modal-layer', 'minigame-layer', 'zone-banner', 'zone-banner-kicker',
       'zone-banner-title', 'zone-banner-sub', 'room-banner', 'game-canvas',
       'missions-btn', 'missions-count', 'missions-link', 'sound-btn', 'emote-bar', 'cycle-chip', 'clean-chip', 'buff-chip',
-      'room-label',
+      'room-label', 'rpg-hud', 'rpg-minimap', 'rpg-minimap-wrap', 'rpg-zone-mini', 'rpg-level',
+      'rpg-hp-fill', 'rpg-hp-text', 'rpg-xp-fill', 'rpg-xp-text', 'rpg-potions', 'rpg-gear-row',
+      'rpg-boss-bar', 'rpg-boss-name', 'rpg-boss-fill', 'rpg-boss-hp',
+      'rpg-attack', 'rpg-dash', 'rpg-skill', 'rpg-heal', 'rpg-equip', 'rpg-map', 'adventure-link',
     ];
     for (const id of ids) this.el[id] = document.getElementById(id);
     this.el.zoneBannerTimer = null;
@@ -83,6 +87,7 @@ export class UI {
     el['friends-btn']?.addEventListener('click', () => { sfx.open(); this.openFriends(); });
     el['ranking-btn']?.addEventListener('click', () => { sfx.open(); this.openRanking(); });
     el['profile-card-open']?.addEventListener('click', () => { sfx.open(); this.openProfileCard(this.app.net?.friends?.me || Save.profileSnapshot()); });
+    el['adventure-link']?.addEventListener('click', () => { sfx.join(); this.openAdventureDialog(); });
     el['public-tavern']?.addEventListener('click', () => { sfx.join(); this.app.publicTavern(); });
     el['sound-btn']?.addEventListener('click', () => {
       const muted = Save.toggleMute();
@@ -91,6 +96,18 @@ export class UI {
       this.toast(muted ? 'Música y efectos apagados.' : 'Música de taberna encendida.', muted ? 'info' : 'good');
     });
     this.buildEmoteBar();
+    const rpg = (id, fn) => {
+      const node = el[id];
+      if (!node) return;
+      node.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
+    };
+    rpg('rpg-attack', () => this.app.scene?.attack?.());
+    rpg('rpg-dash', () => this.app.scene?.dash?.());
+    rpg('rpg-skill', () => this.app.scene?.useSkill?.());
+    rpg('rpg-heal', () => this.app.scene?.quickHeal?.());
+    rpg('rpg-equip', () => this.openEquipment(this.app.scene));
+    rpg('rpg-map', () => this.openWorldMap(this.app.scene));
+    el['rpg-minimap-wrap']?.addEventListener('click', () => this.openWorldMap(this.app.scene));
     this.syncSound();
   }
 
@@ -365,11 +382,11 @@ export class UI {
     this.el['zone-sub'].textContent = sub;
   }
 
-  setRoom({ code, count, max, hostId, public: isPublic }) {
+  setRoom({ code, count, max, hostId, public: isPublic, mode }) {
     this.el['room-plaque'].classList.remove('hidden');
     this.el['room-code'].textContent = code;
     this.el['room-count'].textContent = `${count} / ${max}`;
-    this.el['room-label'].textContent = isPublic ? 'Taberna pública' : 'Sala privada';
+    this.el['room-label'].textContent = mode === 'adventure' ? 'Aventura cooperativa' : isPublic ? 'Taberna pública' : 'Sala privada';
     this.el['players-btn'].classList.remove('hidden');
     this.el['players-count'].textContent = count;
     this.el['players-btn'].title = `${count} jugadores`;
@@ -444,6 +461,311 @@ export class UI {
     chip.textContent = `${def.icon} ${def.short} · ${left}s`;
     chip.style.setProperty('--buff-color', def.color);
     chip.title = `${def.label}: ${def.desc}`;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* HUD de aventura                                                    */
+  /* ------------------------------------------------------------------ */
+  showRpgHud(on) {
+    const game = document.getElementById('game');
+    game?.classList.toggle('rpg-mode', !!on);
+    this.el['rpg-hud']?.classList.toggle('hidden', !on);
+    if (on) {
+      this.el['rpg-minimap-wrap']?.classList.remove('hidden');
+    }
+  }
+
+  syncRpgHud(scene) {
+    if (!scene || scene.key !== 'adventure' || !this.el['rpg-hud'] || this.el['rpg-hud'].classList.contains('hidden')) return;
+    const stats = scene.stats || Save.rpgStats();
+    const rpg = Save.rpg();
+    const maxHp = Math.max(1, stats.maxHp || 1);
+    const hp = Math.max(0, Math.round(scene.hp ?? maxHp));
+    this.el['rpg-level'].textContent = stats.level;
+    this.el['rpg-hp-fill'].style.width = `${Math.max(0, Math.min(100, (hp / maxHp) * 100))}%`;
+    this.el['rpg-hp-text'].textContent = `${hp} / ${maxHp} PV`;
+    const need = Save.rpgXpNeeded();
+    const xp = Save.rpgXp();
+    this.el['rpg-xp-fill'].style.width = `${Math.max(0, Math.min(100, (xp / Math.max(1, need)) * 100))}%`;
+    this.el['rpg-xp-text'].textContent = `${xp} / ${need} XP`;
+    this.el['rpg-potions'].textContent = rpg.potions || 0;
+    this.el['rpg-zone-mini'].textContent = scene.zone?.short || scene.zone?.name || '—';
+
+    const sig = [rpg.gear.weapon, rpg.gear.armor, rpg.gear.boots, rpg.gear.ring, rpg.forge.weapon, rpg.forge.armor].join('|');
+    if (this._rpgGearSig !== sig) {
+      this._rpgGearSig = sig;
+      const slots = ['weapon', 'armor', 'boots', 'ring'];
+      this.el['rpg-gear-row'].innerHTML = slots.map((slot) => {
+        const id = rpg.gear[slot];
+        const g = RPG_GEAR[id];
+        if (!g) return `<span class="rpg-gear-icon" title="Sin ${slot === 'ring' ? 'anillo' : slot === 'weapon' ? 'arma' : slot === 'armor' ? 'armadura' : 'botas'}"></span>`;
+        const forge = slot === 'weapon' || slot === 'armor' ? rpg.forge[slot] : 0;
+        return `<img class="rpg-gear-icon" data-rarity="${g.rarity}" src="${cssUrl(g.icon)}" alt="${escapeHTML(g.name)}" title="${escapeHTML(g.name)}${forge ? ` +${forge}` : ''} · ${RPG_RARITIES[g.rarity].name}" />`;
+      }).join('');
+    }
+
+    const boss = scene.bossBar;
+    if (boss && !boss.dead && boss.state !== 'dormant' && boss.state !== 'dead') {
+      this.el['rpg-boss-bar'].classList.remove('hidden');
+      this.el['rpg-boss-name'].textContent = boss.name;
+      this.el['rpg-boss-hp'].textContent = `${Math.max(0, Math.round(boss.hp))} / ${boss.maxHp}`;
+      this.el['rpg-boss-fill'].style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
+    } else {
+      this.el['rpg-boss-bar'].classList.add('hidden');
+    }
+
+    const skillCooling = scene.skillCd > 0;
+    this.el['rpg-skill'].classList.toggle('cooling', skillCooling);
+    this.el['rpg-skill'].title = skillCooling ? `Habilidad en ${scene.skillCd.toFixed(1)} s` : `Habilidad: ${stats.weapon?.effectText || 'golpe especial'}`;
+    const dashCooling = scene.dashCd > 0;
+    this.el['rpg-dash'].classList.toggle('cooling', dashCooling);
+    this.el['rpg-dash'].title = dashCooling ? `Esquive en ${scene.dashCd.toFixed(1)} s` : 'Esquive con invulnerabilidad';
+    this.el['rpg-attack'].classList.toggle('cooling', scene.dead);
+    this.el['rpg-heal'].title = `Poción o comida (${rpg.potions || 0} pociones)`;
+
+    const canvas = this.el['rpg-minimap'];
+    if (canvas) {
+      if (canvas.width !== 368) { canvas.width = 368; canvas.height = 220; }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      scene.drawMinimap(ctx, 184, 110, false);
+    }
+  }
+
+  openWorldMap(scene) {
+    if (!scene || scene.key !== 'adventure') return;
+    sfx.open();
+    const legend = RPG_ZONES.map((z) => {
+      const boss = RPG_BOSSES[z.bossId];
+      return `<article class="world-zone" style="--zone-color:${z.color};--zone-accent:${z.accent}">
+        <span class="world-zone-num">${z.zone}</span>
+        <div><strong>${escapeHTML(z.name)}</strong><small>${escapeHTML(z.kicker)}</small>
+        <p>${escapeHTML(z.description)}</p>
+        <span class="world-zone-boss">☠ ${escapeHTML(boss.name)} · ${boss.hp} PV</span></div>
+      </article>`;
+    }).join('');
+    const { body } = this.openModal({
+      kicker: 'Mapa de aventura', title: 'Cinco zonas, cinco jefes', wide: true,
+      sub: 'La calavera brillante marca al jefe despierto. Los puntos rojos son enemigos y el oro, cofres.',
+      body: `<div class="world-map-layout">
+        <div class="world-map-frame"><canvas id="world-map-canvas" width="720" height="432"></canvas></div>
+        <div class="world-map-legend">${legend}</div>
+      </div>`,
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+    const canvas = body.querySelector('#world-map-canvas');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      scene.drawMinimap(ctx, canvas.width, canvas.height, true);
+      // nombres de zona
+      const sx = canvas.width / 1920;
+      const sy = canvas.height / 1152;
+      for (const z of RPG_ZONES) {
+        const cx = (z.rect.x + z.rect.w / 2) * sx;
+        const cy = (z.rect.y + z.rect.h / 2) * sy;
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = '700 18px "Karla", sans-serif';
+        const label = z.name;
+        const wLabel = Math.max(ctx.measureText(label).width, 180) + 18;
+        ctx.fillStyle = 'rgba(20,14,26,.68)';
+        ctx.fillRect(Math.round(cx - wLabel / 2), Math.round(cy - 22), Math.round(wLabel), 44);
+        ctx.fillStyle = '#f3e9c6';
+        ctx.fillText(label, cx, cy);
+        ctx.font = '13px "Karla", sans-serif';
+        ctx.fillStyle = '#e6dcc4';
+        ctx.fillText(`Nv. ${z.level[0]}–${z.level[1]} · ${RPG_BOSSES[z.bossId].name}`, cx, cy + 18);
+        ctx.restore();
+      }
+    }
+    this._worldMapScene = scene;
+  }
+
+  closeWorldMap() {
+    if (this._worldMapScene) {
+      this._worldMapScene = null;
+    }
+  }
+
+  openForge(scene) {
+    sfx.open();
+    const rpg = Save.rpg();
+    const stats = playerStats(rpg);
+    const slotCard = (slot) => {
+      const gear = RPG_GEAR[rpg.gear[slot]];
+      const level = rpg.forge[slot] || 0;
+      const cost = forgeCost(rpg, slot);
+      const mat = MATERIALS[cost.material];
+      const maxed = level >= 5;
+      const can = !maxed && Save.materialCount(cost.material) >= cost.amount && Save.data.coins >= cost.coins;
+      return `<article class="forge-slot" data-rarity="${gear?.rarity || 'comun'}">
+        <div class="forge-slot-head">
+          ${gear ? `<img src="${cssUrl(gear.icon)}" alt="" />` : ''}
+          <div><strong>${escapeHTML(gear?.name || (slot === 'weapon' ? 'Sin arma' : 'Sin armadura'))}</strong>
+          <span class="equip-rarity" style="color:${RPG_RARITIES[gear?.rarity || 'comun'].color}">${RPG_RARITIES[gear?.rarity || 'comun'].name}</span></div>
+          <span class="forge-level">${level ? `+${level}` : '—'}</span>
+        </div>
+        <div class="forge-pips">${Array.from({ length: 5 }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</div>
+        ${maxed
+          ? '<p class="forge-max">Reforzado al máximo. Reluce como una reliquia.</p>'
+          : `<p class="forge-cost"><img src="${cssUrl(mat.icon)}" alt="" /> ${cost.amount} ${escapeHTML(mat.name)} · <img src="/assets/props/coin.png" alt="" /> ${cost.coins} monedas</p>
+             <button class="btn ${can ? 'btn-primary' : 'btn-ghost'} btn-small" data-forge="${slot}" ${can ? '' : 'disabled'}>Reforjar a +${cost.next}</button>`}
+      </article>`;
+    };
+    const { body } = this.openModal({
+      kicker: 'Forja y yunque', title: 'Templar el acero', wide: true,
+      sub: `Ataque ${stats.atk} · Defensa ${stats.def} · ${stats.maxHp} PV. Cada refuerzo añade un 10% al equipo.`,
+      body: `<div class="forge-grid">${slotCard('weapon')}${slotCard('armor')}</div>
+        <div class="equip-materials"><strong>Materiales en la mochila</strong><div>${Object.entries(MATERIALS).map(([id, m]) => `<span class="equip-mat">${escapeHTML(m.name)} · ${Save.materialCount(id)}</span>`).join('')}</div></div>
+        <p class="shop-hint">Consigue minerales, esencias y esquirlas abisales de enemigos y cofres. Los cofres Míticos dan equipo legendario garantizado.</p>`,
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+    body.querySelectorAll('[data-forge]').forEach((btn) => btn.addEventListener('click', () => {
+      const res = Save.forgeGear(btn.dataset.forge);
+      if (!res.ok) this.toast(res.error, 'bad');
+      else {
+        sfx.level();
+        this.toast(`Equipo reforzado a +${res.level}.`, 'good');
+        this.refreshStats();
+        this.app.scene && (this.app.scene.stats = Save.rpgStats());
+        this.syncRpgHud(this.app.scene);
+        this.closeModal();
+        setTimeout(() => this.openForge(scene), 120);
+      }
+    }));
+  }
+
+  openTrophyRoom(scene) {
+    sfx.open();
+    const trophies = Save.rpg().trophies || {};
+    const cards = Object.values(RPG_BOSSES).map((boss, i) => {
+      const unlocked = !!trophies[boss.id];
+      return `<article class="trophy-card ${unlocked ? 'unlocked' : 'locked'}" style="--boss-color:${boss.color};--boss-accent:${boss.accent}">
+        <div class="trophy-art"><canvas data-boss="${boss.id}" width="96" height="96"></canvas>${unlocked ? '' : '<span class="trophy-lock">?</span>'}</div>
+        <div class="trophy-copy">
+          <span class="trophy-zone">Zona ${boss.zone} · ${unlocked ? 'Derrotado' : 'Sin derrotar'}</span>
+          <strong>${escapeHTML(boss.name)}</strong>
+          <p>${escapeHTML(boss.lore)}</p>
+          <small>${boss.hp} PV · ${boss.dmg} daño · Cofre ${boss.chestTier}</small>
+        </div>
+      </article>`;
+    }).join('');
+    const { body } = this.openModal({
+      kicker: 'Sala de Trofeos', title: 'Los cinco que cayeron', wide: true,
+      sub: `${Object.values(trophies).filter(Boolean).length} de 5 estatuas desbloqueadas. Cada jefe derrotado deja su estatua en la cabaña.`,
+      body: `<div class="trophy-grid">${cards}</div>`,
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+    const manifest = this.app.assets.manifest.rpg;
+    body.querySelectorAll('canvas[data-boss]').forEach((canvas) => {
+      const bossId = canvas.dataset.boss;
+      const def = manifest?.bosses?.find((b) => b.id === bossId);
+      if (!def) return;
+      const img = this.app.assets.img(def.animations.idle.sheet);
+      if (!img) return;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const meta = def.animations.idle;
+      ctx.drawImage(img, 0, 0, meta.frameW, meta.frameH, 0, 0, canvas.width, canvas.height);
+      if (!trophies[bossId]) {
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = 'rgba(20,14,26,.82)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    });
+  }
+
+  openEquipment(scene) {
+    if (!scene || scene.key !== 'adventure') return;
+    sfx.open();
+    const rpg = Save.rpg();
+    const stats = scene.stats || playerStats(rpg);
+    const slotName = { weapon: 'Arma', armor: 'Armadura', boots: 'Botas', ring: 'Anillo' };
+    const card = (slot) => {
+      const g = RPG_GEAR[rpg.gear[slot]];
+      if (!g) return `<article class="equip-slot empty"><span class="equip-slot-tag">${slotName[slot]}</span><div class="equip-slot-body"><strong>Vacío</strong><small>Busca equipo en cofres y jefes.</small></div></article>`;
+      const forge = slot === 'weapon' || slot === 'armor' ? rpg.forge[slot] : 0;
+      const r = RPG_RARITIES[g.rarity];
+      const mods = [g.atk ? `+${g.atk} ataque` : '', g.def ? `+${g.def} defensa` : '', g.hp ? `+${g.hp} PV` : '', g.crit ? `+${Math.round(g.crit * 100)}% crítico` : '', g.speed ? `+${Math.round(g.speed * 100)}% velocidad` : ''].filter(Boolean).join(' · ');
+      return `<article class="equip-slot" data-rarity="${g.rarity}">
+        <span class="equip-slot-tag">${slotName[slot]}</span>
+        <img src="${cssUrl(g.icon)}" alt="" />
+        <div class="equip-slot-body">
+          <strong>${escapeHTML(g.name)}${forge ? ` <em>+${forge}</em>` : ''}</strong>
+          <span class="equip-rarity" style="color:${r.color}">${r.name}</span>
+          <small>${mods || 'Sin modificadores'}</small>
+          ${g.effectText ? `<small class="equip-effect">✦ ${escapeHTML(g.effectText)}</small>` : ''}
+          <p>${escapeHTML(g.blurb || '')}</p>
+        </div>
+      </article>`;
+    };
+    const mats = Object.entries(rpg.materials || {}).filter(([, n]) => n > 0)
+      .map(([k, n]) => `<span class="equip-mat">${escapeHTML(k)} · ${n}</span>`).join('') || '<span class="equip-mat muted">Aún no tienes materiales.</span>';
+    this.openModal({
+      kicker: 'Mochila de aventura', title: `${this.app.profileName()} · Nivel ${stats.level}`, wide: true,
+      sub: `Ataque ${stats.atk} · Defensa ${stats.def} · Crítico ${Math.round(stats.crit * 100)}% · ${stats.maxHp} PV · ${rpg.potions || 0} pociones`,
+      body: `<div class="equip-grid">${['weapon', 'armor', 'boots', 'ring'].map(card).join('')}</div>
+        <div class="equip-materials"><strong>Materiales</strong><div>${mats}</div></div>
+        <p class="shop-hint">La forja de tu cabaña sube armas y armaduras de +1 a +5. Los jefes sueltan cofres Míticos con equipo legendario garantizado.</p>`,
+      actions: [
+        { label: 'Abrir mapa', kind: 'secondary', close: true, onClick: () => this.openWorldMap(scene) },
+        { label: 'Cerrar', kind: 'ghost', close: true },
+      ],
+    });
+  }
+
+  openAdventureExit(scene) {
+    sfx.open();
+    this.openModal({
+      kicker: 'Portal de regreso', title: '¿Volver a casa?', narrow: true,
+      sub: 'El botín y los trofeos se guardan. Los enemigos volverán a levantarse.',
+      body: `<p class="shop-hint">Puedes volver a la aventura desde el menú o desde el cartel de tu isla. La forja y la Sala de Trofeos te esperan en la cabaña.</p>`,
+      actions: [
+        { label: 'Ir a mi isla', kind: 'primary', close: true, onClick: () => this.app.exitAdventure('island') },
+        { label: 'Volver al menú', kind: 'secondary', close: true, onClick: () => this.app.exitAdventure('menu') },
+        { label: 'Seguir explorando', kind: 'ghost', close: true },
+      ],
+    });
+  }
+
+  openAdventureDialog() {
+    sfx.open();
+    const bosses = RPG_ZONES.map((z) => `<li><b>${escapeHTML(z.name)}</b> · ${escapeHTML(z.kicker)} · ☠ ${escapeHTML(RPG_BOSSES[z.bossId].name)}</li>`).join('');
+    this.openModal({
+      kicker: 'Mundo de aventura', title: 'Cinco zonas, un mundo enorme', wide: true,
+      sub: 'Combate en tiempo real, equipo legendario, cofres por niveles y cooperativo con tus amigos.',
+      body: `<div class="adventure-split">
+        <div><p class="shop-hint">Sal de la taberna con tu personaje y tu mascota. Los enemigos sueltan monedas, materiales, XP y equipo. Cada jefe guarda un cofre de nivel 2–4; el Bringer of Death garantiza un Cofre Mítico.</p>
+        <ul class="adventure-zone-list">${bosses}</ul></div>
+        <div class="adventure-note"><strong>Controles</strong><p>Espacio / J: combo de 3 cortes.</p><p>Shift / K: esquive con invulnerabilidad.</p><p>F: habilidad del arma.</p><p>Q / 1: poción o comida.</p><p>M: mapa · I: equipo.</p></div>
+      </div>`,
+      actions: [
+        { label: 'Aventura en solitario', kind: 'primary', close: true, onClick: () => this.app.startAdventure(false) },
+        { label: 'Aventura cooperativa', kind: 'secondary', close: true, onClick: () => this.app.startAdventure(true) },
+        { label: 'Cancelar', kind: 'ghost', close: true },
+      ],
+    });
+  }
+
+  showChestReward({ title, tier, blurb, parts, gear }) {
+    if (!gear && (!parts || !parts.length)) return;
+    const r = gear ? RPG_RARITIES[gear.rarity] : null;
+    const icon = gear ? `<img class="chest-reward-icon" src="${cssUrl(gear.icon)}" alt="" data-rarity="${gear.rarity}" />` : `<span class="chest-reward-icon chest-reward-tier">${tier}</span>`;
+    this.openModal({
+      kicker: 'Cofre abierto', title, narrow: true,
+      sub: blurb || 'El botín brilla entre la paja.',
+      body: `<div class="chest-reward-card" data-rarity="${gear?.rarity || ''}">
+        ${icon}
+        <div class="chest-reward-copy">
+          ${gear ? `<strong style="color:${r.color}">${escapeHTML(gear.name)}</strong><span class="equip-rarity" style="color:${r.color}">${r.name}</span><p>${escapeHTML(gear.blurb || '')}</p>` : ''}
+          <ul>${(parts || []).map((p) => `<li>${escapeHTML(p)}</li>`).join('')}</ul>
+        </div>
+      </div>`,
+      actions: [{ label: 'Guardar en la mochila', kind: 'primary', close: true }],
+    });
   }
 
   setPrompt({ label, sub, key = this.app.isTouch ? 'TOCA' : 'E', icon = '✦', onAct }) {
@@ -521,6 +843,11 @@ export class UI {
   clearInvites() {
     const layer = this.el['invite-layer'];
     if (layer) layer.innerHTML = '';
+  }
+
+  hideZoneBanner() {
+    clearTimeout(this.el.zoneBannerTimer);
+    this.el['zone-banner']?.classList.add('hidden');
   }
 
   showZoneBanner(kicker, title, sub, ms = 3200) {
@@ -1761,11 +2088,17 @@ export class UI {
     const app = this.app;
     const inTavern = app.isInTavern();
     const scene = app.scene;
+    const inAdventure = scene?.key === 'adventure';
     const mute = Save.data.muted;
     const body = `<div class="pause-list">
       <button class="pause-btn" type="button" id="pause-resume"><span class="pause-icon">▶</span><div><strong>Seguir jugando</strong><span>Volver a la isla o a la taberna.</span></div></button>
-      ${inTavern ? `<button class="pause-btn" type="button" id="pause-island"><span class="pause-icon">⌂</span><div><strong>Ir a mi mundito</strong><span>Sal de la sala y vuelve a tu isla.</span></div></button>` : `<button class="pause-btn" type="button" id="pause-tavern"><span class="pause-icon">♪</span><div><strong>Ir a la taberna</strong><span>Abrir o unirte a una sala privada.</span></div></button>`}
-      <button class="pause-btn" type="button" id="pause-bag"><span class="pause-icon">▣</span><div><strong>Mochila y mejoras</strong><span>Muebles, niveles de mejora y objetos guardados.</span></div></button>
+      ${inAdventure ? '' : `<button class="pause-btn" type="button" id="pause-adventure"><span class="pause-icon">⚔</span><div><strong>Mundo de aventura</strong><span>5 zonas, 5 jefes y cooperativo en vivo.</span></div></button>`}
+      ${inAdventure
+        ? `<button class="pause-btn" type="button" id="pause-worldmap"><span class="pause-icon">▦</span><div><strong>Mapa de aventura</strong><span>Zonas, cofres y jefes activos.</span></div></button>
+           <button class="pause-btn" type="button" id="pause-equipment"><span class="pause-icon">⚔</span><div><strong>Equipo y estadísticas</strong><span>Armas, armadura, anillos y forja.</span></div></button>
+           <button class="pause-btn" type="button" id="pause-island"><span class="pause-icon">⌂</span><div><strong>Ir a mi mundito</strong><span>Vuelve a tu isla y guarda el botín.</span></div></button>`
+        : inTavern ? `<button class="pause-btn" type="button" id="pause-island"><span class="pause-icon">⌂</span><div><strong>Ir a mi mundito</strong><span>Sal de la sala y vuelve a tu isla.</span></div></button>` : `<button class="pause-btn" type="button" id="pause-tavern"><span class="pause-icon">♪</span><div><strong>Ir a la taberna</strong><span>Abrir o unirte a una sala privada.</span></div></button>`}
+      ${inAdventure ? '' : `<button class="pause-btn" type="button" id="pause-bag"><span class="pause-icon">▣</span><div><strong>Mochila y mejoras</strong><span>Muebles, niveles de mejora y objetos guardados.</span></div></button>`}
       <button class="pause-btn" type="button" id="pause-missions"><span class="pause-icon">▤</span><div><strong>Misiones diarias</strong><span>Tres encargos y monedas extra.</span></div></button>
       <button class="pause-btn" type="button" id="pause-friends"><span class="pause-icon">👥</span><div><strong>Amigos y perfiles</strong><span>Solicitudes, buscar por #TP y regalos diarios.</span></div></button>
       <button class="pause-btn" type="button" id="pause-ranking"><span class="pause-icon">★</span><div><strong>Ranking Global</strong><span>Top 10 de la taberna en vivo.</span></div></button>
@@ -1776,14 +2109,17 @@ export class UI {
     </div>
     <p class="pause-note">Sala ${escapeHTML(app.net.roomCode || '—')} · ${formatCoins(Save.data.coins)} monedas · Nivel ${Save.petLevel()}</p>`;
     this.openModal({
-      kicker: inTavern ? 'La Taberna Central' : 'Mi Mundito',
+      kicker: inAdventure ? 'Mundo de Aventura' : inTavern ? 'La Taberna Central' : 'Mi Mundito',
       title: 'Un respiro',
       body,
       actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
     });
     const closeFirst = (fn) => { this.closeModal(); fn(); };
     document.getElementById('pause-resume')?.addEventListener('click', () => this.closeModal());
-    document.getElementById('pause-island')?.addEventListener('click', () => closeFirst(() => app.goIslandFromTavern()));
+    document.getElementById('pause-adventure')?.addEventListener('click', () => closeFirst(() => app.startAdventure(true)));
+    document.getElementById('pause-worldmap')?.addEventListener('click', () => closeFirst(() => this.openWorldMap(scene)));
+    document.getElementById('pause-equipment')?.addEventListener('click', () => closeFirst(() => this.openEquipment(scene)));
+    document.getElementById('pause-island')?.addEventListener('click', () => closeFirst(() => inAdventure ? app.exitAdventure('island') : app.goIslandFromTavern()));
     document.getElementById('pause-tavern')?.addEventListener('click', () => closeFirst(() => this.openTavernDialog()));
     document.getElementById('pause-bag')?.addEventListener('click', () => closeFirst(() => this.openInventory(scene)));
     document.getElementById('pause-missions')?.addEventListener('click', () => closeFirst(() => this.openMissions()));

@@ -18,7 +18,8 @@ export class Assets {
       }
     }
     this.manifest.food = this.manifest.food || [];
-    const paths = [...new Set((this.manifest.files || []).map((f) => f.path))];
+    const paths = [...new Set((this.manifest.files || []).map((f) => f.path))]
+      .filter((p) => /\.(png|jpe?g|webp|gif)$/i.test(p));
     let done = 0;
     const total = paths.length;
     onProgress(0, total);

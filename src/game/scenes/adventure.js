@@ -1,0 +1,2361 @@
+import { BaseScene } from '../base-scene.js';
+import { Save } from '../../core/save.js';
+import { sfx } from '../../core/audio.js';
+import { clamp, dist, lerp, rand, seeded, hashInt } from '../../core/utils.js';
+import { TILE_UNITS, TEX_SCALE } from '../../shared/constants.js';
+import {
+  RPG_WORLD, RPG_ZONES, ZONE_BY_ID, zoneAt, RPG_ENEMIES, RPG_BOSSES,
+  RPG_GEAR, CHEST_TIERS, playerStats, chestRewards, enemyDrop,
+  bossChestTier, materialName, RPG_RARITIES,
+} from '../../shared/rpg.js';
+import { drawCharacter, drawGlow, nameTag, pixelShadow, animFrame } from '../sprites.js';
+import { buffForFood } from '../../shared/social.js';
+
+const T = TILE_UNITS;
+const WORLD_W = RPG_WORLD.w;
+const WORLD_H = RPG_WORLD.h;
+const DIR_VEC = {
+  left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
+};
+const ENEMY_COUNT = { pradera: 6, bosque: 7, ruinas: 7, tundra: 7, abismo: 6 };
+
+function cloneRng(seed) {
+  return seeded(hashInt(seed));
+}
+
+export class AdventureScene extends BaseScene {
+  constructor(app, opts = {}) {
+    const spawn = opts.spawn || { x: 260, y: 1080 };
+    super(app, {
+      key: 'adventure', w: WORLD_W, h: WORLD_H, speed: 88,
+      spawn, zoom: opts.zoom ?? 4,
+    });
+    this.showPlayerName = true;
+    this.cameraBias = 0.62;
+    this.zoomDesktop = 4;
+    this.mobileZoom = 2.4;
+    this.room = opts.room || (app.net?.room?.mode === 'adventure' ? app.net.room : null);
+    this.ownId = app.net?.youId || 'solo';
+    this.hostId = this.room?.hostId || this.ownId;
+    this.isHost = !app.net?.joined || this.hostId === this.ownId;
+    this.remotes = new Map();
+    this.netTimer = 0;
+    this.snapshotTimer = 0;
+    this.enemies = new Map();
+    this.bosses = new Map();
+    this.projectiles = [];
+    this.chests = [];
+    this.shrines = [];
+    this.baseInteractables = [];
+    this.fx = [];
+    this.hp = 100;
+    this.iframes = 0;
+    this.hurtFlash = 0;
+    this.dead = false;
+    this.respawnAt = 0;
+    this.attackT = 0;
+    this.attackCd = 0;
+    this.attackDir = 'down';
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.skillCd = 0;
+    this.dashT = 0;
+    this.dashCd = 0;
+    this.dashDir = { x: 1, y: 0 };
+    this.screenShake = 0;
+    this.zone = null;
+    this.lastZoneId = null;
+    this.bossBar = null;
+    this.restCooldowns = new Map();
+    this._uiTimer = 0;
+    this._snapshotAccum = 0;
+    this._lastChatAt = 0;
+    this._tintCache = new Map();
+    this._projectileImages = {};
+    this.stats = Save.rpgStats();
+    this.hp = this.stats.maxHp;
+    this.buildWorld();
+    this.spawnAll();
+    this.syncRoom(this.room);
+    this.enterZone(zoneAt(spawn.x, spawn.y), true);
+    this._bindKeys();
+    this.app.ui.showRpgHud?.(true);
+    this.app.ui.setChatUI?.(false);
+    this.app.ui.clearPrompt?.();
+    this.app.ui.hideZoneBanner?.();
+    this.app.ui.setAction?.({ label: 'Acción', icon: '✦', enabled: false });
+    this.app.ui.setZone({
+      kicker: this.zone.kicker, name: this.zone.name, sub: `${this.stats.level} · ${RPG_ZONES.find((z) => z.id === this.zone.id)?.description || ''}`,
+    });
+    this.app.ui.showZoneBanner?.('Mundo de Aventura', this.zone.name, this.zone.kicker, 3600);
+    this.snapCamera();
+    this.app.ui.syncRpgHud?.(this);
+  }
+
+  get zoneId() { return this.zone?.id || 'pradera'; }
+
+  /* ------------------------------------------------------------------ */
+  /* Construcción del mundo                                             */
+  /* ------------------------------------------------------------------ */
+  buildWorld() {
+    const tw = Math.ceil(WORLD_W / T);
+    const th = Math.ceil(WORLD_H / T);
+    this.walkable = new Uint8Array(tw * th);
+    for (let ty = 0; ty < th; ty++) {
+      for (let tx = 0; tx < tw; tx++) {
+        if (tx < 1 || ty < 1 || tx >= tw - 1 || ty >= th - 1) continue;
+        this.walkable[ty * tw + tx] = 1;
+      }
+    }
+    this.objects = [];
+    this.solids = [];
+    this.mapDecor = [];
+    this.chests = [];
+    this.shrines = [];
+    this.baseInteractables = [];
+    this.bosses.clear();
+
+    this.buildProps();
+    this.buildBossArenas();
+    this.buildChestSpots();
+    this.buildShrines();
+    this.buildZoneSigns();
+    this.buildReturnPortal();
+  }
+
+  propSprite(zone, kind, variant = 0) {
+    if (zone === 'pradera') {
+      if (kind === 'tree') return `rpg/props/tree-${variant % 4}.png`;
+      if (kind === 'rock') return `rpg/props/rock-${variant % 4}.png`;
+      if (kind === 'bush') return `objects/biome/${variant % 2 ? 'berry-bush' : 'bush'}.png`;
+      if (kind === 'flower') return `objects/biome/${['flower-butter', 'daisy', 'pink-flower', 'rose'][variant % 4]}.png`;
+    }
+    if (zone === 'bosque') {
+      if (kind === 'tree') return `rpg/props/dead-tree-${variant % 2}.png`;
+      if (kind === 'rock') return `rpg/props/rock-${variant % 4}.png`;
+      if (kind === 'bush') return `objects/biome/${variant % 2 ? 'berry-bush' : 'bush'}.png`;
+      if (kind === 'flower') return `objects/biome/${['lantern-flower', 'sunflower', 'pink-flower'][variant % 3]}.png`;
+      if (kind === 'log') return 'objects/biome/log-pile.png';
+    }
+    if (zone === 'ruinas') {
+      if (kind === 'column') return variant % 2 ? 'rpg/props/column-wall.png' : 'rpg/props/column.png';
+      if (kind === 'tomb') return `rpg/props/tombstone-${variant % 3}.png`;
+      if (kind === 'skull') return 'rpg/props/skull.png';
+      if (kind === 'crate') return 'rpg/props/crate.png';
+      if (kind === 'tree') return 'rpg/props/dead-tree-0.png';
+    }
+    if (zone === 'tundra') {
+      if (kind === 'tree') return `rpg/props/winter-tree-${variant % 4}.png`;
+      if (kind === 'rock') return `rpg/props/rock-${variant % 4}.png`;
+      if (kind === 'crystal') return `props/new/crystal-${['blue', 'purple', 'green'][variant % 3]}.png`;
+      if (kind === 'tomb') return `rpg/props/tombstone-${variant % 3}.png`;
+    }
+    if (zone === 'abismo') {
+      if (kind === 'column') return variant % 2 ? 'rpg/props/column-wall.png' : 'rpg/props/column.png';
+      if (kind === 'skull') return 'rpg/props/skull.png';
+      if (kind === 'tomb') return `rpg/props/tombstone-${variant % 3}.png`;
+      if (kind === 'crystal') return `props/new/crystal-${['purple', 'blue', 'green'][variant % 3]}.png`;
+      if (kind === 'tree') return 'rpg/props/dead-tree-1.png';
+    }
+    return 'rpg/props/rock-0.png';
+  }
+
+  addProp(sprite, x, y, opts = {}) {
+    const scale = opts.scale ?? 2.4;
+    const solid = opts.solid !== false;
+    const obj = {
+      sprite, x, y, scale, sortY: y, shadowW: opts.shadowW ?? 16,
+      shadowAlpha: opts.shadowAlpha ?? 0.22, alpha: opts.alpha,
+      draw: opts.tint ? (ctx) => this.drawTinted(ctx, sprite, x, y, scale, opts.tint, opts.tintAlpha ?? 0.35) : undefined,
+    };
+    this.objects.push(obj);
+    if (solid) {
+      const w = opts.solidW ?? 18;
+      const h = opts.solidH ?? 8;
+      this.solids.push({ x: x - w / 2, y: y - h + 2, w, h });
+    }
+    return obj;
+  }
+
+  addDecor(sprite, x, y, opts = {}) {
+    this.mapDecor.push({
+      sprite, x, y, scale: opts.scale ?? 2, sortY: y, alpha: opts.alpha ?? 0.92,
+      sway: opts.sway,
+    });
+  }
+
+  buildProps() {
+    for (const zone of RPG_ZONES) {
+      const rnd = cloneRng(9200 + zone.zone * 73);
+      const { rect } = zone;
+      const count = zone.id === 'ruinas' || zone.id === 'abismo' ? 18 : 22;
+      for (let i = 0; i < count; i++) {
+        const x = rect.x + 70 + rnd() * (rect.w - 140);
+        const y = rect.y + 70 + rnd() * (rect.h - 140);
+        if (this.nearBossArena(x, y, 150)) continue;
+        if (this.nearChestSpot(x, y, 55)) continue;
+        if (dist(x, y, zone.spawn.x, zone.spawn.y) < 52) continue;
+        const roll = rnd();
+        if (zone.id === 'pradera') {
+          if (roll < 0.34) this.addProp(this.propSprite(zone.id, 'tree', i), x, y, { scale: 2.9 + rnd() * 0.8, solidW: 18, solidH: 9, shadowW: 20 });
+          else if (roll < 0.55) this.addProp(this.propSprite(zone.id, 'rock', i), x, y, { scale: 1.9 + rnd() * 0.7, solidW: 16, solidH: 8, shadowW: 15 });
+          else if (roll < 0.78) this.addProp(this.propSprite(zone.id, 'bush', i), x, y, { scale: 2.1 + rnd() * 0.6, solidW: 16, solidH: 7, shadowW: 14 });
+          else this.addDecor(this.propSprite(zone.id, 'flower', i), x, y, { scale: 1.5, sway: true });
+        } else if (zone.id === 'bosque') {
+          if (roll < 0.4) this.addProp(this.propSprite(zone.id, 'tree', i), x, y, { scale: 2.7 + rnd() * 0.9, tint: '150,92,40', tintAlpha: 0.24, solidW: 18, solidH: 9, shadowW: 20 });
+          else if (roll < 0.58) this.addProp(this.propSprite(zone.id, 'rock', i), x, y, { scale: 1.8 + rnd() * 0.6, solidW: 16, solidH: 8, shadowW: 14 });
+          else if (roll < 0.76) this.addProp(this.propSprite(zone.id, 'bush', i), x, y, { scale: 2 + rnd() * 0.5, tint: '160,96,44', tintAlpha: 0.18, solidW: 15, solidH: 7, shadowW: 13 });
+          else if (roll < 0.9) this.addProp(this.propSprite(zone.id, 'log', i), x, y, { scale: 2, solidW: 20, solidH: 7, shadowW: 16 });
+          else this.addDecor(this.propSprite(zone.id, 'flower', i), x, y, { scale: 1.5, sway: true });
+        } else if (zone.id === 'ruinas') {
+          if (roll < 0.32) this.addProp(this.propSprite(zone.id, 'column', i), x, y, { scale: 2.4 + rnd() * 0.6, solidW: 16, solidH: 9, shadowW: 18 });
+          else if (roll < 0.52) this.addProp(this.propSprite(zone.id, 'tomb', i), x, y, { scale: 2.1 + rnd() * 0.5, solidW: 14, solidH: 7, shadowW: 13 });
+          else if (roll < 0.7) this.addDecor(this.propSprite(zone.id, 'skull', i), x, y, { scale: 1.5, alpha: 0.9 });
+          else if (roll < 0.86) this.addProp(this.propSprite(zone.id, 'crate', i), x, y, { scale: 2.2, solidW: 18, solidH: 8, shadowW: 15 });
+          else this.addDecor('objects/biome/stone-pile.png', x, y, { scale: 2.2, alpha: 0.9 });
+        } else if (zone.id === 'tundra') {
+          if (roll < 0.36) this.addProp(this.propSprite(zone.id, 'tree', i), x, y, { scale: 2.8 + rnd() * 0.9, solidW: 18, solidH: 9, shadowW: 20 });
+          else if (roll < 0.56) this.addProp(this.propSprite(zone.id, 'rock', i), x, y, { scale: 1.9 + rnd() * 0.7, tint: '200,230,255', tintAlpha: 0.28, solidW: 16, solidH: 8, shadowW: 15 });
+          else if (roll < 0.74) this.addProp(this.propSprite(zone.id, 'crystal', i), x, y, { scale: 2.1 + rnd() * 0.8, solidW: 12, solidH: 7, shadowW: 12 });
+          else if (roll < 0.88) this.addProp(this.propSprite(zone.id, 'tomb', i), x, y, { scale: 2, tint: '170,210,240', tintAlpha: 0.3, solidW: 14, solidH: 7, shadowW: 13 });
+          else this.addDecor('rpg/props/rock-2.png', x, y, { scale: 1.7, alpha: 0.85 });
+        } else {
+          if (roll < 0.28) this.addProp(this.propSprite(zone.id, 'column', i), x, y, { scale: 2.4 + rnd() * 0.6, tint: '120,50,150', tintAlpha: 0.3, solidW: 16, solidH: 9, shadowW: 18 });
+          else if (roll < 0.44) this.addDecor(this.propSprite(zone.id, 'skull', i), x, y, { scale: 1.7, alpha: 0.92 });
+          else if (roll < 0.62) this.addProp(this.propSprite(zone.id, 'tomb', i), x, y, { scale: 2.1, tint: '110,50,140', tintAlpha: 0.34, solidW: 14, solidH: 7, shadowW: 13 });
+          else if (roll < 0.8) this.addProp(this.propSprite(zone.id, 'crystal', i), x, y, { scale: 2.3 + rnd() * 0.7, solidW: 12, solidH: 7, shadowW: 12 });
+          else this.addProp(this.propSprite(zone.id, 'tree', i), x, y, { scale: 2.5, tint: '80,30,110', tintAlpha: 0.4, solidW: 16, solidH: 8, shadowW: 18 });
+        }
+      }
+    }
+  }
+
+  nearBossArena(x, y, r = 120) {
+    return RPG_ZONES.some((z) => dist(x, y, z.bossSpawn.x, z.bossSpawn.y) < r);
+  }
+
+  nearChestSpot(x, y, r = 50) {
+    return [
+      [180, 820], [650, 1050], [180, 120], [620, 520], [900, 250], [1220, 780],
+      [1800, 550], [1450, 120], [1800, 1080], [1450, 760],
+    ].some(([cx, cy]) => dist(x, y, cx, cy) < r);
+  }
+
+  buildBossArenas() {
+    for (const zone of RPG_ZONES) {
+      const b = zone.bossSpawn;
+      this.mapDecor.push({
+        sortY: -9995,
+        draw: (ctx) => this.drawBossArena(ctx, b.x, b.y, zone),
+      });
+      // antorchas en las esquinas del círculo
+      const torches = [[-58, -38], [58, -38], [-58, 38], [58, 38]];
+      for (const [ox, oy] of torches) {
+        this.objects.push({
+          x: b.x + ox, y: b.y + oy, sortY: b.y + oy,
+          draw: (ctx) => this.drawTorch(ctx, b.x + ox, b.y + oy, zone.accent),
+        });
+      }
+      this.baseInteractables.push({
+        id: `boss-altar-${zone.id}`, x: b.x, y: b.y + 8, radius: 56, priority: 14, icon: '☠',
+        label: () => {
+          const boss = this.bosses.get(zone.bossId);
+          if (!boss) return `${RPG_BOSSES[zone.bossId].name} · en calma`;
+          if (boss.state === 'dead') return `${boss.name} · derrotado`;
+          if (boss.state === 'dormant') return `Desafiar a ${boss.name}`;
+          return `${boss.name} · en combate`;
+        },
+        sub: () => {
+          const def = RPG_BOSSES[zone.bossId];
+          return `${def.hp} PV · ${def.dmg} daño · Cofre ${def.chestTier}`;
+        },
+        action: () => this.wakeBoss(zone.bossId),
+      });
+    }
+  }
+
+  drawBossArena(ctx, x, y, zone) {
+    const t = this.time;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.imageSmoothingEnabled = false;
+    // plataforma de piedra oscura
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = zone.id === 'pradera' ? '#5d4b38' : zone.id === 'bosque' ? '#4f3428' : zone.id === 'tundra' ? '#5a6f80' : '#2c2038';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 76, 52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = zone.id === 'tundra' ? '#9bcbe2' : zone.id === 'abismo' ? '#7a3a92' : '#8b7a60';
+    ctx.beginPath();
+    ctx.ellipse(0, -5, 64, 43, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    // runas giratorias
+    ctx.globalAlpha = 0.34 + 0.16 * Math.sin(t * 2.4);
+    ctx.strokeStyle = zone.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 52, 34, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = t * 0.25 + (i / 8) * Math.PI * 2;
+      const rx = Math.cos(a) * 44;
+      const ry = Math.sin(a) * 28;
+      ctx.fillStyle = zone.accent;
+      ctx.fillRect(Math.round(rx) - 1, Math.round(ry) - 1, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    // grietas
+    ctx.strokeStyle = 'rgba(20,14,26,.45)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 18, Math.sin(a) * 12);
+      ctx.lineTo(Math.cos(a) * 54, Math.sin(a) * 36);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawTorch(ctx, x, y, color) {
+    const fire = this.assets.img(`props/fire-${Math.floor(this.time * 8) % 6}.png`);
+    ctx.save();
+    ctx.globalAlpha = 0.24 + 0.08 * Math.sin(this.time * 7 + x);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(Math.round(x), Math.round(y - 14), 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    if (fire) ctx.drawImage(fire, Math.round(x - 7), Math.round(y - 24), 14, 13);
+    ctx.fillStyle = '#3b2620';
+    ctx.fillRect(Math.round(x) - 2, Math.round(y) - 12, 4, 10);
+    ctx.fillStyle = '#8a5b3b';
+    ctx.fillRect(Math.round(x) - 1, Math.round(y) - 12, 2, 9);
+    ctx.restore();
+  }
+
+  buildChestSpots() {
+    const spots = [
+      ['pradera', 1, 180, 820], ['pradera', 2, 650, 1050],
+      ['bosque', 1, 180, 120], ['bosque', 2, 620, 520],
+      ['ruinas', 2, 900, 250], ['ruinas', 3, 1220, 780],
+      ['tundra', 3, 1800, 550], ['tundra', 3, 1450, 120],
+      ['abismo', 3, 1800, 1080], ['abismo', 4, 1450, 760],
+    ];
+    for (const [zone, tier, x, y] of spots) {
+      this.addChest({ id: `chest-${zone}-${tier}-${x}`, x, y, tier, world: true, respawn: 180 });
+    }
+  }
+
+  addChest({ id, x, y, tier, world = false, respawn = 0, bossId = null }) {
+    const chest = {
+      id, x, y, tier, opened: false, openT: 0, openAt: 0,
+      world, bossId, respawn, spawnAt: Date.now(),
+    };
+    this.chests.push(chest);
+    return chest;
+  }
+
+  buildShrines() {
+    for (const zone of RPG_ZONES) {
+      const x = zone.spawn.x + (zone.id === 'ruinas' ? -90 : 90);
+      const y = zone.spawn.y - 44;
+      this.shrines.push({ id: `shrine-${zone.id}`, x, y, zone: zone.id, readyAt: 0 });
+      this.objects.push({
+        x, y, sortY: y,
+        draw: (ctx) => {
+          const fire = this.assets.img(`props/fire-${Math.floor(this.time * 8) % 6}.png`);
+          ctx.save();
+          ctx.globalAlpha = 0.2 + 0.06 * Math.sin(this.time * 6 + x);
+          ctx.fillStyle = '#ffc46b';
+          ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y - 12), 30, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#5b4636';
+          ctx.fillRect(Math.round(x) - 9, Math.round(y) - 8, 18, 7);
+          ctx.fillStyle = '#7a5b42';
+          ctx.fillRect(Math.round(x) - 7, Math.round(y) - 7, 14, 4);
+          if (fire) ctx.drawImage(fire, Math.round(x - 10), Math.round(y - 22), 20, 18);
+          ctx.restore();
+        },
+      });
+      this.solids.push({ x: x - 10, y: y - 7, w: 20, h: 7 });
+    }
+  }
+
+  buildZoneSigns() {
+    const signs = [
+      ['bosque', 740, 610], ['pradera', 740, 690], ['ruinas', 780, 100],
+      ['ruinas', 1340, 100], ['tundra', 1380, 610], ['abismo', 1380, 690],
+    ];
+    for (const [zone, x, y] of signs) {
+      this.objects.push({ sprite: 'rpg/props/sign.png', x, y, scale: 2.1, sortY: y, shadowW: 10 });
+      this.baseInteractables.push({
+        id: `sign-${zone}-${x}`, x, y, radius: 34, priority: 8, icon: '➜',
+        label: 'Consultar el mapa de aventura', sub: 'Zonas, jefes y cofres.',
+        action: () => this.app.ui.openWorldMap(this),
+      });
+    }
+  }
+
+  buildReturnPortal() {
+    this.returnPortal = { x: 180, y: 1100 };
+    this.objects.push({
+      x: this.returnPortal.x, y: this.returnPortal.y, sortY: this.returnPortal.y,
+      draw: (ctx) => this.drawPortal(ctx, this.returnPortal.x, this.returnPortal.y),
+    });
+    this.baseInteractables.push({
+      id: 'return-portal', x: this.returnPortal.x, y: this.returnPortal.y - 8, radius: 38, priority: 15, icon: '⌂',
+      label: 'Volver a casa', sub: 'Regresar a Mi Mundito con el botín.',
+      action: () => this.app.ui.openAdventureExit(this),
+    });
+  }
+
+  drawPortal(ctx, x, y) {
+    const t = this.time;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.globalAlpha = 0.3 + 0.14 * Math.sin(t * 2.5);
+    ctx.fillStyle = '#66d8e8';
+    ctx.beginPath(); ctx.ellipse(0, -18, 22, 30, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#a8f0ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, -18, 15, 23, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(230,255,255,.75)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 4; i++) {
+      const a = t * 1.4 + (i / 4) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(0, -18, 7 + i * 2, 15 + i * 3, a, 0, Math.PI * 1.2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#2b1d3a';
+    ctx.fillRect(-18, 0, 36, 6);
+    ctx.fillStyle = '#4b3560';
+    ctx.fillRect(-15, 1, 30, 3);
+    ctx.restore();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Spawns y enemigos                                                  */
+  /* ------------------------------------------------------------------ */
+  spawnAll() {
+    for (const zone of RPG_ZONES) {
+      const def = RPG_BOSSES[zone.bossId];
+      this.bosses.set(def.id, this.makeBoss(def, zone));
+      this.spawnZoneEnemies(zone);
+    }
+  }
+
+  spawnZoneEnemies(zone) {
+    const types = zone.enemies;
+    const count = ENEMY_COUNT[zone.id] || 6;
+    const rnd = cloneRng(4100 + zone.zone * 113);
+    for (let i = 0; i < count; i++) {
+      const type = types[i % types.length];
+      let x = zone.rect.x + 100 + rnd() * (zone.rect.w - 200);
+      let y = zone.rect.y + 100 + rnd() * (zone.rect.h - 200);
+      let tries = 0;
+      while ((this.nearBossArena(x, y, 110) || this.collidesAt(x, y, 8) || dist(x, y, zone.spawn.x, zone.spawn.y) < 80) && tries++ < 30) {
+        x = zone.rect.x + 80 + rnd() * (zone.rect.w - 160);
+        y = zone.rect.y + 80 + rnd() * (zone.rect.h - 160);
+      }
+      const e = this.makeEnemy(type, x, y, `${zone.id}-${type}-${i}`);
+      this.enemies.set(e.id, e);
+    }
+  }
+
+  makeEnemy(type, x, y, id) {
+    const def = RPG_ENEMIES[type];
+    return {
+      id, type, name: def.name, x, y, homeX: x, homeY: y,
+      hp: def.hp, maxHp: def.hp, dmg: def.dmg, speed: def.speed,
+      radius: def.radius, aggro: def.aggro, range: def.range,
+      cooldown: def.cooldown, cd: rand(0.2, 1.2), kind: def.kind, projectile: def.projectile,
+      def: def.defense || 0, xp: def.xp, coins: def.coins, materials: def.materials,
+      color: def.color, state: 'idle', animT: rand(0, 3), moving: false,
+      dir: 'down', attackT: 0, telegraph: null, target: { x, y },
+      wanderT: rand(0.5, 2.5), dead: false, deathT: 0, lastHitBy: null,
+      burn: null, slowUntil: 0, stunUntil: 0, hitFlash: 0,
+      respawnAt: 0, seed: Math.random() * 999,
+    };
+  }
+
+  makeBoss(def, zone) {
+    return {
+      id: def.id, type: def.id, name: def.name, zone: zone.id,
+      x: zone.bossSpawn.x, y: zone.bossSpawn.y, homeX: zone.bossSpawn.x, homeY: zone.bossSpawn.y,
+      hp: def.hp, maxHp: def.hp, dmg: def.dmg, speed: def.speed, radius: def.radius,
+      coins: def.coins, chestTier: bossChestTier(def, def.final), xp: def.xp,
+      color: def.color, accent: def.accent, attacks: def.attacks, enrageAt: def.enrage,
+      state: 'dormant', stateT: 0, animT: 0, cd: 2.5, attack: null, telegraph: null,
+      dead: false, deathT: 0, hitFlash: 0, dir: 'down', enraged: false,
+      target: { x: zone.bossSpawn.x, y: zone.bossSpawn.y }, lastHitBy: null,
+      respawnAt: 0, seed: Math.random() * 999,
+    };
+  }
+
+  wakeBoss(id) {
+    const boss = this.bosses.get(id);
+    if (!boss || boss.state !== 'dormant' || boss.dead) {
+      if (boss?.state === 'dead') this.app.ui.toast(`${boss.name} volverá a levantarse pronto.`, 'info');
+      return;
+    }
+    boss.state = 'idle';
+    boss.cd = 1.4;
+    this.bossBar = boss;
+    this.particles.confetti(boss.x, boss.y - 20, 28);
+    this.app.ui.toast(`¡${boss.name} despierta! ${RPG_BOSSES[id].lore}`, 'warn', 5200);
+    sfx.level?.();
+    if (this.isHost) this.netEvent({ type: 'bossWake', bossId: id });
+  }
+
+  resetBoss(boss) {
+    const def = RPG_BOSSES[boss.id];
+    boss.hp = def.hp;
+    boss.maxHp = def.hp;
+    boss.state = 'dormant';
+    boss.dead = false;
+    boss.deathT = 0;
+    boss.enraged = false;
+    boss.cd = 2.5;
+    boss.attack = null;
+    boss.telegraph = null;
+    boss.x = boss.homeX;
+    boss.y = boss.homeY;
+    boss.respawnAt = 0;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Red cooperativa                                                    */
+  /* ------------------------------------------------------------------ */
+  syncRoom(room) {
+    if (!room || (room.mode && room.mode !== 'adventure')) return;
+    this.room = room;
+    this.ownId = this.app.net?.youId || 'solo';
+    this.hostId = room.hostId || this.ownId;
+    this.isHost = !this.app.net?.joined || this.hostId === this.ownId;
+    const seen = new Set();
+    for (const p of room.players || []) {
+      if (p.id === this.ownId) continue;
+      seen.add(p.id);
+      let r = this.remotes.get(p.id);
+      if (!r) {
+        r = {
+          id: p.id, name: p.name, char: p.char, pet: p.pet, petLevel: p.petLevel,
+          x: p.x, y: p.y, tx: p.x, ty: p.y, dir: p.dir, moving: p.moving,
+          animT: rand(0, 4), hp: 1, maxHp: 1, hpShown: 0, lastSeen: performance.now(),
+          petX: p.x - 18, petY: p.y + 4, petDir: p.dir, petMoving: false, petAnim: 0,
+        };
+        this.remotes.set(p.id, r);
+      } else {
+        r.tx = p.x; r.ty = p.y; r.dir = p.dir; r.moving = p.moving;
+        r.name = p.name; r.char = p.char; r.pet = p.pet; r.lastSeen = performance.now();
+      }
+      if (!this.syncedToMe) {
+        const me = room.players.find((q) => q.id === this.ownId);
+        if (me) {
+          this.player.x = me.x; this.player.y = me.y;
+          this.pet.x = me.x - 18; this.pet.y = me.y + 4;
+          this.syncedToMe = true;
+          this.snapCamera();
+        }
+      }
+    }
+    for (const id of [...this.remotes.keys()]) if (!seen.has(id)) this.remotes.delete(id);
+  }
+
+  setHost(hostId) {
+    this.hostId = hostId;
+    this.isHost = !this.app.net?.joined || hostId === this.ownId;
+    this.app.ui.toast(this.isHost ? 'Ahora tú guías la aventura del grupo.' : 'El grupo sigue a otro aventurero.', 'info');
+  }
+
+  broadcastSnapshot(force = false) {
+    if (!this.isHost || !this.app.net?.joined) return;
+    this.app.net.rpgSnapshot?.(this.snapshot());
+  }
+
+  snapshot() {
+    return {
+      t: Date.now(),
+      hostId: this.ownId,
+      enemies: [...this.enemies.values()].map((e) => ({
+        id: e.id, type: e.type, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10,
+        hp: Math.max(0, Math.round(e.hp)), maxHp: e.maxHp, dead: e.dead,
+        state: e.state, dir: e.dir, attackT: e.attackT, telegraph: e.telegraph,
+        burn: e.burn ? { until: e.burn.until, dps: e.burn.dps } : null,
+        slowUntil: e.slowUntil, stunUntil: e.stunUntil,
+      })),
+      bosses: [...this.bosses.values()].map((b) => ({
+        id: b.id, x: Math.round(b.x), y: Math.round(b.y), hp: Math.max(0, Math.round(b.hp)),
+        maxHp: b.maxHp, state: b.state, dead: b.dead, enraged: b.enraged, dir: b.dir,
+        attack: b.attack, telegraph: b.telegraph, stateT: b.stateT,
+      })),
+      projectiles: this.projectiles.map((p) => ({
+        id: p.id, x: Math.round(p.x), y: Math.round(p.y), kind: p.kind, vx: p.vx, vy: p.vy,
+      })),
+      chests: this.chests.map((c) => ({
+        id: c.id, x: c.x, y: c.y, tier: c.tier, opened: c.opened, openT: c.openT,
+        world: c.world, bossId: c.bossId, respawn: c.respawn, spawnAt: c.spawnAt,
+      })),
+    };
+  }
+
+  applySnapshot(snap) {
+    if (!snap || this.isHost) return;
+    const now = Date.now();
+    for (const s of snap.enemies || []) {
+      let e = this.enemies.get(s.id);
+      if (!e) {
+        e = this.makeEnemy(s.type, s.x, s.y, s.id);
+        this.enemies.set(s.id, e);
+      }
+      e.tx = s.x; e.ty = s.y;
+      if (e.x == null || dist(e.x, e.y, s.x, s.y) > 180) { e.x = s.x; e.y = s.y; }
+      e.hp = s.hp; e.maxHp = s.maxHp; e.dead = s.dead; e.state = s.state;
+      e.dir = s.dir; e.attackT = s.attackT; e.telegraph = s.telegraph;
+      e.burn = s.burn; e.slowUntil = s.slowUntil; e.stunUntil = s.stunUntil;
+      e.lastSnap = now;
+    }
+    for (const id of [...this.enemies.keys()]) {
+      if (!(snap.enemies || []).some((s) => s.id === id)) this.enemies.delete(id);
+    }
+    for (const s of snap.bosses || []) {
+      let b = this.bosses.get(s.id);
+      if (!b) continue;
+      b.tx = s.x; b.ty = s.y;
+      if (b.state === 'dormant' && s.state !== 'dormant') { b.x = s.x; b.y = s.y; }
+      b.x = lerp(b.x, s.x, 0.35); b.y = lerp(b.y, s.y, 0.35);
+      b.hp = s.hp; b.maxHp = s.maxHp; b.state = s.state; b.dead = s.dead;
+      b.enraged = s.enraged; b.dir = s.dir; b.attack = s.attack; b.telegraph = s.telegraph; b.stateT = s.stateT;
+      if (b.state !== 'dormant' && b.state !== 'dead') this.bossBar = b;
+    }
+    this.projectiles = (snap.projectiles || []).map((p) => ({ ...p, ttl: 1.2, radius: 6 }));
+    for (const s of snap.chests || []) {
+      let c = this.chests.find((x) => x.id === s.id);
+      if (!c) { c = { ...s, openAt: 0 }; this.chests.push(c); }
+      else Object.assign(c, s);
+    }
+    this.chests = this.chests.filter((c) => (snap.chests || []).some((s) => s.id === c.id));
+  }
+
+  handleRemoteAction(data) {
+    if (!this.isHost || !data) return;
+    const src = data.playerId || data.from;
+    if (data.type === 'attack') this.resolveAttack(data, src);
+    else if (data.type === 'skill') this.resolveSkill(data, src);
+    else if (data.type === 'openChest') this.openChestById(data.chestId, src, true);
+    else if (data.type === 'reflect') {
+      const e = this.enemies.get(data.enemyId);
+      const b = this.bosses.get(data.enemyId);
+      if (e && !e.dead) this.damageEnemy(e, Math.max(1, Number(data.amount) || 1), src, { silent: true });
+      else if (b && !b.dead) this.damageBoss(b, Math.max(1, Number(data.amount) || 1), src, {});
+    }
+  }
+
+  handleEvent(data) {
+    if (!data) return;
+    if (data.type === 'playerHit') {
+      if (data.to === this.ownId) this.applyLocalDamage(data.amount, data.enemyId || data.bossId);
+    } else if (data.type === 'reward') {
+      if (data.to === this.ownId) this.applyReward(data);
+    } else if (data.type === 'loot') {
+      if (data.to === this.ownId) this.applyLoot(data.loot, data.chestTier);
+    } else if (data.type === 'bossDown') {
+      this.onBossDown(data);
+    } else if (data.type === 'bossWake') {
+      const b = this.bosses.get(data.bossId);
+      if (b && b.state === 'dormant') { b.state = 'idle'; this.bossBar = b; }
+    } else if (data.type === 'chestOpened') {
+      if (data.by !== this.ownId) this.app.ui.toast(`${data.name || 'Alguien'} abrió ${data.chestName}.`, 'info');
+    } else if (data.type === 'toast') {
+      this.app.ui.toast(data.text, data.kind || 'info');
+    } else if (data.type === 'hitFx') {
+      this.particles.float(data.x, data.y, data.text, data.color, { size: data.crit ? 11 : 8 });
+      if (data.slash) this.spawnSlash(data.x, data.y, data.angle || 0, data.crit);
+    }
+  }
+
+  netEvent(data) {
+    if (!this.isHost || !this.app.net?.joined) return;
+    this.app.net.rpgEvent?.(data);
+  }
+
+  sendAction(data) {
+    if (!this.app.net?.joined || this.isHost) return;
+    this.app.net.rpgAction?.({ ...data, playerId: this.ownId });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Movimiento y entrada                                               */
+  /* ------------------------------------------------------------------ */
+  speedMult() {
+    const stats = this.stats || Save.rpgStats();
+    return super.speedMult() * (stats.speed || 1) * (this.dashT > 0 ? 3.1 : 1);
+  }
+
+  updateMovement(dt) {
+    if (this.dead) { this.player.moving = false; return; }
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      const stats = this.stats;
+      const sp = this.baseSpeed * 3.4;
+      this.tryMove(this.player, this.dashDir.x * sp * dt, this.dashDir.y * sp * dt, this.player.radius ?? 6);
+      this.player.moving = true;
+      this.player.animT += dt;
+      this.player.dir = Math.abs(this.dashDir.x) > Math.abs(this.dashDir.y)
+        ? (this.dashDir.x > 0 ? 'right' : 'left')
+        : (this.dashDir.y > 0 ? 'down' : 'up');
+      if (Math.random() < dt * 30) this.particles.dust(this.player.x, this.player.y + 2, '#d8c49a');
+      if (this.dashT <= 0) this.iframes = Math.max(this.iframes, 0.18);
+      return;
+    }
+    super.updateMovement(dt);
+  }
+
+  updateCamera(dt) {
+    if (this.screenShake > 0) {
+      this.screenShake = Math.max(0, this.screenShake - dt * 3);
+    }
+    super.updateCamera(dt);
+  }
+
+  enterZone(zone, silent = false) {
+    if (!zone || this.zone?.id === zone.id) return;
+    this.zone = zone;
+    this.lastZoneId = zone.id;
+    this.app.ui.setZone({
+      kicker: zone.kicker, name: zone.name,
+      sub: `${zone.description}`,
+    });
+    if (!silent) {
+      this.app.ui.showZoneBanner?.(zone.kicker, zone.name, zone.description, 3800);
+      sfx.level?.();
+    }
+    this.app.ui.syncRpgHud?.(this);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Combate del jugador                                                */
+  /* ------------------------------------------------------------------ */
+  _bindKeys() {
+    this._keyHandler = (e) => {
+      if (!this.app._canPlay?.() || this.app.ui?.modalOpen || this.app.ui?.chatOpen) return;
+      const k = e.key.toLowerCase();
+      if (e.code === 'Space' || k === 'j') { e.preventDefault(); this.attack(); }
+      else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || k === 'k') { e.preventDefault(); this.dash(); }
+      else if (k === 'f') { e.preventDefault(); this.useSkill(); }
+      else if (k === 'q' || k === '1') { e.preventDefault(); this.quickHeal(); }
+      else if (k === 'm') { e.preventDefault(); this.app.ui.openWorldMap(this); }
+      else if (k === 'i') { e.preventDefault(); this.app.ui.openEquipment(this); }
+    };
+    window.addEventListener('keydown', this._keyHandler);
+  }
+
+  attack() {
+    if (this.dead || this.attackCd > 0) return false;
+    this.stats = Save.rpgStats();
+    const p = this.player;
+    this.attackDir = p.dir || 'down';
+    this.attackCd = 0.34;
+    this.attackT = 0.24;
+    const inCombo = this.comboTimer > 0;
+    this.combo = inCombo ? (this.combo + 1) % 3 : 0;
+    this.comboTimer = 0.85;
+    const mult = [1, 1.18, 1.55][this.combo];
+    const v = DIR_VEC[this.attackDir] || DIR_VEC.down;
+    const cx = p.x + v.x * 22;
+    const cy = p.y - 4 + v.y * 18;
+    const radius = this.combo === 2 ? 44 : 34;
+    const angle = Math.atan2(v.y, v.x);
+    this.spawnSlash(cx, cy, angle, this.combo === 2);
+    sfx.tap?.();
+    if (this.isHost) {
+      this.resolveAttack({ x: p.x, y: p.y, cx, cy, radius, dir: this.attackDir, combo: this.combo, stats: this.stats, mult }, this.ownId);
+    } else {
+      this.sendAction({ type: 'attack', x: p.x, y: p.y, cx, cy, radius, dir: this.attackDir, combo: this.combo, stats: this.stats, mult });
+    }
+    return true;
+  }
+
+  resolveAttack(data, sourceId) {
+    const stats = data.stats || Save.rpgStats();
+    const mult = data.mult || [1, 1.18, 1.55][data.combo || 0];
+    const cx = Number(data.cx), cy = Number(data.cy);
+    const radius = Number(data.radius) || 34;
+    let hits = 0;
+    for (const e of this.enemies.values()) {
+      if (e.dead) continue;
+      if (dist(cx, cy, e.x, e.y - 4) > radius + e.radius) continue;
+      hits++;
+      const crit = Math.random() < (stats.crit || 0.12);
+      let dmg = (stats.atk || 10) * mult * (0.9 + Math.random() * 0.2);
+      if (crit) dmg *= 2;
+      dmg = Math.max(1, Math.round(dmg - (e.def || 0) * 0.5));
+      this.damageEnemy(e, dmg, sourceId, { crit, stats });
+      if (stats.weapon?.effect === 'burn' || stats.weapon?.effect === 'drain') {
+        e.burn = { until: this.time + 4, dps: Math.max(1, (stats.atk || 10) * 0.22) };
+      }
+      if (stats.weapon?.effect === 'slow') e.slowUntil = this.time + 3;
+      if (stats.weapon?.effect === 'stun' && data.combo === 2) e.stunUntil = this.time + 1.2;
+      if (stats.lifesteal > 0) this.healPlayer(dmg * stats.lifesteal, false);
+    }
+    for (const b of this.bosses.values()) {
+      if (b.dead || b.state === 'dormant') continue;
+      if (dist(cx, cy, b.x, b.y - 10) > radius + b.radius) continue;
+      hits++;
+      const crit = Math.random() < (stats.crit || 0.12);
+      let dmg = (stats.atk || 10) * mult * (0.9 + Math.random() * 0.2);
+      if (crit) dmg *= 2;
+      dmg = Math.max(1, Math.round(dmg * 0.9));
+      this.damageBoss(b, dmg, sourceId, { crit, stats });
+      if (stats.lifesteal > 0) this.healPlayer(dmg * stats.lifesteal, false);
+    }
+    return hits;
+  }
+
+  useSkill() {
+    if (this.dead || this.skillCd > 0) return false;
+    this.stats = Save.rpgStats();
+    const p = this.player;
+    const effect = this.stats.weapon?.effect || 'burst';
+    const cooldown = effect === 'stun' ? 8 : effect === 'slow' ? 7 : 6;
+    this.skillCd = cooldown;
+    this.fx.push({ kind: 'ring', x: p.x, y: p.y - 6, t: 0, ttl: 0.6, r: 62, color: effect === 'burn' ? '#ff8a3c' : effect === 'slow' || effect === 'wind' ? '#8fe8ff' : effect === 'stun' ? '#f2ce6b' : '#d68cff' });
+    this.particles.confetti(p.x, p.y - 18, 18);
+    this.particles.sparkle(p.x, p.y - 10, '#f2ce6b', 12);
+    sfx.level?.();
+    const data = { type: 'skill', x: p.x, y: p.y, effect, stats: this.stats, radius: 78 };
+    if (this.isHost) this.resolveSkill(data, this.ownId);
+    else this.sendAction(data);
+    return true;
+  }
+
+  resolveSkill(data, sourceId) {
+    const stats = data.stats || Save.rpgStats();
+    const p = { x: Number(data.x), y: Number(data.y) };
+    const effect = data.effect || 'burst';
+    const radius = data.radius || 78;
+    const angles = [-0.5, 0, 0.5];
+    for (const e of this.enemies.values()) {
+      if (e.dead) continue;
+      if (dist(p.x, p.y, e.x, e.y) > radius + e.radius) continue;
+      let dmg = (stats.atk || 10) * (effect === 'stun' ? 1.8 : 1.3);
+      dmg = Math.max(1, Math.round(dmg * (0.9 + Math.random() * 0.2)));
+      this.damageEnemy(e, dmg, sourceId, { crit: false, stats, skill: true });
+      if (effect === 'burn' || effect === 'drain') e.burn = { until: this.time + 5, dps: Math.max(1, stats.atk * 0.3) };
+      if (effect === 'slow') e.slowUntil = this.time + 4;
+      if (effect === 'stun') e.stunUntil = this.time + 2;
+      if (effect === 'drain' && stats.lifesteal > 0) this.healPlayer(dmg * stats.lifesteal, false);
+    }
+    for (const b of this.bosses.values()) {
+      if (b.dead || b.state === 'dormant') continue;
+      if (dist(p.x, p.y, b.x, b.y) > radius + b.radius) continue;
+      let dmg = (stats.atk || 10) * 1.35;
+      dmg = Math.max(1, Math.round(dmg));
+      this.damageBoss(b, dmg, sourceId, { crit: false, stats, skill: true });
+      if (effect === 'burn') b.burn = { until: this.time + 4, dps: Math.max(1, stats.atk * 0.25) };
+      if (effect === 'slow') b.slowUntil = this.time + 3;
+      if (effect === 'stun') b.stunUntil = this.time + 1.2;
+      if (stats.lifesteal > 0) this.healPlayer(dmg * stats.lifesteal, false);
+    }
+    // visual
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      this.particles.sparkle(p.x + Math.cos(a) * rand(10, radius), p.y + Math.sin(a) * rand(6, radius * 0.6), effect === 'burn' ? '#ff9a3c' : '#d68cff', 1);
+    }
+  }
+
+  dash() {
+    if (this.dead || this.dashCd > 0) return false;
+    this.stats = Save.rpgStats();
+    this.dashCd = this.stats.dashCd || 1.8;
+    this.dashT = 0.18;
+    this.iframes = 0.42;
+    const input = this.app.input.enabled ? this.app.input.vector : { x: 0, y: 0 };
+    if (Math.abs(input.x) + Math.abs(input.y) > 0.1) {
+      const len = Math.hypot(input.x, input.y);
+      this.dashDir = { x: input.x / len, y: input.y / len };
+    } else {
+      const v = DIR_VEC[this.player.dir] || DIR_VEC.down;
+      this.dashDir = { ...v };
+    }
+    this.player.dir = Math.abs(this.dashDir.x) > Math.abs(this.dashDir.y)
+      ? (this.dashDir.x > 0 ? 'right' : 'left')
+      : (this.dashDir.y > 0 ? 'down' : 'up');
+    this.particles.dust(this.player.x, this.player.y + 2, '#e6d3a3');
+    sfx.go?.();
+    return true;
+  }
+
+  quickHeal() {
+    if (this.dead) return false;
+    const stats = Save.rpgStats();
+    const rpg = Save.rpg();
+    if ((rpg.potions || 0) > 0) {
+      Save.usePotion();
+      this.healPlayer(Math.round(stats.maxHp * 0.45), true);
+      this.app.ui.toast('Bebiste una poción. +45% de vida.', 'good');
+      return true;
+    }
+    const food = (this.assets.manifest.food || [])
+      .map((f) => ({ ...f, count: Save.itemCount(f.id) }))
+      .filter((f) => f.count > 0)
+      .sort((a, b) => (b.hearts || 0) - (a.hearts || 0))[0];
+    if (!food) {
+      this.app.ui.toast('No te queda comida ni pociones. Los cofres y enemigos sueltan pociones.', 'bad');
+      sfx.error?.();
+      return false;
+    }
+    Save.takeItem(food.id, 1);
+    const heal = 22 + (food.hearts || 8) * 2;
+    this.healPlayer(heal, true);
+    const buff = buffForFood(food);
+    if (buff) this.app.useBuff(buff, food.name);
+    this.app.ui.toast(`Comiste ${food.name}. +${heal} vida${buff ? ' y un poder de comida' : ''}.`, 'good');
+    return true;
+  }
+
+  healPlayer(amount, show = true) {
+    const stats = Save.rpgStats();
+    this.stats = stats;
+    if (this.dead) return;
+    const before = this.hp;
+    this.hp = Math.min(stats.maxHp, this.hp + amount);
+    const gained = Math.round(this.hp - before);
+    if (gained > 0 && show) {
+      this.particles.float(this.player.x, this.player.y - 34, `+${gained}`, '#8fe89a', { size: 8 });
+      this.particles.hearts(this.player.x, this.player.y - 18);
+    }
+  }
+
+  applyLocalDamage(amount, enemyId = null) {
+    if (this.dead || this.iframes > 0) return;
+    const stats = Save.rpgStats();
+    this.stats = stats;
+    const reduction = clamp((stats.def || 0) / 100, 0, 0.65);
+    const dmg = Math.max(1, Math.round(amount * (1 - reduction)));
+    this.hp -= dmg;
+    if (stats.reflect > 0) {
+      const reflected = Math.max(1, Math.round(dmg * stats.reflect));
+      const boss = enemyId ? this.bosses.get(enemyId) : null;
+      const enemy = enemyId ? this.enemies.get(enemyId) : null;
+      if (this.isHost) {
+        if (boss && !boss.dead) this.damageBoss(boss, reflected, this.ownId, {});
+        else if (enemy && !enemy.dead) this.damageEnemy(enemy, reflected, this.ownId, { silent: true });
+      } else if (enemyId) {
+        this.sendAction({ type: 'reflect', enemyId, amount: reflected });
+      }
+      if (boss || enemy) this.particles.sparkle(this.player.x, this.player.y - 20, '#d68cff', 5);
+    }
+    this.hurtFlash = 0.45;
+    this.screenShake = 0.32;
+    this.particles.float(this.player.x, this.player.y - 34, `-${dmg}`, '#ff6b6b', { size: 9 });
+    this.particles.sparkle(this.player.x, this.player.y - 14, '#e05a5a', 8);
+    sfx.error?.();
+    if (this.hp <= 0) this.die();
+    this.app.ui.syncRpgHud?.(this);
+  }
+
+  damagePlayerFromEnemy(raw, enemyId) {
+    if (this.isHost) this.applyLocalDamage(raw, enemyId);
+    else this.netEvent({ type: 'playerHit', to: this.ownId, amount: raw, enemyId });
+  }
+
+  die() {
+    if (this.dead) return;
+    this.dead = true;
+    this.hp = 0;
+    this.respawnAt = this.time + 1.6;
+    this.particles.confetti(this.player.x, this.player.y - 20, 26);
+    this.app.ui.showZoneBanner?.('Has caído', 'La aventura no termina aquí', 'Volverás en el próximo latido.', 2200);
+    this.app.ui.toast('Has caído. Reaparecerás en la entrada de la zona.', 'bad', 3600);
+    sfx.lose?.();
+    this.app.ui.syncRpgHud?.(this);
+  }
+
+  respawn() {
+    const zone = this.zone || ZONE_BY_ID.pradera;
+    this.player.x = zone.spawn.x;
+    this.player.y = zone.spawn.y;
+    this.pet.x = this.player.x - 18;
+    this.pet.y = this.player.y + 4;
+    this.hp = Save.rpgStats().maxHp;
+    this.dead = false;
+    this.iframes = 2.2;
+    this.attackCd = 0;
+    this.skillCd = 0;
+    this.dashCd = 0;
+    this.snapCamera();
+    this.particles.sparkle(this.player.x, this.player.y - 20, '#a8f0ff', 18);
+    this.app.ui.syncRpgHud?.(this);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Daño a enemigos y jefes                                            */
+  /* ------------------------------------------------------------------ */
+  damageEnemy(e, amount, sourceId, opts = {}) {
+    if (!e || e.dead) return;
+    e.hp -= amount;
+    e.hitFlash = 0.2;
+    e.lastHitBy = sourceId || this.ownId;
+    if (opts.stats?.weapon?.effect === 'slow') e.slowUntil = this.time + 2.5;
+    if (opts.stats?.weapon?.effect === 'stun') e.stunUntil = this.time + 0.8;
+    const color = opts.crit ? '#ffd45e' : '#ff8a8a';
+    const text = opts.crit ? `¡${amount}!` : `${amount}`;
+    if (this.isHost && sourceId !== this.ownId) {
+      this.netEvent({ type: 'hitFx', x: e.x, y: e.y - 28, text, color, crit: opts.crit, slash: !!opts.crit });
+    } else {
+      this.particles.float(e.x, e.y - 30, text, color, { size: opts.crit ? 11 : 8 });
+      this.particles.sparkle(e.x, e.y - 12, color, opts.crit ? 7 : 3);
+    }
+    if (opts.crit) this.spawnSlash(e.x, e.y - 10, rand(-1.6, 1.6), true);
+    if (e.hp <= 0) this.killEnemy(e, sourceId);
+    if (this.isHost) this.snapshotTimer = 0;
+    return amount;
+  }
+
+  killEnemy(e, sourceId) {
+    if (e.dead) return;
+    e.dead = true;
+    e.deathT = 0;
+    e.state = 'dead';
+    const def = RPG_ENEMIES[e.type];
+    const drop = enemyDrop(e.type);
+    this.particles.confetti(e.x, e.y - 12, 16);
+    this.particles.coins(e.x, e.y - 16, 5);
+    sfx.coin?.();
+    if (sourceId === this.ownId) {
+      Save.addRpgXp(def.xp);
+      Save.addCoins(drop.coins);
+      if (drop.material) Save.addMaterial(drop.material, drop.matAmount);
+      Save.rpgRecordKill();
+      this.stats = Save.rpgStats();
+      this.app.ui.refreshStats?.();
+      this.app.ui.toast(`${def.name} derrotado · +${def.xp} XP · +${drop.coins} monedas${drop.material ? ` · +${drop.matAmount} ${materialName(drop.material)}` : ''}.`, 'good');
+    } else if (this.isHost) {
+      this.netEvent({ type: 'reward', to: sourceId, kind: 'enemy', name: def.name, xp: def.xp, coins: drop.coins, material: drop.material, matAmount: drop.matAmount });
+    }
+    this.checkLevelUp();
+    if (this.isHost) this.broadcastSnapshot();
+  }
+
+  applyReward(data) {
+    if (!data) return;
+    if (data.xp) Save.addRpgXp(data.xp);
+    if (data.coins) Save.addCoins(data.coins);
+    if (data.material) Save.addMaterial(data.material, data.matAmount || 1);
+    if (data.gear) Save.addGear(data.gear);
+    if (data.potions) Save.addPotion(data.potions);
+    this.stats = Save.rpgStats();
+    this.app.ui.refreshStats?.();
+    this.checkLevelUp();
+    this.app.ui.toast(`${data.name || 'Recompensa'} · +${data.coins || 0} monedas · +${data.xp || 0} XP.`, 'good');
+  }
+
+  checkLevelUp() {
+    const stats = Save.rpgStats();
+    if (stats.level > this.stats.level) {
+      this.stats = stats;
+      this.hp = stats.maxHp;
+      this.particles.confetti(this.player.x, this.player.y - 24, 40);
+      sfx.level?.();
+      this.app.ui.showZoneBanner?.('Nivel de aventura', `¡Nivel ${stats.level}!`, `+HP, +ataque y +defensa. ${stats.maxHp} PV máximos.`, 3400);
+      this.app.ui.toast(`Subiste al nivel ${stats.level}. Ataque ${stats.atk} · Defensa ${stats.def} · ${stats.maxHp} PV.`, 'good', 4200);
+      this.app.ui.syncRpgHud?.(this);
+    }
+  }
+
+  damageBoss(b, amount, sourceId, opts = {}) {
+    if (!b || b.dead) return;
+    if (b.state === 'dormant') this.wakeBoss(b.id);
+    b.hp -= amount;
+    b.hitFlash = 0.18;
+    b.lastHitBy = sourceId || this.ownId;
+    b.state = b.state === 'dormant' ? 'idle' : b.state;
+    this.bossBar = b;
+    const crit = !!opts.crit;
+    const color = crit ? '#ffd45e' : '#ff9a8a';
+    if (this.isHost && sourceId !== this.ownId) {
+      this.netEvent({ type: 'hitFx', x: b.x, y: b.y - 80, text: String(amount), color, crit, slash: crit });
+    } else {
+      this.particles.float(b.x, b.y - 78, crit ? `¡${amount}!` : String(amount), color, { size: crit ? 12 : 9 });
+      this.particles.sparkle(b.x, b.y - 40, color, crit ? 9 : 4);
+    }
+    if (b.hp <= 0) this.killBoss(b, sourceId);
+    return amount;
+  }
+
+  killBoss(b, sourceId) {
+    if (b.dead) return;
+    b.dead = true;
+    b.state = 'dead';
+    b.deathT = 0;
+    b.respawnAt = this.time + 120;
+    this.particles.confetti(b.x, b.y - 30, 70);
+    this.particles.coins(b.x, b.y - 20, 24);
+    this.particles.sparkle(b.x, b.y - 40, '#f2ce6b', 24);
+    this.screenShake = 0.8;
+    sfx.win?.();
+    const def = RPG_BOSSES[b.id];
+    const chestTier = def.chestTier || 4;
+    const chestX = b.x + 42;
+    const chestY = b.y + 18;
+    if (this.isHost) {
+      this.bossChest = this.addChest({ id: `boss-${b.id}-${Date.now()}`, x: chestX, y: chestY, tier: chestTier, world: false, bossId: b.id, respawn: 0 });
+      this.netEvent({
+        type: 'bossDown', bossId: b.id, name: b.name, coins: def.coins, xp: def.xp,
+        chestTier, chestX, chestY,
+      });
+      this.onBossDown({ bossId: b.id, name: b.name, coins: def.coins, xp: def.xp, chestTier, chestX, chestY });
+    }
+    this.bossBar = null;
+    this.app.ui.syncRpgHud?.(this);
+    this.broadcastSnapshot();
+  }
+
+  onBossDown(data) {
+    const def = RPG_BOSSES[data.bossId];
+    if (!def) return;
+    Save.addCoins(data.coins || def.coins);
+    Save.addRpgXp(data.xp || def.xp);
+    const first = Save.unlockTrophy(data.bossId);
+    this.stats = Save.rpgStats();
+    this.app.ui.refreshStats?.();
+    this.app.ui.showZoneBanner?.(
+      'Jefe derrotado',
+      data.name || def.name,
+      first ? `Estatua desbloqueada en tu Sala de Trofeos · +${data.coins || def.coins} monedas` : `+${data.coins || def.coins} monedas · +${data.xp || def.xp} XP`,
+      4200,
+    );
+    this.app.ui.toast(`¡${data.name || def.name} ha caído! Cofre de nivel ${data.chestTier || def.chestTier} en el altar.`, 'good', 4600);
+    sfx.level?.();
+    this.checkLevelUp();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Cofres                                                            */
+  /* ------------------------------------------------------------------ */
+  openChestById(id, sourceId, remote = false) {
+    const chest = this.chests.find((c) => c.id === id);
+    if (!chest || chest.opened) return false;
+    if (!this.isHost) {
+      this.sendAction({ type: 'openChest', chestId: id });
+      this.app.ui.toast('Abriendo el cofre con el grupo…', 'info');
+      return true;
+    }
+    chest.opened = true;
+    chest.openT = 0;
+    chest.openAt = this.time;
+    const tier = Math.max(1, Math.min(4, chest.tier));
+    let loot = chestRewards(tier);
+    if (tier === 4) {
+      const legendaries = Object.values(RPG_GEAR).filter((g) => g.rarity === 'legendario');
+      const g = legendaries[Math.floor(Math.random() * legendaries.length)];
+      loot = { ...loot, rarity: 'legendario', gear: g.id };
+    }
+    this.particles.coins(chest.x, chest.y - 16, 16);
+    this.particles.confetti(chest.x, chest.y - 10, 26);
+    this.particles.sparkle(chest.x, chest.y - 18, CHEST_TIERS[tier - 1].accent, 20);
+    sfx.coin?.();
+    const opener = sourceId || this.ownId;
+    if (opener === this.ownId) {
+      this.applyLoot(loot, tier);
+    } else {
+      this.netEvent({ type: 'loot', to: opener, loot, chestTier: tier });
+    }
+    if (this.app.net?.joined) {
+      this.netEvent({ type: 'chestOpened', by: opener, name: this.remoteName(opener), chestName: CHEST_TIERS[tier - 1].name });
+    }
+    this.broadcastSnapshot();
+    return true;
+  }
+
+  applyLoot(loot, tier) {
+    if (!loot) return;
+    const parts = [];
+    if (loot.coins) { Save.addCoins(loot.coins); parts.push(`+${loot.coins} monedas`); }
+    if (loot.material) { Save.addMaterial(loot.material, loot.matAmount || 1); parts.push(`+${loot.matAmount || 1} ${materialName(loot.material)}`); }
+    if (loot.potions) { Save.addPotion(loot.potions); parts.push(`+${loot.potions} pociones`); }
+    let gearText = '';
+    if (loot.gear) {
+      const res = Save.addGear(loot.gear);
+      const g = RPG_GEAR[loot.gear];
+      if (g) {
+        const r = RPG_RARITIES[g.rarity] || { name: 'Común' };
+        gearText = `${r.name} · ${g.name}${res?.equipped ? ' (equipado)' : ''}`;
+      }
+    }
+    this.stats = Save.rpgStats();
+    Save.rpgRecordChest();
+    this.app.ui.refreshStats?.();
+    this.checkLevelUp();
+    const title = CHEST_TIERS[(tier || 1) - 1]?.name || 'Cofre';
+    this.app.ui.showChestReward?.({
+      title, tier, blurb: CHEST_TIERS[(tier || 1) - 1]?.blurb,
+      parts, gear: loot.gear ? RPG_GEAR[loot.gear] : null, loot,
+    });
+    this.app.ui.toast(`${title}: ${parts.join(' · ')}`, 'good', 4600);
+    sfx.confetti?.();
+  }
+
+  remoteName(id) {
+    if (id === this.ownId) return this.app.profileName();
+    return this.remotes.get(id)?.name || 'Un aventurero';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Enemigos: IA                                                       */
+  /* ------------------------------------------------------------------ */
+  nearestPlayer(x, y) {
+    let best = { x: this.player.x, y: this.player.y, id: this.ownId, local: true };
+    let bd = dist(x, y, this.player.x, this.player.y);
+    for (const r of this.remotes.values()) {
+      const d = dist(x, y, r.x, r.y);
+      if (d < bd) { bd = d; best = { x: r.x, y: r.y, id: r.id, local: false }; }
+    }
+    return { ...best, dist: bd };
+  }
+
+  updateEnemies(dt) {
+    if (!this.isHost) {
+      for (const e of this.enemies.values()) {
+        e.animT += dt;
+        if (e.dead) e.deathT += dt;
+        if (e.tx != null) {
+          e.x = lerp(e.x, e.tx, Math.min(1, dt * 10));
+          e.y = lerp(e.y, e.ty, Math.min(1, dt * 10));
+        }
+      }
+      return;
+    }
+    for (const e of this.enemies.values()) {
+      if (e.dead) {
+        e.deathT += dt;
+        if (e.deathT > 2.2 && e.respawnAt <= 0) {
+          e.respawnAt = this.time + 14 + Math.random() * 12;
+        }
+        if (e.respawnAt > 0 && this.time >= e.respawnAt) {
+          const zone = RPG_ZONES.find((z) => z.enemies.includes(e.type)) || this.zone;
+          e.hp = e.maxHp; e.dead = false; e.deathT = 0; e.respawnAt = 0; e.state = 'idle';
+          e.x = clamp(e.homeX + rand(-40, 40), zone.rect.x + 50, zone.rect.x + zone.rect.w - 50);
+          e.y = clamp(e.homeY + rand(-40, 40), zone.rect.y + 50, zone.rect.y + zone.rect.h - 50);
+        }
+        continue;
+      }
+      e.animT += dt;
+      e.hitFlash = Math.max(0, e.hitFlash - dt);
+      e.attackT = Math.max(0, e.attackT - dt);
+      if (e.burn && e.burn.until > this.time) {
+        e.burnTick = (e.burnTick || 0) + dt;
+        if (e.burnTick >= 0.8) {
+          e.burnTick = 0;
+          this.damageEnemy(e, Math.max(1, Math.round(e.burn.dps * 0.8)), e.lastHitBy || this.ownId, { silent: true });
+          if (e.dead) continue;
+        }
+      }
+      const stunned = e.stunUntil > this.time;
+      const slowed = e.slowUntil > this.time;
+      const target = this.nearestPlayer(e.x, e.y);
+      const d = target.dist;
+      const aggro = e.aggro;
+      let moving = false;
+      if (!stunned) {
+        if (d < aggro) {
+          if (d > e.range) {
+            const sp = e.speed * (slowed ? 0.55 : 1);
+            const dx = (target.x - e.x) / d;
+            const dy = (target.y - e.y) / d;
+            this.tryMove(e, dx * sp * dt, dy * sp * dt, e.radius);
+            moving = !e.blocked;
+            e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+          } else {
+            e.cd -= dt;
+            if (e.cd <= 0) {
+              e.cd = e.cooldown * (0.85 + Math.random() * 0.3);
+              e.attackT = 0.35;
+              if (e.kind === 'ranged') this.spawnProjectile(e, target);
+              else this.meleeEnemy(e, target);
+            }
+          }
+        } else {
+          e.wanderT -= dt;
+          if (e.wanderT <= 0) {
+            e.wanderT = 1.6 + Math.random() * 3;
+            e.target = { x: e.homeX + rand(-45, 45), y: e.homeY + rand(-35, 35) };
+          }
+          const dx = e.target.x - e.x;
+          const dy = e.target.y - e.y;
+          const dd = Math.hypot(dx, dy);
+          if (dd > 4) {
+            const sp = e.speed * 0.32 * (slowed ? 0.55 : 1);
+            this.tryMove(e, (dx / dd) * sp * dt, (dy / dd) * sp * dt, e.radius);
+            moving = !e.blocked;
+            e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+          }
+        }
+      }
+      e.moving = moving;
+      if (moving) e.animT += dt * 0.4;
+    }
+  }
+
+  meleeEnemy(e, target) {
+    const raw = Math.max(1, Math.round(e.dmg * (0.9 + Math.random() * 0.2)));
+    if (target.local) {
+      // pequeño retardo de telegráfico: el golpe llega al terminar la animación
+      e.pendingHit = { at: this.time + 0.28, amount: raw, targetId: target.id };
+    } else {
+      this.netEvent({ type: 'playerHit', to: target.id, amount: raw, enemyId: e.id });
+    }
+    this.particles.sparkle(target.x, target.y - 12, '#ff8a6b', 3);
+  }
+
+  spawnProjectile(e, target) {
+    const dx = target.x - e.x;
+    const dy = target.y - e.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const speed = e.projectile === 'bomb' ? 120 : 145;
+    this.projectiles.push({
+      id: `p-${Date.now()}-${Math.random()}`,
+      x: e.x, y: e.y - 10, vx: (dx / d) * speed, vy: (dy / d) * speed,
+      dmg: e.dmg, kind: e.projectile || 'dark', owner: e.id, ownerType: 'enemy',
+      ttl: 2.6, radius: 6,
+    });
+    sfx.tap?.();
+  }
+
+  updateProjectiles(dt) {
+    if (!this.isHost) {
+      for (const p of this.projectiles) { p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt; }
+      this.projectiles = this.projectiles.filter((p) => (p.ttl -= dt) > 0);
+      return;
+    }
+    for (const p of this.projectiles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.ttl -= dt;
+      if (this.collidesAt(p.x, p.y, 2)) { p.ttl = 0; this.explodeProjectile(p); continue; }
+      if (p.ownerType === 'enemy') {
+        const hitLocal = dist(p.x, p.y, this.player.x, this.player.y) < 16 + p.radius;
+        if (hitLocal) {
+          this.damagePlayerFromEnemy(p.dmg, p.owner);
+          p.ttl = 0;
+          this.explodeProjectile(p);
+          continue;
+        }
+        let hitRemote = null;
+        for (const r of this.remotes.values()) {
+          if (dist(p.x, p.y, r.x, r.y) < 16 + p.radius) { hitRemote = r; break; }
+        }
+        if (hitRemote) {
+          this.netEvent({ type: 'playerHit', to: hitRemote.id, amount: p.dmg, enemyId: p.owner });
+          p.ttl = 0;
+          this.explodeProjectile(p);
+        }
+      } else {
+        for (const e of this.enemies.values()) {
+          if (!e.dead && dist(p.x, p.y, e.x, e.y) < 12 + e.radius) {
+            this.damageEnemy(e, p.dmg, this.ownId, {});
+            p.ttl = 0;
+            this.explodeProjectile(p);
+            break;
+          }
+        }
+      }
+    }
+    this.projectiles = this.projectiles.filter((p) => p.ttl > 0);
+  }
+
+  explodeProjectile(p) {
+    if (p.kind === 'bomb') {
+      this.fx.push({ kind: 'blast', x: p.x, y: p.y, t: 0, ttl: 0.5, r: 34, color: '#f0a24a' });
+      this.particles.confetti(p.x, p.y, 14);
+      if (dist(p.x, p.y, this.player.x, this.player.y) < 34) this.damagePlayerFromEnemy(Math.round(p.dmg * 0.6), p.owner);
+      for (const r of this.remotes.values()) {
+        if (dist(p.x, p.y, r.x, r.y) < 34) this.netEvent({ type: 'playerHit', to: r.id, amount: Math.round(p.dmg * 0.6), enemyId: p.owner });
+      }
+    } else {
+      this.particles.sparkle(p.x, p.y, p.kind === 'fire' ? '#ff9a3c' : '#c58cff', 8);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Jefes: IA y ataques                                                */
+  /* ------------------------------------------------------------------ */
+  updateBosses(dt) {
+    if (!this.isHost) {
+      for (const b of this.bosses.values()) {
+        b.animT += dt;
+        if (b.dead) b.deathT += dt;
+      }
+      return;
+    }
+    for (const b of this.bosses.values()) {
+      b.animT += dt;
+      b.hitFlash = Math.max(0, b.hitFlash - dt);
+      if (b.dead) {
+        b.deathT += dt;
+        if (b.respawnAt > 0 && this.time >= b.respawnAt) this.resetBoss(b);
+        continue;
+      }
+      if (b.state === 'dormant') {
+        const near = this.nearestPlayer(b.x, b.y);
+        if (near.dist < 230) this.wakeBoss(b.id);
+        continue;
+      }
+      const target = this.nearestPlayer(b.x, b.y);
+      const d = target.dist;
+      const def = RPG_BOSSES[b.id];
+      const rage = b.hp / b.maxHp <= (def.enrage ?? 0.3);
+      if (rage && !b.enraged) {
+        b.enraged = true;
+        this.app.ui.toast(`¡${b.name} enfurece! Sus ataques son más rápidos y letales.`, 'warn', 4200);
+        this.particles.confetti(b.x, b.y - 40, 30);
+        this.screenShake = 0.5;
+        sfx.level?.();
+        this.netEvent({ type: 'toast', text: `¡${b.name} enfurece!`, kind: 'warn' });
+      }
+      if (b.state === 'idle') {
+        b.cd -= dt;
+        if (d < 340 && b.cd <= 0) {
+          const attack = b.attacks[Math.floor(Math.random() * b.attacks.length)];
+          this.startBossAttack(b, attack, target, rage);
+        } else if (d > 70) {
+          const sp = b.speed * (rage ? 1.25 : 1);
+          const dx = (target.x - b.x) / d;
+          const dy = (target.y - b.y) / d;
+          this.tryMove(b, dx * sp * dt, dy * sp * dt, b.radius);
+          b.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        }
+      } else if (b.state === 'telegraph') {
+        b.stateT -= dt;
+        if (b.stateT <= 0) {
+          this.executeBossAttack(b, target);
+          b.state = 'recovery';
+          b.stateT = rage ? 0.6 : 1.05;
+        }
+      } else if (b.state === 'recovery') {
+        b.stateT -= dt;
+        if (b.stateT <= 0) {
+          b.state = 'idle';
+          b.cd = rage ? 1.1 : 1.8;
+        }
+      }
+    }
+  }
+
+  startBossAttack(b, attack, target, rage) {
+    b.attack = attack;
+    b.state = 'telegraph';
+    b.stateT = 0.9;
+    const dx = target.x - b.x;
+    const dy = target.y - b.y;
+    const d = Math.hypot(dx, dy) || 1;
+    b.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    const tx = target.x;
+    const ty = target.y;
+    if (attack === 'slam') {
+      b.telegraph = { kind: 'circle', x: tx, y: ty, r: 72, t: 0, maxT: 0.9 };
+    } else if (attack === 'darkBurst' || attack === 'iceWave' || attack === 'scythe') {
+      b.telegraph = { kind: attack === 'scythe' ? 'arc' : 'circle', x: b.x, y: b.y, r: attack === 'iceWave' ? 120 : 96, t: 0, maxT: attack === 'scythe' ? 0.75 : 0.95, angle: Math.atan2(dy, dx) };
+    } else if (attack === 'charge') {
+      b.telegraph = { kind: 'line', x: b.x, y: b.y, x2: tx, y2: ty, r: 26, t: 0, maxT: 0.85 };
+    } else if (attack === 'darkRay') {
+      b.telegraph = { kind: 'line', x: b.x, y: b.y - 20, x2: tx, y2: ty, r: 22, t: 0, maxT: 0.9 };
+    } else if (attack === 'abyssHands') {
+      b.telegraph = { kind: 'hands', spots: [{ x: tx, y: ty }, { x: this.player.x, y: this.player.y }, ...[...this.remotes.values()].map((r) => ({ x: r.x, y: r.y }))], r: 38, t: 0, maxT: 1.1 };
+    } else if (attack === 'teleport') {
+      b.telegraph = { kind: 'circle', x: tx, y: ty, r: 48, t: 0, maxT: 0.65 };
+    } else if (attack === 'summon') {
+      b.telegraph = { kind: 'circle', x: b.x, y: b.y, r: 70, t: 0, maxT: 0.9 };
+    } else if (attack === 'rocks') {
+      b.telegraph = { kind: 'none', t: 0, maxT: 0.6 };
+    }
+    this.app.ui.toast?.(`${b.name} prepara ${this.attackName(b.id, attack)}…`, 'warn', 1800);
+    sfx.tap?.();
+    this.broadcastSnapshot();
+  }
+
+  attackName(bossId, attack) {
+    const names = {
+      slam: 'golpe sísmico', rocks: 'lluvia de rocas', charge: 'embestida', darkBurst: 'explosión oscura',
+      darkRay: 'rayo oscuro', summon: 'invocación', iceWave: 'onda de hielo', scythe: 'guadaña',
+      abyssHands: 'manos del abismo', teleport: 'salto abisal',
+    };
+    return names[attack] || attack;
+  }
+
+  executeBossAttack(b, target) {
+    const def = RPG_BOSSES[b.id];
+    const tel = b.telegraph;
+    const rage = b.enraged;
+    const dmgMul = rage ? 1.25 : 1;
+    const hitPlayer = (x, y, r, amount = b.dmg) => {
+      if (dist(x, y, this.player.x, this.player.y) < r) this.damagePlayerFromEnemy(Math.round(amount * dmgMul), b.id);
+      for (const rp of this.remotes.values()) {
+        if (dist(x, y, rp.x, rp.y) < r) this.netEvent({ type: 'playerHit', to: rp.id, amount: Math.round(amount * dmgMul), enemyId: b.id });
+      }
+    };
+    if (b.attack === 'slam') {
+      hitPlayer(tel.x, tel.y, tel.r + 8, b.dmg);
+      this.fx.push({ kind: 'blast', x: tel.x, y: tel.y, t: 0, ttl: 0.7, r: tel.r, color: '#d6a34a' });
+      this.screenShake = 0.7;
+      this.particles.dust(tel.x, tel.y, '#d8c49a');
+      sfx.go?.();
+    } else if (b.attack === 'darkBurst') {
+      hitPlayer(b.x, b.y, 98, b.dmg * 0.9);
+      this.fx.push({ kind: 'blast', x: b.x, y: b.y, t: 0, ttl: 0.7, r: 100, color: '#9c58c8' });
+      this.screenShake = 0.55;
+    } else if (b.attack === 'iceWave') {
+      for (let i = 0; i < 3; i++) {
+        const r = 50 + i * 44;
+        this.fx.push({ kind: 'ring', x: b.x, y: b.y, t: -i * 0.12, ttl: 0.6, r, color: '#a6e4ff' });
+      }
+      hitPlayer(b.x, b.y, 140, b.dmg * 0.7);
+      this.screenShake = 0.55;
+    } else if (b.attack === 'scythe') {
+      const ang = tel.angle || 0;
+      hitPlayer(b.x, b.y, 120, b.dmg);
+      this.fx.push({ kind: 'arc', x: b.x, y: b.y, angle: ang, t: 0, ttl: 0.45, r: 120, color: '#e05aef' });
+      this.screenShake = 0.65;
+    } else if (b.attack === 'charge') {
+      const dx = tel.x2 - b.x;
+      const dy = tel.y2 - b.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const steps = 8;
+      for (let i = 1; i <= steps; i++) {
+        const x = b.x + (dx / d) * (d / steps) * i;
+        const y = b.y + (dy / d) * (d / steps) * i;
+        hitPlayer(x, y, 34, b.dmg * 0.8);
+        this.particles.dust(x, y, '#c58cff');
+      }
+      b.x += (dx / d) * Math.min(d, 130);
+      b.y += (dy / d) * Math.min(d, 130);
+      this.fx.push({ kind: 'line', x: tel.x, y: tel.y, x2: tel.x2, y2: tel.y2, t: 0, ttl: 0.35, color: '#c58cff' });
+      this.screenShake = 0.45;
+    } else if (b.attack === 'darkRay') {
+      const dx = tel.x2 - tel.x;
+      const dy = tel.y2 - tel.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const steps = 12;
+      for (let i = 0; i <= steps; i++) {
+        const x = tel.x + (dx / d) * (d / steps) * i;
+        const y = tel.y + (dy / d) * (d / steps) * i;
+        hitPlayer(x, y, 26, b.dmg * 0.7);
+      }
+      this.fx.push({ kind: 'line', x: tel.x, y: tel.y, x2: tel.x2, y2: tel.y2, t: 0, ttl: 0.55, color: '#ce4a5a' });
+      this.screenShake = 0.3;
+    } else if (b.attack === 'abyssHands') {
+      for (const s of tel.spots || []) {
+        hitPlayer(s.x, s.y, 44, b.dmg * 0.75);
+        this.fx.push({ kind: 'blast', x: s.x, y: s.y, t: 0, ttl: 0.6, r: 46, color: '#7a2a8a' });
+        this.particles.sparkle(s.x, s.y - 10, '#e05aef', 10);
+      }
+      this.screenShake = 0.55;
+    } else if (b.attack === 'summon') {
+      const types = b.id === 'necromancer' ? ['skeleton', 'flyingEye'] : ['specter'];
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + Math.random();
+        const x = b.x + Math.cos(a) * 70;
+        const y = b.y + Math.sin(a) * 50;
+        const type = types[i % types.length];
+        const e = this.makeEnemy(type, x, y, `summon-${b.id}-${Date.now()}-${i}`);
+        e.homeX = x; e.homeY = y; e.state = 'idle';
+        this.enemies.set(e.id, e);
+        this.particles.sparkle(x, y - 10, '#ce4a5a', 8);
+      }
+      this.app.ui.toast(`${b.name} invoca secuaces.`, 'warn');
+    } else if (b.attack === 'teleport') {
+      const target = this.nearestPlayer(b.x, b.y);
+      b.x = target.x - 50;
+      b.y = target.y - 30;
+      hitPlayer(b.x, b.y, 54, b.dmg * 0.6);
+      this.fx.push({ kind: 'blast', x: b.x, y: b.y, t: 0, ttl: 0.45, r: 52, color: '#e05aef' });
+      this.particles.sparkle(b.x, b.y - 20, '#e05aef', 16);
+    } else if (b.attack === 'rocks') {
+      for (let i = 0; i < 4; i++) {
+        const target = i === 0 ? this.player : this.player;
+        const dx = (target.x + rand(-50, 50)) - b.x;
+        const dy = (target.y + rand(-40, 40)) - b.y;
+        const d = Math.hypot(dx, dy) || 1;
+        this.projectiles.push({
+          id: `rock-${Date.now()}-${i}`, x: b.x, y: b.y - 30,
+          vx: (dx / d) * 110, vy: (dy / d) * 110, dmg: b.dmg * 0.55, kind: 'rock',
+          owner: b.id, ownerType: 'enemy', ttl: 3, radius: 7,
+        });
+      }
+      this.particles.dust(b.x, b.y, '#b7a58c');
+    }
+    b.telegraph = null;
+    this.particles.float(b.x, b.y - 90, '¡GOLPE!', '#ff8a6a', { size: 9 });
+    this.broadcastSnapshot();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Interacciones                                                     */
+  /* ------------------------------------------------------------------ */
+  getInteractables() {
+    const list = [...this.baseInteractables];
+    for (const c of this.chests) {
+      if (c.opened) continue;
+      const def = CHEST_TIERS[Math.max(0, Math.min(3, c.tier - 1))];
+      list.push({
+        id: `chest-${c.id}`, x: c.x, y: c.y - 8, radius: 30, priority: 13, icon: '◈',
+        label: `Abrir ${def.name}`, sub: `${def.blurb}`,
+        action: () => this.openChestById(c.id, this.ownId),
+      });
+    }
+    for (const s of this.shrines) {
+      const left = Math.max(0, (this.restCooldowns.get(s.id) || 0) - Date.now());
+      list.push({
+        id: `shrine-${s.id}`, x: s.x, y: s.y - 10, radius: 30, priority: 9, icon: '♨',
+        label: 'Descansar junto a la fogata', sub: left > 0 ? `Se enciende de nuevo en ${Math.ceil(left / 1000)} s.` : 'Recupera el 50% de tu vida.',
+        enabled: () => left <= 0,
+        action: () => this.restAtShrine(s),
+      });
+    }
+    return list;
+  }
+
+  restAtShrine(s) {
+    const until = this.restCooldowns.get(s.id) || 0;
+    if (Date.now() < until) return;
+    this.restCooldowns.set(s.id, Date.now() + 25000);
+    const stats = Save.rpgStats();
+    const heal = Math.round(stats.maxHp * 0.5);
+    this.healPlayer(heal, true);
+    this.particles.confetti(s.x, s.y - 10, 16);
+    this.particles.sparkle(s.x, s.y - 16, '#ffc46b', 12);
+    sfx.pet?.();
+    this.app.ui.toast(`Descansas junto al fuego. +${heal} vida.`, 'good');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Actualización principal                                            */
+  /* ------------------------------------------------------------------ */
+  update(dt) {
+    this.time += dt;
+    this.cycle?.update(dt);
+    this.particles.update(dt);
+    if (!this.paused) {
+      this.updateMovement(dt);
+      this.updatePet(dt);
+      this.updateCamera(dt);
+      this.updateSweep(dt);
+      this.refreshInteraction();
+      this.tickCombat(dt);
+      this.updateEnemies(dt);
+      this.updateBosses(dt);
+      this.updateProjectiles(dt);
+      this.updateChests(dt);
+      this.updateRemotes(dt);
+      this.updateZone();
+      this.updateFx(dt);
+      this.sendNetwork(dt);
+      if (this.dead && this.time >= this.respawnAt) this.respawn();
+      if (this.iframes > 0) this.iframes = Math.max(0, this.iframes - dt);
+      if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
+      if (this.skillCd > 0) this.skillCd = Math.max(0, this.skillCd - dt);
+      if (this.dashCd > 0) this.dashCd = Math.max(0, this.dashCd - dt);
+      if (this.comboTimer > 0) this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.attackT > 0) this.attackT = Math.max(0, this.attackT - dt);
+      if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+      this.stats = Save.rpgStats();
+    } else {
+      this.updateCamera(dt);
+    }
+    this._uiTimer += dt;
+    if (this._uiTimer > 0.08) {
+      this._uiTimer = 0;
+      this.app.ui.syncRpgHud?.(this);
+    }
+  }
+
+  tickCombat(dt) {
+    // golpes pendientes de enemigos cuerpo a cuerpo
+    for (const e of this.enemies.values()) {
+      if (!e.pendingHit) continue;
+      if (this.time >= e.pendingHit.at) {
+        const ph = e.pendingHit;
+        e.pendingHit = null;
+        if (dist(e.x, e.y, this.player.x, this.player.y) < e.range + 18) {
+          this.damagePlayerFromEnemy(ph.amount, e.id);
+        }
+      }
+    }
+    for (const b of this.bosses.values()) {
+      if (b.burn && b.burn.until > this.time && !b.dead) {
+        b.burnTick = (b.burnTick || 0) + dt;
+        if (b.burnTick >= 0.9) {
+          b.burnTick = 0;
+          this.damageBoss(b, Math.max(1, Math.round(b.burn.dps * 0.9)), b.lastHitBy || this.ownId, {});
+        }
+      }
+    }
+  }
+
+  updateChests(dt) {
+    for (const c of this.chests) {
+      if (c.opened) c.openT = Math.min(1, (c.openT || 0) + dt * 1.6);
+      if (c.world && c.opened && c.respawn > 0 && this.time - (c.openAt || 0) > c.respawn) {
+        c.opened = false; c.openT = 0; c.openAt = 0; c.spawnAt = Date.now();
+      }
+    }
+  }
+
+  updateRemotes(dt) {
+    for (const r of this.remotes.values()) {
+      const k = Math.min(1, dt * 10);
+      const nx = lerp(r.x, r.tx, k);
+      const ny = lerp(r.y, r.ty, k);
+      r.moving = Math.hypot(nx - r.x, ny - r.y) > 0.25 || r.moving;
+      r.x = nx; r.y = ny;
+      r.animT += dt;
+      const side = r.dir === 'left' ? 18 : r.dir === 'right' ? -18 : (r.petX < r.x ? -16 : 16);
+      const tx = r.x + side;
+      const ty = r.y + 2;
+      const pd = Math.hypot(tx - r.petX, ty - r.petY);
+      if (pd > 2) {
+        r.petX = lerp(r.petX, tx, Math.min(1, dt * 6));
+        r.petY = lerp(r.petY, ty, Math.min(1, dt * 6));
+        r.petMoving = pd > 5;
+        r.petAnim += dt;
+        r.petDir = Math.abs(tx - r.petX) > Math.abs(ty - r.petY) ? (tx > r.petX ? 'right' : 'left') : (ty > r.petY ? 'down' : 'up');
+      } else {
+        r.petMoving = false;
+        r.petDir = (r.dir === 'left' || r.dir === 'right') ? r.dir : (r.petDir || 'right');
+      }
+    }
+  }
+
+  updateZone() {
+    const z = zoneAt(this.player.x, this.player.y);
+    if (z && z.id !== this.zone?.id) this.enterZone(z);
+  }
+
+  updateFx(dt) {
+    for (const f of this.fx) f.t += dt;
+    this.fx = this.fx.filter((f) => f.t < f.ttl);
+    // boss bar activo
+    if (this.bossBar) {
+      if (this.bossBar.dead || this.bossBar.state === 'dormant' || this.bossBar.state === 'dead') {
+        this.bossBar = null;
+      }
+    }
+  }
+
+  sendNetwork(dt) {
+    if (!this.app.net?.joined) return;
+    this.netTimer += dt;
+    if (this.netTimer > 0.06) {
+      this.netTimer = 0;
+      this.app.net.sendMove(this.player.x, this.player.y, this.player.dir, this.player.moving);
+    }
+    if (this.isHost) {
+      this.snapshotTimer += dt;
+      if (this.snapshotTimer > 0.12) {
+        this.snapshotTimer = 0;
+        this.broadcastSnapshot();
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Dibujo                                                            */
+  /* ------------------------------------------------------------------ */
+  tintCanvas(path, color, alpha) {
+    const key = `${path}|${color}|${alpha}`;
+    if (this._tintCache.has(key)) return this._tintCache.get(key);
+    const img = this.assets.img(path);
+    if (!img) return null;
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    g.globalAlpha = alpha;
+    g.fillStyle = `rgb(${color})`;
+    g.fillRect(0, 0, c.width, c.height);
+    this._tintCache.set(key, c);
+    return c;
+  }
+
+  drawTinted(ctx, path, x, y, scale, color, alpha) {
+    const img = this.tintCanvas(path, color, alpha);
+    if (!img) return;
+    const w = (img.width / TEX_SCALE) * scale;
+    const h = (img.height / TEX_SCALE) * scale;
+    pixelShadow(ctx, x, y, Math.max(10, w * 0.55), 0.18);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 2), w, h);
+    ctx.restore();
+  }
+
+  drawTerrain(ctx) {
+    const camX = Math.round(this.camera.x);
+    const camY = Math.round(this.camera.y);
+    const cw = Math.max(1, Math.ceil(this.view.w) + 2 * T);
+    const ch = Math.max(1, Math.ceil(this.view.h) + 2 * T);
+    if (!this._terrainCache) this._terrainCache = { key: '', canvas: null, ctx: null };
+    const cache = this._terrainCache;
+    const key = `${camX},${camY},${cw}x${ch},${this.zone?.id || ''}`;
+    if (cache.key !== key || !cache.canvas) {
+      if (!cache.canvas || cache.canvas.width !== cw || cache.canvas.height !== ch) {
+        cache.canvas = document.createElement('canvas');
+        cache.canvas.width = cw; cache.canvas.height = ch;
+        cache.ctx = cache.canvas.getContext('2d');
+      }
+      const g = cache.ctx;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, cw, ch);
+      g.imageSmoothingEnabled = false;
+      this.paintTerrain(g, camX, camY, cw, ch);
+      cache.key = key;
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cache.canvas, camX, camY);
+  }
+
+  paintTerrain(ctx, camX, camY, viewW, viewH) {
+    const manifest = this.assets.manifest.rpg;
+    if (!manifest) return;
+    const tiles = manifest.tiles;
+    const tw = Math.ceil(this.w / T);
+    const th = Math.ceil(this.h / T);
+    const tx0 = Math.max(0, Math.floor(camX / T) - 1);
+    const ty0 = Math.max(0, Math.floor(camY / T) - 1);
+    const tx1 = Math.min(tw - 1, Math.ceil((camX + viewW) / T) + 1);
+    const ty1 = Math.min(th - 1, Math.ceil((camY + viewH) / T) + 1);
+    const paths = tiles.path || [];
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const wx = tx * T + T / 2;
+        const wy = ty * T + T / 2;
+        const zone = zoneAt(wx, wy);
+        let list = tiles.grass;
+        if (zone.id === 'bosque') list = tiles.autumn;
+        else if (zone.id === 'ruinas') list = tiles.ruin;
+        else if (zone.id === 'tundra') list = tiles.ice;
+        else if (zone.id === 'abismo') list = tiles.abyss;
+        const h = Math.abs((tx * 73856093) ^ (ty * 19349663) ^ (zone.zone * 83492791));
+        const isPath = this.isPathTile(tx, ty);
+        let img;
+        if (isPath && paths.length) img = this.assets.img(paths[h % paths.length]);
+        else img = this.assets.img(list[h % list.length]);
+        if (img) ctx.drawImage(img, 0, 0, img.width, img.height, tx * T - camX, ty * T - camY, T, T);
+      }
+    }
+    // borde del mundo: vacío/agua oscura
+    ctx.fillStyle = '#12101a';
+    const edge = 18;
+    if (camX < edge) ctx.fillRect(0, 0, edge - camX, viewH);
+    if (camY < edge) ctx.fillRect(0, 0, viewW, edge - camY);
+  }
+
+  isPathTile(tx, ty) {
+    const x = tx * T;
+    const y = ty * T;
+    // Caminos principales entre zonas (rectángulos anchos).
+    if (x > 300 && x < 460 && y > 580 && y < 700) return true;
+    if (x > 720 && x < 820 && y > 240 && y < 420) return true;
+    if (x > 720 && x < 820 && y > 780 && y < 960) return true;
+    if (x > 1300 && x < 1420 && y > 240 && y < 420) return true;
+    if (x > 1300 && x < 1420 && y > 780 && y < 960) return true;
+    // caminos internos suaves
+    const z = zoneAt(x + 8, y + 8);
+    const cx = z.spawn?.x || 0;
+    const cy = z.spawn?.y || 0;
+    if (Math.abs(x - cx) < 14 && y > Math.min(cy, z.bossSpawn.y) && y < Math.max(cy, z.bossSpawn.y)) return true;
+    if (Math.abs(y - cy) < 14 && x > Math.min(cx, z.bossSpawn.x) && x < Math.max(cx, z.bossSpawn.x)) return true;
+    return false;
+  }
+
+  collectDrawables() {
+    const list = super.collectDrawables();
+    const cam = this.camera; const view = this.view;
+    const inView = (x, y, m = 130) => x >= cam.x - m && x <= cam.x + view.w + m && y >= cam.y - m - 60 && y <= cam.y + view.h + m;
+    for (const e of this.enemies.values()) {
+      if (!inView(e.x, e.y)) continue;
+      list.push({ y: e.y, draw: (ctx) => this.drawEnemy(ctx, e) });
+    }
+    for (const b of this.bosses.values()) {
+      if (!inView(b.x, b.y, 260)) continue;
+      list.push({ y: b.y, draw: (ctx) => this.drawBoss(ctx, b) });
+    }
+    for (const c of this.chests) {
+      if (!inView(c.x, c.y)) continue;
+      list.push({ y: c.y, draw: (ctx) => this.drawChest(ctx, c) });
+    }
+    for (const p of this.projectiles) {
+      if (!inView(p.x, p.y)) continue;
+      list.push({ y: p.y, draw: (ctx) => this.drawProjectile(ctx, p) });
+    }
+    for (const r of this.remotes.values()) {
+      list.push({ y: r.y, draw: (ctx) => this.drawRemote(ctx, r) });
+    }
+    return list;
+  }
+
+  drawEnemy(ctx, e) {
+    const def = RPG_ENEMIES[e.type];
+    if (!def) return;
+    const anim = e.dead ? 'death' : e.attackT > 0 ? 'attack' : e.moving ? 'walk' : 'idle';
+    const meta = this.enemyAnimMeta(e.type, anim);
+    if (!meta) return;
+    const img = this.assets.img(meta.sheet);
+    if (!img) return;
+    const idx = Math.floor(e.animT * (meta.fps || 6)) % meta.frames;
+    const sx = idx * meta.frameW;
+    const scale = def.renderScale || 1.5;
+    const dw = (meta.frameW / TEX_SCALE) * scale;
+    const dh = (meta.frameH / TEX_SCALE) * scale;
+    const dx = Math.round(e.x - dw / 2);
+    const dy = Math.round(e.y - dh + 3);
+    const alpha = e.dead ? Math.max(0, 1 - e.deathT / 1.8) : 1;
+    pixelShadow(ctx, e.x, e.y + 1, Math.max(8, dw * 0.5), 0.24);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (e.hitFlash > 0) {
+      ctx.globalCompositeOperation = 'source-atop';
+    }
+    if (e.dir === 'left') {
+      ctx.translate(Math.round(e.x), 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh);
+    } else {
+      ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh);
+    }
+    ctx.restore();
+    if (e.dead) return;
+    // barra de vida pequeña
+    if (e.hp < e.maxHp) {
+      const w = Math.max(16, dw * 0.7);
+      const bx = Math.round(e.x - w / 2);
+      const by = Math.round(e.y - dh - 4);
+      ctx.save();
+      ctx.fillStyle = 'rgba(20,14,26,.8)';
+      ctx.fillRect(bx, by, w, 3);
+      ctx.fillStyle = e.burn ? '#ff8a3c' : '#e05a5a';
+      ctx.fillRect(bx, by, Math.max(0, Math.round(w * (e.hp / e.maxHp))), 3);
+      ctx.restore();
+    }
+    if (e.burn) this.drawBurn(ctx, e.x, e.y - dh * 0.5, e);
+    if (e.stunUntil > this.time) {
+      ctx.save();
+      ctx.fillStyle = '#f2ce6b';
+      ctx.globalAlpha = 0.85;
+      const cx = Math.round(e.x);
+      const cy = Math.round(e.y - dh - 8);
+      ctx.fillRect(cx - 3, cy, 2, 2); ctx.fillRect(cx + 1, cy - 1, 2, 2); ctx.fillRect(cx + 5, cy, 2, 2);
+      ctx.restore();
+    }
+  }
+
+  enemyAnimMeta(type, anim) {
+    const entry = this.assets.manifest.rpg?.enemies?.find((e) => e.id === type);
+    if (!entry) return null;
+    return entry.animations[anim] || entry.animations.idle;
+  }
+
+  bossAnimMeta(type, anim) {
+    const entry = this.assets.manifest.rpg?.bosses?.find((e) => e.id === type);
+    if (!entry) return null;
+    return entry.animations[anim] || entry.animations.idle;
+  }
+
+  drawBoss(ctx, b) {
+    const def = RPG_BOSSES[b.id];
+    if (!def) return;
+    const anim = b.dead ? 'death' : b.state === 'telegraph' ? 'attack' : b.state === 'idle' && b.moving ? 'walk' : 'idle';
+    const meta = this.bossAnimMeta(b.id, anim);
+    if (!meta) return;
+    const img = this.assets.img(meta.sheet);
+    if (!img) return;
+    const idx = Math.floor(b.animT * (meta.fps || 6)) % meta.frames;
+    const sx = idx * meta.frameW;
+    const scale = def.renderScale || 1;
+    const dw = (meta.frameW / TEX_SCALE) * scale;
+    const dh = (meta.frameH / TEX_SCALE) * scale;
+    const dx = Math.round(b.x - dw / 2);
+    const dy = Math.round(b.y - dh + 4);
+    const alpha = b.dead ? Math.max(0, 1 - b.deathT / 3) : 1;
+    pixelShadow(ctx, b.x, b.y + 2, dw * 0.45, 0.3);
+    if (b.enraged && !b.dead) drawGlow(ctx, b.x, b.y - dh * 0.5, dw * 0.55, '224,90,239', 0.18, this.time);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (b.dir === 'left') {
+      ctx.translate(Math.round(b.x), 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh);
+    } else {
+      ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh);
+    }
+    ctx.restore();
+    if (b.dead) return;
+    const w = Math.max(60, dw * 0.62);
+    const bx = Math.round(b.x - w / 2);
+    const by = Math.round(b.y - dh - 8);
+    ctx.save();
+    ctx.fillStyle = 'rgba(20,14,26,.85)';
+    ctx.fillRect(bx - 1, by - 1, w + 2, 6);
+    ctx.fillStyle = b.enraged ? '#e05aef' : '#c94a5a';
+    ctx.fillRect(bx, by, Math.max(0, Math.round(w * (b.hp / b.maxHp))), 4);
+    ctx.fillStyle = '#f3e9c6';
+    ctx.font = '7px "Jersey 10", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(b.name, Math.round(b.x), by - 5);
+    ctx.restore();
+    if (b.telegraph) this.drawTelegraph(ctx, b.telegraph, b);
+  }
+
+  drawBurn(ctx, x, y, e) {
+    const n = 2;
+    for (let i = 0; i < n; i++) {
+      const px = Math.round(x + Math.sin(this.time * 7 + i * 2) * 7);
+      const py = Math.round(y + Math.cos(this.time * 5 + i) * 8);
+      ctx.save();
+      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = i % 2 ? '#ffcf6b' : '#ff7a3c';
+      ctx.fillRect(px, py, 2, 3);
+      ctx.restore();
+    }
+  }
+
+  drawChest(ctx, c) {
+    const manifest = this.assets.manifest.rpg;
+    const def = manifest?.chests?.[Math.max(0, Math.min(3, c.tier - 1))];
+    if (!def) return;
+    const img = this.assets.img(def.sheet);
+    if (!img) return;
+    const total = def.frames || 6;
+    let frame = 0;
+    if (c.opened) frame = Math.min(total - 1, 1 + Math.floor((c.openT || 0) * (total - 1)));
+    const scale = 1.55;
+    const dw = (def.frameW / TEX_SCALE) * scale;
+    const dh = (def.frameH / TEX_SCALE) * scale;
+    const sx = frame * def.frameW;
+    const dx = Math.round(c.x - dw / 2);
+    const dy = Math.round(c.y - dh + 4);
+    pixelShadow(ctx, c.x, c.y + 2, dw * 0.52, 0.24);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (!c.opened) {
+      const pulse = 0.42 + 0.18 * Math.sin(this.time * 3 + c.x);
+      drawGlow(ctx, c.x, c.y - 10, 28, c.tier >= 3 ? '255,206,107' : '210,180,120', pulse * 0.5, this.time);
+    }
+    ctx.drawImage(img, sx, 0, def.frameW, def.frameH, dx, dy, dw, dh);
+    ctx.restore();
+    if (!c.opened) {
+      ctx.save();
+      ctx.fillStyle = CHEST_TIERS[c.tier - 1]?.accent || '#f2ce6b';
+      ctx.font = '6px "Jersey 10", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Nv. ${c.tier}`, Math.round(c.x), Math.round(c.y - dh - 3));
+      ctx.restore();
+    }
+  }
+
+  drawProjectile(ctx, p) {
+    ctx.save();
+    if (p.kind === 'bomb') {
+      const img = this.assets.img('rpg/props/bomb.png');
+      if (img) ctx.drawImage(img, Math.round(p.x - 8), Math.round(p.y - 8), 16, 16);
+    } else if (p.kind === 'rock') {
+      const img = this.assets.img('rpg/props/rock-1.png');
+      if (img) ctx.drawImage(img, Math.round(p.x - 9), Math.round(p.y - 9), 18, 18);
+    } else {
+      drawGlow(ctx, p.x, p.y, 12, p.kind === 'fire' ? '255,150,70' : '188,110,230', 0.5, this.time);
+      ctx.fillStyle = p.kind === 'fire' ? '#ffc46b' : '#d68cff';
+      ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 2, 4, 4);
+    }
+    ctx.restore();
+  }
+
+  drawRemote(ctx, r) {
+    const def = this.assets.character(r.char || 'sprout');
+    drawCharacter(ctx, this.assets, def, Math.round(r.x), Math.round(r.y), r.dir, animFrame(r.animT, 9), {
+      moving: r.moving,
+      bob: r.moving ? 0 : Math.sin(this.time * 2 + r.x) * 0.4,
+    });
+    const petDef = this.assets.pet(r.pet || 'cat-orange-0');
+    if (petDef) {
+      // pequeño compañero
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      const px = Math.round(r.petX);
+      const py = Math.round(r.petY);
+      const img = this.assets.img(petDef.sheet);
+      if (img) {
+        const fw = petDef.frameW || 16;
+        const fh = petDef.frameH || 16;
+        ctx.drawImage(img, 0, 0, fw, fh, px - 8, py - 14, 16, 16);
+      }
+      ctx.restore();
+    }
+    nameTag(ctx, r.name, r.x, r.y - 42, '#bfe9ff', this.bubbleBounds());
+    if (r.hp < r.maxHp) {
+      const w = 26;
+      ctx.save();
+      ctx.fillStyle = 'rgba(20,14,26,.7)';
+      ctx.fillRect(Math.round(r.x - w / 2), Math.round(r.y - 50), w, 3);
+      ctx.fillStyle = '#6fd48a';
+      ctx.fillRect(Math.round(r.x - w / 2), Math.round(r.y - 50), Math.max(0, Math.round(w * (r.hp / r.maxHp))), 3);
+      ctx.restore();
+    }
+  }
+
+  drawTelegraph(ctx, tel, boss) {
+    if (!tel) return;
+    const prog = clamp(1 - (tel.t || 0) / (tel.maxT || 1), 0, 1);
+    const pulse = 0.18 + 0.22 * Math.sin(this.time * 14);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (tel.kind === 'circle') {
+      ctx.globalAlpha = 0.18 + pulse;
+      ctx.fillStyle = boss?.accent || '#e05aef';
+      ctx.beginPath(); ctx.ellipse(tel.x, tel.y, tel.r, tel.r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = boss?.accent || '#e05aef';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(tel.x, tel.y, tel.r, tel.r * 0.66, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(tel.x, tel.y, tel.r * prog, tel.r * prog * 0.66, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (tel.kind === 'line') {
+      const dx = tel.x2 - tel.x; const dy = tel.y2 - tel.y;
+      const d = Math.hypot(dx, dy) || 1;
+      ctx.globalAlpha = 0.2 + pulse;
+      ctx.strokeStyle = boss?.accent || '#c58cff';
+      ctx.lineWidth = tel.r * 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(tel.x, tel.y); ctx.lineTo(tel.x2, tel.y2); ctx.stroke();
+      ctx.globalAlpha = 0.9;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(tel.x, tel.y); ctx.lineTo(tel.x2, tel.y2); ctx.stroke();
+    } else if (tel.kind === 'arc') {
+      ctx.globalAlpha = pulse * 1.6;
+      ctx.strokeStyle = boss?.accent || '#e05aef';
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.arc(tel.x, tel.y, tel.r, tel.angle - 1.1, tel.angle + 1.1); ctx.stroke();
+    } else if (tel.kind === 'hands') {
+      for (const s of tel.spots || []) {
+        ctx.globalAlpha = 0.18 + pulse;
+        ctx.fillStyle = '#a03ab8';
+        ctx.beginPath(); ctx.ellipse(s.x, s.y, tel.r, tel.r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = '#e05aef';
+        ctx.fillRect(Math.round(s.x) - 2, Math.round(s.y) - 8, 2, 8);
+        ctx.fillRect(Math.round(s.x) + 2, Math.round(s.y) - 6, 2, 6);
+      }
+    }
+    ctx.restore();
+  }
+
+  spawnSlash(x, y, angle, crit = false) {
+    if (!this._slashT) this._slashT = [];
+    const manifest = this.assets.manifest.rpg?.slashes;
+    const idx = Math.floor(Math.random() * (manifest?.count || 16));
+    this._slashT.push({ x, y, angle, t: 0, ttl: 0.24, idx, crit });
+    if (this._slashT.length > 18) this._slashT.shift();
+  }
+
+  drawSlashes(ctx) {
+    if (!this._slashT?.length) return;
+    const manifest = this.assets.manifest.rpg?.slashes;
+    if (!manifest) return;
+    const img = this.assets.img(manifest.sheet);
+    if (!img) return;
+    for (const s of this._slashT) {
+      const a = Math.max(0, 1 - s.t / s.ttl);
+      const col = s.idx % manifest.cols;
+      const row = Math.floor(s.idx / manifest.cols);
+      const size = (s.crit ? 46 : 36);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(Math.round(s.x), Math.round(s.y));
+      ctx.rotate(s.angle + (s.crit ? Math.PI / 2 : 0));
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, col * manifest.frameW, row * manifest.frameH, manifest.frameW, manifest.frameH, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+    for (const s of this._slashT) s.t += 1 / 60;
+    this._slashT = this._slashT.filter((s) => s.t < s.ttl);
+  }
+
+  drawOverlays(ctx) {
+    this.drawSlashes(ctx);
+    for (const f of this.fx) {
+      const a = Math.max(0, 1 - f.t / f.ttl);
+      ctx.save();
+      ctx.globalAlpha = a * 0.7;
+      if (f.kind === 'ring') {
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.5 + f.t / f.ttl), f.r * 0.62 * (0.5 + f.t / f.ttl), 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (f.kind === 'blast') {
+        ctx.fillStyle = f.color;
+        ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (0.4 + f.t / f.ttl * 0.8), f.r * 0.66 * (0.4 + f.t / f.ttl * 0.8), 0, 0, Math.PI * 2); ctx.fill();
+      } else if (f.kind === 'line') {
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+      } else if (f.kind === 'arc') {
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.6 + f.t / f.ttl * 0.5), f.angle - 1.1, f.angle + 1.1); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // viñeta de daño
+    if (this.hurtFlash > 0) {
+      const { ctx: c } = this;
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = this.hurtFlash * 0.5;
+      c.fillStyle = '#a01830';
+      c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      c.restore();
+    }
+    // nieve/brasas ambientales
+    this.drawWeather(ctx);
+  }
+
+  drawWeather(ctx) {
+    if (this.zone?.id === 'tundra') {
+      if (Math.random() < 0.7) {
+        const x = this.camera.x + Math.random() * this.view.w;
+        const y = this.camera.y + Math.random() * this.view.h;
+        ctx.save();
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = '#eaf8ff';
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+        ctx.restore();
+      }
+    } else if (this.zone?.id === 'abismo') {
+      if (Math.random() < 0.5) {
+        const x = this.camera.x + Math.random() * this.view.w;
+        const y = this.camera.y + this.view.h - Math.random() * 30;
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = Math.random() > 0.5 ? '#e05aef' : '#7d47a3';
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+        ctx.restore();
+      }
+    } else if (this.zone?.id === 'bosque') {
+      if (Math.random() < 0.25) {
+        const x = this.camera.x + Math.random() * this.view.w;
+        const y = this.camera.y + Math.random() * this.view.h;
+        ctx.save();
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = Math.random() > 0.5 ? '#d68a3c' : '#b25a2c';
+        ctx.fillRect(Math.round(x), Math.round(y), 2, 1);
+        ctx.restore();
+      }
+    }
+  }
+
+  drawMinimap(ctx, w, h, big = false) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    const sx = w / WORLD_W;
+    const sy = h / WORLD_H;
+    ctx.fillStyle = '#141020';
+    ctx.fillRect(0, 0, w, h);
+    for (const z of RPG_ZONES) {
+      ctx.fillStyle = z.color;
+      ctx.globalAlpha = big ? 0.78 : 0.62;
+      ctx.fillRect(z.rect.x * sx, z.rect.y * sy, z.rect.w * sx, z.rect.h * sy);
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = z.accent;
+      ctx.lineWidth = big ? 2 : 1;
+      ctx.strokeRect(z.rect.x * sx + 0.5, z.rect.y * sy + 0.5, z.rect.w * sx - 1, z.rect.h * sy - 1);
+    }
+    // caminos
+    ctx.strokeStyle = 'rgba(230,220,190,.35)';
+    ctx.lineWidth = big ? 5 : 2;
+    ctx.beginPath();
+    ctx.moveTo(380 * sx, 1010 * sy);
+    ctx.lineTo(380 * sx, 500 * sy);
+    ctx.lineTo(1060 * sx, 820 * sy);
+    ctx.lineTo(1060 * sx, 620 * sy);
+    ctx.lineTo(1640 * sx, 570 * sy);
+    ctx.lineTo(1640 * sx, 300 * sy);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(1060 * sx, 820 * sy);
+    ctx.lineTo(1640 * sx, 1080 * sy);
+    ctx.stroke();
+    // cofres: pequeño icono dorado de cofre cerrado
+    const chestIcon = this.assets.img('rpg/icons/chest.png');
+    for (const c of this.chests) {
+      if (c.opened) continue;
+      const s = big ? 12 : 7;
+      const bx = Math.round(c.x * sx - s / 2);
+      const by = Math.round(c.y * sy - s / 2);
+      if (chestIcon) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(chestIcon, bx, by, s, s);
+      } else {
+        ctx.fillStyle = CHEST_TIERS[c.tier - 1]?.accent || '#f2ce6b';
+        ctx.fillRect(bx, by, s / 2, s / 2);
+      }
+    }
+    // enemigos
+    ctx.fillStyle = '#ff5a5a';
+    for (const e of this.enemies.values()) {
+      if (e.dead) continue;
+      const s = big ? 2 : 1.5;
+      ctx.fillRect(Math.round(e.x * sx), Math.round(e.y * sy), s, s);
+    }
+    // jefes activos: calavera brillante
+    for (const b of this.bosses.values()) {
+      if (b.dead || b.state === 'dormant') continue;
+      const bx = Math.round(b.x * sx);
+      const by = Math.round(b.y * sy);
+      const pulse = 0.6 + 0.4 * Math.sin(this.time * 6);
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#fff3c9';
+      const s = big ? 10 : 6;
+      // pequeño dibujo de calavera
+      ctx.fillRect(bx - s / 2, by - s / 2, s, s * 0.7);
+      ctx.fillRect(bx - s / 3, by + s * 0.2, s / 3, s * 0.3);
+      ctx.fillRect(bx + s / 6 - 1, by + s * 0.2, s / 3, s * 0.3);
+      ctx.fillStyle = '#1b1424';
+      ctx.fillRect(bx - s / 3, by - s / 6, 2, 2);
+      ctx.fillRect(bx + s / 6, by - s / 6, 2, 2);
+      ctx.globalAlpha = 0.2 * pulse;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(bx, by, s, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // jugadores
+    for (const r of this.remotes.values()) {
+      ctx.fillStyle = '#66e0a0';
+      const s = big ? 5 : 3;
+      ctx.fillRect(Math.round(r.x * sx - s / 2), Math.round(r.y * sy - s / 2), s, s);
+    }
+    ctx.fillStyle = '#eaf8ff';
+    const ps = big ? 6 : 4;
+    ctx.fillRect(Math.round(this.player.x * sx - ps / 2), Math.round(this.player.y * sy - ps / 2), ps, ps);
+    ctx.strokeStyle = '#1b1424';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(this.player.x * sx - ps / 2), Math.round(this.player.y * sy - ps / 2), ps, ps);
+    // brújula
+    ctx.fillStyle = 'rgba(243,233,198,.8)';
+    ctx.font = `${big ? 9 : 6}px "Jersey 10", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillText('N', 3, big ? 11 : 7);
+    ctx.restore();
+  }
+
+  destroy() {
+    if (this._keyHandler) window.removeEventListener('keydown', this._keyHandler);
+    this.app.ui.showRpgHud?.(false);
+    this.app.ui.closeWorldMap?.();
+  }
+}

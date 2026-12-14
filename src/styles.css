@@ -2145,3 +2145,253 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
   .bar-grid { grid-template-columns: 1fr; }
   .creator-social-fields { gap: 6px; }
 }
+
+/* ------------------------------------------------------------------ *
+ * Modo aventura RPG
+ * ------------------------------------------------------------------ */
+.rpg-hud { position: fixed; inset: 0; pointer-events: none; z-index: 28; }
+.rpg-hud.hidden { display: none; }
+#game.rpg-mode .action-dock { display: none; }
+#game.rpg-mode .key-hint { display: none; }
+#game.rpg-mode .zone-plaque { opacity: .92; }
+
+.rpg-minimap-wrap {
+  position: absolute; top: 76px; right: 16px; width: 184px; padding: 6px 6px 4px;
+  border: 2px solid rgba(243, 233, 198, .35); border-radius: 6px;
+  background: rgba(22, 17, 30, .82); box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  cursor: pointer; pointer-events: auto; image-rendering: pixelated;
+}
+.rpg-minimap-wrap:hover { border-color: rgba(242, 206, 107, .8); }
+#rpg-minimap { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.rpg-minimap-caption {
+  display: block; margin-top: 3px; font-family: "Jersey 10", sans-serif;
+  font-size: 12px; letter-spacing: .04em; color: #f3e9c6; text-align: center;
+}
+.rpg-minimap-caption b { color: #f2ce6b; }
+
+.rpg-vitals {
+  position: absolute; left: 16px; top: 104px; width: min(320px, 34vw);
+  display: flex; flex-direction: column; gap: 5px; pointer-events: none;
+}
+.rpg-level-chip {
+  align-self: flex-start; display: inline-flex; align-items: baseline; gap: 4px;
+  padding: 3px 8px; border: 2px solid rgba(243,233,198,.42); border-radius: 4px;
+  background: rgba(22,17,30,.82); color: #f3e9c6; font-family: "Jersey 10", sans-serif;
+  font-size: 15px; letter-spacing: .05em;
+}
+.rpg-level-chip b { color: #f2ce6b; font-size: 20px; }
+.rpg-bars { display: flex; flex-direction: column; gap: 4px; }
+.rpg-bar {
+  position: relative; height: 16px; border: 2px solid rgba(20,14,26,.9);
+  background: rgba(20,14,26,.72); border-radius: 3px; overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(243,233,198,.18);
+}
+.rpg-bar i { display: block; height: 100%; width: 100%; transition: width .18s ease-out; }
+.rpg-hp i { background: linear-gradient(#ef7b74, #b73545); }
+.rpg-xp { height: 11px; }
+.rpg-xp i { background: linear-gradient(#9ad8ff, #4e86c9); }
+.rpg-bar span {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: "Jersey 10", sans-serif; font-size: 11px; letter-spacing: .05em;
+  color: #fff8e8; text-shadow: 0 1px 0 #1b1424, 0 0 2px #1b1424;
+}
+.rpg-gear-row { display: flex; gap: 5px; margin-top: 1px; }
+.rpg-gear-icon {
+  width: 26px; height: 26px; border: 2px solid rgba(243,233,198,.3); border-radius: 4px;
+  background: rgba(22,17,30,.78); image-rendering: pixelated; padding: 2px;
+}
+.rpg-gear-icon[data-rarity="oro"] { border-color: #d6a34a; box-shadow: 0 0 8px rgba(214,163,74,.35); }
+.rpg-gear-icon[data-rarity="epico"] { border-color: #a76be0; box-shadow: 0 0 8px rgba(167,107,224,.4); }
+.rpg-gear-icon[data-rarity="legendario"] { border-color: #ff9a5c; box-shadow: 0 0 10px rgba(255,154,92,.5); }
+
+.rpg-boss-bar {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  width: min(460px, 52vw); padding: 5px 9px 7px;
+  border: 2px solid rgba(224,90,239,.55); border-radius: 5px;
+  background: rgba(22,13,32,.9); box-shadow: 0 8px 28px rgba(80,20,110,.4);
+}
+.rpg-boss-bar.hidden { display: none; }
+.rpg-boss-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-family: "Jersey 10", sans-serif; color: #f3e9c6; font-size: 14px; letter-spacing: .04em;
+}
+.rpg-boss-head span:last-child { color: #e9b0ef; font-size: 12px; }
+.rpg-boss-track {
+  margin-top: 3px; height: 10px; background: rgba(10,8,14,.85);
+  border: 1px solid rgba(243,233,198,.22); border-radius: 2px; overflow: hidden;
+}
+.rpg-boss-track i { display: block; height: 100%; width: 100%; background: linear-gradient(#e05aef, #8d1fa8); transition: width .15s linear; }
+
+.rpg-actions {
+  position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px;
+  pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 420px;
+}
+.rpg-action {
+  position: relative; min-width: 64px; padding: 7px 9px 5px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  border: 2px solid rgba(243,233,198,.42); border-radius: 6px;
+  background: rgba(26,20,34,.88); color: #f3e9c6; cursor: pointer;
+  font-family: "Karla", sans-serif; font-size: 11px; letter-spacing: .01em;
+  box-shadow: 0 4px 12px rgba(0,0,0,.35); transition: transform .08s, border-color .12s, background .12s;
+}
+.rpg-action:hover { border-color: #f2ce6b; background: rgba(46,35,56,.92); }
+.rpg-action:active { transform: translateY(1px) scale(.98); }
+.rpg-action .rpg-key {
+  font-family: "Jersey 10", sans-serif; font-size: 10px; color: #c5b98f; letter-spacing: .04em;
+}
+.rpg-action .rpg-act-label { font-weight: 700; }
+.rpg-action.rpg-attack {
+  min-width: 84px; border-color: rgba(242,206,107,.7);
+  background: linear-gradient(#49352c, #2a2026);
+}
+.rpg-action.cooling { opacity: .48; }
+.rpg-action.cooling::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--cool, 0%);
+  background: #d9b45a;
+}
+.rpg-action b { color: #f2ce6b; }
+
+@media (max-width: 700px) {
+  .rpg-minimap-wrap { top: 62px; right: 8px; width: 132px; padding: 4px; }
+  .rpg-minimap-caption { font-size: 10px; }
+  .rpg-vitals { left: 8px; top: 62px; width: 48vw; }
+  .rpg-level-chip { font-size: 12px; padding: 2px 6px; }
+  .rpg-level-chip b { font-size: 16px; }
+  .rpg-bar { height: 14px; }
+  .rpg-xp { height: 9px; }
+  .rpg-bar span { font-size: 9px; }
+  .rpg-gear-icon { width: 22px; height: 22px; }
+  .rpg-boss-bar { top: auto; bottom: 116px; left: 8px; right: 8px; width: auto; transform: none; }
+  .rpg-boss-head { font-size: 12px; }
+  .rpg-actions { right: 10px; bottom: 12px; gap: 5px; max-width: 280px; }
+  .rpg-action { min-width: 52px; padding: 6px 6px 4px; font-size: 10px; }
+  .rpg-action.rpg-attack { min-width: 64px; }
+  .rpg-action .rpg-key { display: none; }
+}
+
+.adventure-banner {
+  margin-top: 18px; width: 100%; display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border: 2px solid rgba(242, 206, 107, .55); border-radius: 6px;
+  background: linear-gradient(100deg, rgba(112, 66, 36, .9), rgba(47, 31, 43, .92));
+  color: #f3e9c6; cursor: pointer; text-align: left;
+  box-shadow: 0 8px 26px rgba(30, 12, 34, .35), inset 0 0 0 1px rgba(255, 220, 160, .08);
+  transition: transform .12s, border-color .12s, box-shadow .12s;
+}
+.adventure-banner:hover { transform: translateY(-1px); border-color: #f2ce6b; box-shadow: 0 10px 32px rgba(214, 160, 60, .25); }
+.adventure-banner-icon {
+  display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px;
+  border: 2px solid rgba(242, 206, 107, .55); border-radius: 4px;
+  background: rgba(26, 17, 28, .6); font-size: 21px;
+}
+.adventure-banner-copy { display: flex; flex-direction: column; gap: 1px; flex: 1; }
+.adventure-banner-copy strong { font-family: "Jersey 10", sans-serif; font-size: 21px; letter-spacing: .04em; }
+.adventure-banner-copy small { color: #d9c9a0; font-size: 12px; }
+.adventure-banner-arrow { font-size: 20px; color: #f2ce6b; }
+
+.world-map-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .9fr); gap: 16px; align-items: start; }
+.world-map-frame {
+  border: 2px solid rgba(243, 233, 198, .28); border-radius: 5px; overflow: hidden;
+  background: #141020; box-shadow: inset 0 0 30px rgba(0,0,0,.5);
+}
+#world-map-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.world-map-legend { display: flex; flex-direction: column; gap: 8px; max-height: 430px; overflow: auto; padding-right: 4px; }
+.world-zone {
+  display: flex; gap: 9px; padding: 8px 9px; border-left: 4px solid var(--zone-color);
+  background: #2b2033; border-radius: 3px; border-top: 1px solid rgba(243,233,198,.12);
+  border-right: 1px solid rgba(243,233,198,.12); border-bottom: 1px solid rgba(243,233,198,.12);
+}
+.world-zone-num {
+  display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 22px;
+  border: 1px solid var(--zone-accent); border-radius: 50%;
+  font-family: "Jersey 10", sans-serif; color: var(--zone-accent); font-size: 14px;
+}
+.world-zone strong { display: block; font-family: "Jersey 10", sans-serif; font-size: 17px; letter-spacing: .03em; color: #f3e9c6; }
+.world-zone small { color: #c5b98f; font-size: 11px; }
+.world-zone p { margin: 3px 0 4px; font-size: 12px; color: #e6dcc4; line-height: 1.35; }
+.world-zone-boss { color: #e9b0ef; font-size: 12px; font-weight: 700; }
+
+.adventure-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(230px, .8fr); gap: 18px; }
+.adventure-zone-list { margin: 10px 0 0; padding-left: 18px; color: #d8cfb8; font-size: 13px; line-height: 1.7; }
+.adventure-zone-list b { color: #f3e9c6; }
+.adventure-note { border: 1px solid rgba(243,233,198,.2); border-radius: 4px; padding: 10px 12px; background: rgba(20,14,26,.4); }
+.adventure-note strong { font-family: "Jersey 10", sans-serif; font-size: 18px; color: #f2ce6b; letter-spacing: .04em; }
+.adventure-note p { margin: 5px 0; font-size: 12px; color: #d8cfb8; }
+
+.equip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.equip-slot {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 3px 8px;
+  padding: 9px; border: 2px solid rgba(243,233,198,.2); border-radius: 5px;
+  background: rgba(20,14,26,.45);
+}
+.equip-slot[data-rarity="oro"] { border-color: rgba(214,163,74,.65); }
+.equip-slot[data-rarity="epico"] { border-color: rgba(167,107,224,.7); box-shadow: 0 0 14px rgba(167,107,224,.14); }
+.equip-slot[data-rarity="legendario"] { border-color: rgba(255,154,92,.75); box-shadow: 0 0 16px rgba(255,154,92,.18); }
+.equip-slot.empty { opacity: .62; }
+.equip-slot-tag { grid-column: 1 / -1; font-family: "Jersey 10", sans-serif; font-size: 12px; color: #c5b98f; letter-spacing: .08em; text-transform: uppercase; }
+.equip-slot img { width: 44px; height: 44px; image-rendering: pixelated; grid-row: 2; }
+.equip-slot-body { grid-column: 2; grid-row: 2; min-width: 0; }
+.equip-slot-body strong { display: block; font-size: 13px; color: #f3e9c6; }
+.equip-slot-body strong em { color: #f2ce6b; font-style: normal; }
+.equip-rarity { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.equip-slot-body small { display: block; font-size: 11px; color: #c5b98f; }
+.equip-slot-body .equip-effect { color: #e9c77a; }
+.equip-slot-body p { margin: 4px 0 0; font-size: 11px; line-height: 1.35; color: #b8ad96; }
+.equip-materials { margin-top: 12px; padding: 9px 10px; border: 1px solid rgba(243,233,198,.16); border-radius: 4px; background: rgba(20,14,26,.32); }
+.equip-materials strong { font-family: "Jersey 10", sans-serif; font-size: 15px; color: #f3e9c6; letter-spacing: .04em; }
+.equip-materials div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.equip-mat { padding: 2px 7px; border: 1px solid rgba(243,233,198,.22); border-radius: 999px; font-size: 11px; color: #d8cfb8; text-transform: capitalize; }
+.equip-mat.muted { opacity: .6; }
+
+.chest-reward-card {
+  display: flex; gap: 14px; align-items: flex-start; padding: 12px;
+  border: 2px solid rgba(243,233,198,.24); border-radius: 6px; background: rgba(20,14,26,.4);
+}
+.chest-reward-card[data-rarity="epico"] { border-color: rgba(167,107,224,.7); }
+.chest-reward-card[data-rarity="legendario"] { border-color: rgba(255,154,92,.8); box-shadow: 0 0 22px rgba(255,154,92,.18); }
+.chest-reward-icon { width: 64px; height: 64px; image-rendering: pixelated; flex: 0 0 64px; }
+.chest-reward-tier {
+  display: grid; place-items: center; font-family: "Jersey 10", sans-serif; font-size: 40px;
+  color: #f2ce6b; border: 2px solid rgba(242,206,107,.6); border-radius: 6px; background: rgba(90,60,30,.35);
+}
+.chest-reward-copy strong { display: block; font-size: 16px; }
+.chest-reward-copy p { margin: 4px 0 8px; font-size: 12px; color: #c5b98f; }
+.chest-reward-copy ul { margin: 0; padding-left: 17px; color: #e8dfc6; font-size: 13px; line-height: 1.65; }
+
+@media (max-width: 800px) {
+  .world-map-layout, .adventure-split, .equip-grid { grid-template-columns: 1fr; }
+  .world-map-legend { max-height: 260px; }
+}
+
+.forge-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.forge-slot { padding: 10px; border: 2px solid rgba(243,233,198,.22); border-radius: 5px; background: rgba(20,14,26,.42); }
+.forge-slot[data-rarity="oro"] { border-color: rgba(214,163,74,.6); }
+.forge-slot[data-rarity="epico"] { border-color: rgba(167,107,224,.65); }
+.forge-slot[data-rarity="legendario"] { border-color: rgba(255,154,92,.72); }
+.forge-slot-head { display: flex; align-items: center; gap: 8px; }
+.forge-slot-head img { width: 38px; height: 38px; image-rendering: pixelated; }
+.forge-slot-head div { flex: 1; min-width: 0; }
+.forge-slot-head strong { display: block; color: #f3e9c6; font-size: 13px; }
+.forge-level { font-family: "Jersey 10", sans-serif; font-size: 22px; color: #f2ce6b; }
+.forge-pips { display: flex; gap: 3px; margin: 7px 0; }
+.forge-pips i { flex: 1; height: 4px; background: rgba(243,233,198,.14); border-radius: 1px; }
+.forge-pips i.on { background: linear-gradient(90deg, #d6a34a, #f2ce6b); }
+.forge-cost { display: flex; align-items: center; gap: 4px; margin: 5px 0 8px; font-size: 12px; color: #d8cfb8; flex-wrap: wrap; }
+.forge-cost img { width: 14px; height: 14px; image-rendering: pixelated; }
+.forge-max { font-size: 12px; color: #f2ce6b; margin: 5px 0 8px; }
+
+.trophy-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+.trophy-card { border: 2px solid rgba(243,233,198,.18); border-radius: 5px; background: rgba(20,14,26,.42); overflow: hidden; }
+.trophy-card.unlocked { border-color: var(--boss-accent); box-shadow: 0 0 16px color-mix(in srgb, var(--boss-accent) 20%, transparent); }
+.trophy-card.locked { opacity: .74; }
+.trophy-art { position: relative; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--boss-color) 40%, #141020), #141020 70%); padding: 6px; }
+.trophy-art canvas { width: 76px; height: 76px; image-rendering: pixelated; }
+.trophy-lock { position: absolute; inset: 0; display: grid; place-items: center; font-family: "Jersey 10", sans-serif; font-size: 34px; color: rgba(243,233,198,.45); text-shadow: 0 2px 0 #141020; }
+.trophy-copy { padding: 7px 8px 9px; }
+.trophy-zone { display: block; font-family: "Jersey 10", sans-serif; font-size: 10px; color: var(--boss-accent); letter-spacing: .06em; text-transform: uppercase; }
+.trophy-copy strong { display: block; font-size: 12px; color: #f3e9c6; margin: 1px 0 3px; }
+.trophy-copy p { margin: 0 0 4px; font-size: 10px; line-height: 1.35; color: #b8ad96; }
+.trophy-copy small { font-size: 10px; color: #c5b98f; }
+@media (max-width: 900px) {
+  .trophy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .forge-grid { grid-template-columns: 1fr; }
+}

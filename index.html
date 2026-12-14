@@ -139,6 +139,11 @@
             <button id="credits-btn" class="link-btn" type="button">Créditos y licencias</button>
             <span id="server-pill" class="server-pill">Servidor local</span>
           </div>
+          <button id="adventure-link" class="adventure-banner" type="button">
+            <span class="adventure-banner-icon" aria-hidden="true">⚔</span>
+            <span class="adventure-banner-copy"><strong>Mundo de Aventura</strong><small>5 zonas · 5 jefes · cooperativo en vivo</small></span>
+            <span class="adventure-banner-arrow" aria-hidden="true">→</span>
+          </button>
         </div>
 
         <div class="doors">
@@ -288,6 +293,36 @@
           <span id="zone-banner-kicker"></span>
           <strong id="zone-banner-title"></strong>
           <small id="zone-banner-sub"></small>
+        </div>
+      </div>
+
+      <div id="rpg-hud" class="rpg-hud hidden" aria-label="Interfaz de aventura">
+        <button id="rpg-minimap-wrap" class="rpg-minimap-wrap" type="button" aria-label="Abrir el mapa completo">
+          <canvas id="rpg-minimap" width="184" height="110"></canvas>
+          <span class="rpg-minimap-caption">Mapa · <b id="rpg-zone-mini">Pradera</b></span>
+        </button>
+
+        <div class="rpg-vitals">
+          <div class="rpg-level-chip"><span>Nv.</span><b id="rpg-level">1</b></div>
+          <div class="rpg-bars">
+            <div class="rpg-bar rpg-hp"><i id="rpg-hp-fill"></i><span id="rpg-hp-text">100 / 100</span></div>
+            <div class="rpg-bar rpg-xp"><i id="rpg-xp-fill"></i><span id="rpg-xp-text">0 / 60 XP</span></div>
+          </div>
+          <div class="rpg-gear-row" id="rpg-gear-row"></div>
+        </div>
+
+        <div id="rpg-boss-bar" class="rpg-boss-bar hidden">
+          <div class="rpg-boss-head"><span id="rpg-boss-name">Jefe</span><span id="rpg-boss-hp">0 / 0</span></div>
+          <div class="rpg-boss-track"><i id="rpg-boss-fill"></i></div>
+        </div>
+
+        <div id="rpg-actions" class="rpg-actions">
+          <button id="rpg-attack" class="rpg-action rpg-attack" type="button"><span class="rpg-key">Espacio</span><span class="rpg-act-label">Atacar</span></button>
+          <button id="rpg-dash" class="rpg-action" type="button"><span class="rpg-key">Shift</span><span class="rpg-act-label">Esquivar</span></button>
+          <button id="rpg-skill" class="rpg-action" type="button"><span class="rpg-key">F</span><span class="rpg-act-label">Habilidad</span></button>
+          <button id="rpg-heal" class="rpg-action" type="button"><span class="rpg-key">Q</span><span class="rpg-act-label">Curar <b id="rpg-potions">3</b></span></button>
+          <button id="rpg-equip" class="rpg-action" type="button"><span class="rpg-key">I</span><span class="rpg-act-label">Equipo</span></button>
+          <button id="rpg-map" class="rpg-action" type="button"><span class="rpg-key">M</span><span class="rpg-act-label">Mapa</span></button>
         </div>
       </div>
 

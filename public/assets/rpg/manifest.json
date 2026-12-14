@@ -1,0 +1,793 @@
+{
+  "version": 1,
+  "enemies": [
+    {
+      "id": "slime",
+      "name": "Slime",
+      "zone": 1,
+      "renderScale": 1.9,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/slime-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/enemies/slime-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        },
+        "attack": {
+          "sheet": "rpg/enemies/slime-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/slime-death.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        }
+      }
+    },
+    {
+      "id": "mushroom",
+      "name": "Hongo",
+      "zone": 1,
+      "renderScale": 1.45,
+      "shadow": 0.5,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/mushroom-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/enemies/mushroom-walk.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "attack": {
+          "sheet": "rpg/enemies/mushroom-attack.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/enemies/mushroom-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    },
+    {
+      "id": "bombGoblin",
+      "name": "Duende Bomba",
+      "zone": 2,
+      "renderScale": 1.75,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/bombGoblin-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/enemies/bombGoblin-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "attack": {
+          "sheet": "rpg/enemies/bombGoblin-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/enemies/bombGoblin-death.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        }
+      }
+    },
+    {
+      "id": "orc",
+      "name": "Orco",
+      "zone": 2,
+      "renderScale": 1.65,
+      "shadow": 0.62,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/orc-idle.png",
+          "frames": 6,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/enemies/orc-walk.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "attack": {
+          "sheet": "rpg/enemies/orc-attack.png",
+          "frames": 6,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/enemies/orc-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    },
+    {
+      "id": "skeleton",
+      "name": "Esqueleto con Escudo",
+      "zone": 3,
+      "renderScale": 1.5,
+      "shadow": 0.52,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/skeleton-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/enemies/skeleton-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        },
+        "attack": {
+          "sheet": "rpg/enemies/skeleton-attack.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/enemies/skeleton-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    },
+    {
+      "id": "flyingEye",
+      "name": "Ojo Volador",
+      "zone": 3,
+      "renderScale": 1.5,
+      "shadow": 0.45,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/flyingEye-idle.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "walk": {
+          "sheet": "rpg/enemies/flyingEye-walk.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "attack": {
+          "sheet": "rpg/enemies/flyingEye-attack.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/enemies/flyingEye-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    },
+    {
+      "id": "iceBeast",
+      "name": "Bestia de Hielo",
+      "zone": 4,
+      "renderScale": 1.85,
+      "shadow": 0.68,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/iceBeast-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/enemies/iceBeast-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 9
+        },
+        "attack": {
+          "sheet": "rpg/enemies/iceBeast-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/enemies/iceBeast-death.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        }
+      }
+    },
+    {
+      "id": "fallenKnight",
+      "name": "Caballero Caído",
+      "zone": 4,
+      "renderScale": 1.65,
+      "shadow": 0.62,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/fallenKnight-idle.png",
+          "frames": 6,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/enemies/fallenKnight-walk.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "attack": {
+          "sheet": "rpg/enemies/fallenKnight-attack.png",
+          "frames": 6,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/enemies/fallenKnight-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    },
+    {
+      "id": "specter",
+      "name": "Espectro de Élite",
+      "zone": 5,
+      "renderScale": 1.85,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/specter-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/enemies/specter-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "attack": {
+          "sheet": "rpg/enemies/specter-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/enemies/specter-death.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        }
+      }
+    },
+    {
+      "id": "pumpkin",
+      "name": "Calabaza Errante",
+      "zone": 2,
+      "renderScale": 1.5,
+      "shadow": 0.5,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/pumpkin-idle.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "walk": {
+          "sheet": "rpg/enemies/pumpkin-walk.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "attack": {
+          "sheet": "rpg/enemies/pumpkin-attack.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "death": {
+          "sheet": "rpg/enemies/pumpkin-death.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        }
+      }
+    },
+    {
+      "id": "doc",
+      "name": "Doctor Errante",
+      "zone": 3,
+      "renderScale": 1.5,
+      "shadow": 0.5,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/doc-idle.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "walk": {
+          "sheet": "rpg/enemies/doc-walk.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "attack": {
+          "sheet": "rpg/enemies/doc-attack.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "death": {
+          "sheet": "rpg/enemies/doc-death.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        }
+      }
+    },
+    {
+      "id": "tinyZombie",
+      "name": "Zombi Diminuto",
+      "zone": 1,
+      "renderScale": 1.7,
+      "shadow": 0.45,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/tinyZombie-idle.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "walk": {
+          "sheet": "rpg/enemies/tinyZombie-walk.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "attack": {
+          "sheet": "rpg/enemies/tinyZombie-attack.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        },
+        "death": {
+          "sheet": "rpg/enemies/tinyZombie-death.png",
+          "frames": 1,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 1
+        }
+      }
+    }
+  ],
+  "bosses": [
+    {
+      "id": "golem",
+      "name": "Mecha-Stone Golem",
+      "zone": 1,
+      "renderScale": 1,
+      "boss": true,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/bosses/boss-golem-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 5
+        },
+        "walk": {
+          "sheet": "rpg/bosses/boss-golem-walk.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        },
+        "attack": {
+          "sheet": "rpg/bosses/boss-golem-attack.png",
+          "frames": 9,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "death": {
+          "sheet": "rpg/bosses/boss-golem-death.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    },
+    {
+      "id": "nightborne",
+      "name": "NightBorne Warrior",
+      "zone": 2,
+      "renderScale": 1.02,
+      "boss": true,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/bosses/boss-nightborne-idle.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/bosses/boss-nightborne-walk.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "attack": {
+          "sheet": "rpg/bosses/boss-nightborne-attack.png",
+          "frames": 10,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/bosses/boss-nightborne-death.png",
+          "frames": 10,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 9
+        }
+      }
+    },
+    {
+      "id": "necromancer",
+      "name": "Necromancer",
+      "zone": 3,
+      "renderScale": 1,
+      "boss": true,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/bosses/boss-necromancer-idle.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/bosses/boss-necromancer-walk.png",
+          "frames": 16,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "attack": {
+          "sheet": "rpg/bosses/boss-necromancer-attack.png",
+          "frames": 13,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/bosses/boss-necromancer-death.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    },
+    {
+      "id": "frost",
+      "name": "Frost Guardian",
+      "zone": 4,
+      "renderScale": 1.04,
+      "boss": true,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/bosses/boss-frost-idle.png",
+          "frames": 6,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/bosses/boss-frost-walk.png",
+          "frames": 10,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 9
+        },
+        "attack": {
+          "sheet": "rpg/bosses/boss-frost-attack.png",
+          "frames": 14,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/bosses/boss-frost-death.png",
+          "frames": 16,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    },
+    {
+      "id": "bringer",
+      "name": "Bringer of Death",
+      "zone": 5,
+      "renderScale": 1.08,
+      "boss": true,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/bosses/boss-bringer-idle.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/bosses/boss-bringer-walk.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 9
+        },
+        "attack": {
+          "sheet": "rpg/bosses/boss-bringer-attack.png",
+          "frames": 10,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 12
+        },
+        "death": {
+          "sheet": "rpg/bosses/boss-bringer-death.png",
+          "frames": 8,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 8
+        }
+      }
+    }
+  ],
+  "icons": {
+    "sword-basic": "rpg/icons/sword-basic.png",
+    "sword-enchanted": "rpg/icons/sword-enchanted.png",
+    "sword-vampiric": "rpg/icons/sword-vampiric.png",
+    "axe": "rpg/icons/axe.png",
+    "hammer": "rpg/icons/hammer.png",
+    "staff": "rpg/icons/staff.png",
+    "staff-gem": "rpg/icons/staff-gem.png",
+    "staff-frost": "rpg/icons/staff-frost.png",
+    "armor-leather": "rpg/icons/armor-leather.png",
+    "armor-iron": "rpg/icons/armor-iron.png",
+    "armor-plate": "rpg/icons/armor-plate.png",
+    "armor-thorns": "rpg/icons/armor-thorns.png",
+    "boots": "rpg/icons/boots.png",
+    "boots-steel": "rpg/icons/boots-steel.png",
+    "ring": "rpg/icons/ring.png",
+    "ring-gold": "rpg/icons/ring-gold.png",
+    "potion": "rpg/icons/potion.png",
+    "potion-gold": "rpg/icons/potion-gold.png",
+    "forge": "rpg/icons/forge.png",
+    "ore": "rpg/icons/ore.png",
+    "gold-ore": "rpg/icons/gold-ore.png",
+    "gem": "rpg/icons/gem.png",
+    "claw": "rpg/icons/claw.png",
+    "feather": "rpg/icons/feather.png",
+    "bone": "rpg/icons/bone.png",
+    "ice": "rpg/icons/ice.png",
+    "skull": "rpg/icons/skull.png",
+    "chest": "rpg/icons/chest.png",
+    "coin": "rpg/icons/coin.png",
+    "heart": "rpg/icons/heart.png"
+  },
+  "chests": [
+    {
+      "tier": 1,
+      "sheet": "rpg/chests/chest-1.png",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 32
+    },
+    {
+      "tier": 2,
+      "sheet": "rpg/chests/chest-2.png",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 32
+    },
+    {
+      "tier": 3,
+      "sheet": "rpg/chests/chest-3.png",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 32
+    },
+    {
+      "tier": 4,
+      "sheet": "rpg/chests/chest-4.png",
+      "frames": 6,
+      "frameW": 48,
+      "frameH": 32
+    }
+  ],
+  "slashes": {
+    "sheet": "rpg/fx/slashes.png",
+    "frameW": 96,
+    "frameH": 96,
+    "cols": 4,
+    "rows": 4,
+    "count": 16
+  },
+  "tiles": {
+    "grass": [
+      "rpg/tiles/grass-0.png",
+      "rpg/tiles/grass-1.png",
+      "rpg/tiles/grass-2.png",
+      "rpg/tiles/grass-3.png"
+    ],
+    "autumn": [
+      "rpg/tiles/autumn-0.png",
+      "rpg/tiles/autumn-1.png",
+      "rpg/tiles/autumn-2.png",
+      "rpg/tiles/autumn-3.png",
+      "rpg/tiles/autumn-4.png",
+      "rpg/tiles/autumn-5.png"
+    ],
+    "ruin": [
+      "rpg/tiles/ruin-0.png",
+      "rpg/tiles/ruin-1.png",
+      "rpg/tiles/ruin-2.png",
+      "rpg/tiles/ruin-3.png",
+      "rpg/tiles/ruin-4.png",
+      "rpg/tiles/ruin-5.png"
+    ],
+    "ice": [
+      "rpg/tiles/ice-0.png",
+      "rpg/tiles/ice-1.png",
+      "rpg/tiles/ice-2.png",
+      "rpg/tiles/ice-3.png",
+      "rpg/tiles/ice-4.png",
+      "rpg/tiles/ice-5.png",
+      "rpg/tiles/ice-6.png",
+      "rpg/tiles/ice-7.png"
+    ],
+    "abyss": [
+      "rpg/tiles/abyss-0.png",
+      "rpg/tiles/abyss-1.png",
+      "rpg/tiles/abyss-2.png",
+      "rpg/tiles/abyss-3.png",
+      "rpg/tiles/abyss-4.png",
+      "rpg/tiles/abyss-5.png"
+    ],
+    "path": [
+      "rpg/tiles/path-0.png",
+      "rpg/tiles/path-1.png",
+      "rpg/tiles/path-2.png"
+    ]
+  },
+  "props": {
+    "tree-0": "rpg/props/tree-0.png",
+    "tree-1": "rpg/props/tree-1.png",
+    "tree-2": "rpg/props/tree-2.png",
+    "tree-3": "rpg/props/tree-3.png",
+    "pine-0": "rpg/props/pine-0.png",
+    "pine-1": "rpg/props/pine-1.png",
+    "pine-2": "rpg/props/pine-2.png",
+    "dead-tree-0": "rpg/props/dead-tree-0.png",
+    "dead-tree-1": "rpg/props/dead-tree-1.png",
+    "winter-tree-0": "rpg/props/winter-tree-0.png",
+    "winter-tree-1": "rpg/props/winter-tree-1.png",
+    "winter-tree-2": "rpg/props/winter-tree-2.png",
+    "winter-tree-3": "rpg/props/winter-tree-3.png",
+    "rock-0": "rpg/props/rock-0.png",
+    "rock-1": "rpg/props/rock-1.png",
+    "rock-2": "rpg/props/rock-2.png",
+    "rock-3": "rpg/props/rock-3.png",
+    "tumbleweed": "rpg/props/tumbleweed.png",
+    "cactus": "rpg/props/cactus.png",
+    "wheat": "rpg/props/wheat.png",
+    "tombstone-0": "rpg/props/tombstone-0.png",
+    "tombstone-1": "rpg/props/tombstone-1.png",
+    "tombstone-2": "rpg/props/tombstone-2.png",
+    "well": "rpg/props/well.png",
+    "portal": "rpg/props/portal.png",
+    "sign": "rpg/props/sign.png",
+    "column": "rpg/props/column.png",
+    "column-wall": "rpg/props/column-wall.png",
+    "skull": "rpg/props/skull.png",
+    "crate": "rpg/props/crate.png",
+    "bomb": "rpg/props/bomb.png",
+    "bomb-1": "rpg/props/bomb-1.png",
+    "bomb-2": "rpg/props/bomb-2.png"
+  },
+  "projectiles": {
+    "arrow": "rpg/fx/arrow.png",
+    "fireball": "rpg/fx/fireball.png",
+    "bomb": "rpg/fx/bomb.png"
+  }
+}

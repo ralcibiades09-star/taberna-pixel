@@ -1,4 +1,4 @@
-import { clamp, dist, lerp, rand, randInt, seeded } from '../core/utils.js';
+import { clamp, dist, lerp, rand, seeded } from '../core/utils.js';
 import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
 import { AmbientCycle, starField } from '../core/daycycle.js';
@@ -347,7 +347,8 @@ export class BaseScene {
     const def = item.def;
     item.dead = true;
     this.startSweep(item.x, item.y);
-    const baseCoins = randInt(def.coins[0], def.coins[1]) + Math.floor((Save.cleanLevel() - 1) / 2);
+    // La limpieza paga solo 1 moneda: la aventura es la fuente principal.
+    const baseCoins = 1;
     const coinMult = Save.buffCoinMult();
     const coins = Math.max(1, Math.round(baseCoins * coinMult));
     Save.addCoins(coins);

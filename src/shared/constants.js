@@ -19,6 +19,13 @@ export const TAVERN = {
   ],
 };
 
+export const ADVENTURE = {
+  w: 1920,
+  h: 1152,
+  bounds: { minX: 30, maxX: 1890, minY: 30, maxY: 1122 },
+  spawn: { x: 260, y: 1080 },
+};
+
 export const DIRS = ['down', 'left', 'right', 'up'];
 
 export const EMOTE_IDS = ['heart', 'laugh', 'fire', 'crown', 'surprise', 'music'];

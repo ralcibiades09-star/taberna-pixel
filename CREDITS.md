@@ -47,6 +47,21 @@
 - 64 sprites de comida y bebida de 16×16.
 - Usado para la tienda de comidas, la despensa de la mascota y los corazones de experiencia.
 
+## Packs del Mundo de Aventura RPG
+
+Estos paquetes fueron proporcionados por el usuario y se procesan con `scripts/rpg-assets.mjs`. En el repositorio solo se incluyen sprites recortados, normalizados y optimizados; no se redistribuyen los paquetes originales.
+
+- **Monsters Creatures Fantasy** — monstruos (Mushroom, Skeleton, Flying Eye, Goblin) para la Pradera y las Ruinas. Crédito a su autor original.
+- **Tiny RPG Character Asset Pack** — Orco y Soldado para el Bosque Otoñal y la Tundra. Crédito a su autor original.
+- **MiniWorldSprites** — terreno, árboles, rocas, slimes, orcos, yetis, demonios y decoración de biomas.
+- **0x72 DungeonTileset II** — suelos, columnas, calaveras, cajas y pequeños monstruos (`pumpkin_dude`, `doc`, zombis diminutos).
+- **Shikashi's Fantasy Icons Pack** — iconos de armas, armaduras, botas, anillos, pociones, materiales y cofres.
+- **SLASH101** — efectos de corte para el combo de tres golpes.
+- **Animated Chests** — cofres animados de Madera, Hierro, Oro y Mítico.
+- **Mecha-stone Golem, NightBorne, Necromancer, Frost Guardian y Bringer of Death** — hojas de sprites de los cinco jefes. Crédito a sus autores originales.
+
+Las licencias de cada paquete siguen aplicando a sus derivados. Si publicas el juego, conserva los créditos y enlaces de los packs originales.
+
 ## Pase HD 64×64
 
 `scripts/build-hd-assets.mjs` deriva las texturas de 64 px a partir del arte recortado del propio proyecto: escala ×4 con bisel y sombreado, agua y césped procedurales, y reempaquetado de personajes/mascotas. No se redistribuye ningún paquete original; las licencias de cada pack siguen aplicando a sus derivados.

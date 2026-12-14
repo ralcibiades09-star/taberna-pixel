@@ -1,5 +1,6 @@
 import { clamp, hashInt, petXpNeeded } from './utils.js';
 import { PROFILE_ID_PREFIX, PROFILE_ID_ALPHABET, BUFF_DEFS } from '../shared/social.js';
+import { DEFAULT_RPG, RPG_GEAR, RPG_MAX_LEVEL, xpNeeded, playerStats, forgeCost } from '../shared/rpg.js';
 
 const KEY = 'taberna-pixel-save-v1';
 
@@ -94,6 +95,7 @@ function freshData() {
     stats: { harvests: 0, races: 0, duels: 0, wins: 0, petLevels: 0, litter: 0, boardGames: 0, games: 0 },
     missions: freshMissions(),
     buff: null,
+    rpg: JSON.parse(JSON.stringify(DEFAULT_RPG)),
     lastRoom: null,
     muted: false,
     createdAt: Date.now(),
@@ -117,6 +119,15 @@ function migrate(raw) {
     },
     stats: { ...base.stats, ...(raw.stats || {}) },
     buff: raw.buff && typeof raw.buff === 'object' ? raw.buff : null,
+    rpg: {
+      ...base.rpg,
+      ...(raw.rpg && typeof raw.rpg === 'object' ? raw.rpg : {}),
+      materials: { ...base.rpg.materials, ...(raw.rpg?.materials || {}) },
+      gear: { ...base.rpg.gear, ...(raw.rpg?.gear || {}) },
+      forge: { ...base.rpg.forge, ...(raw.rpg?.forge || {}) },
+      trophies: { ...base.rpg.trophies, ...(raw.rpg?.trophies || {}) },
+      stats: { ...base.rpg.stats, ...(raw.rpg?.stats || {}) },
+    },
     missions: raw.missions && typeof raw.missions === 'object'
       ? { date: raw.missions.date || null, list: Array.isArray(raw.missions.list) ? raw.missions.list : [] }
       : base.missions,
@@ -495,8 +506,8 @@ class SaveStore {
     if (!p) return { ok: false };
     const growth = 22000;
     if (Date.now() - p.plantedAt < growth) return { ok: false, remaining: growth - (Date.now() - p.plantedAt) };
-    const base = p.kind === 'tomato' ? 16 : 11;
-    const coins = Math.round(base * this.harvestMult());
+    const base = 1;
+    const coins = Math.max(1, Math.round(base * this.harvestMult()));
     this.data.plots[slot] = null;
     this.data.coins += coins;
     this.data.stats.harvests++;
@@ -571,6 +582,119 @@ class SaveStore {
     this.data.coins += def.reward;
     this.persist();
     return { ok: true, reward: def.reward, mission: def };
+  }
+
+  /* RPG ------------------------------------------------------------- */
+  rpg() {
+    if (!this.data.rpg) this.data.rpg = JSON.parse(JSON.stringify(DEFAULT_RPG));
+    return this.data.rpg;
+  }
+
+  rpgLevel() { return Math.max(1, Math.min(RPG_MAX_LEVEL, Number(this.rpg().level) || 1)); }
+
+  rpgXp() { return Math.max(0, Number(this.rpg().xp) || 0); }
+
+  rpgXpNeeded() { return xpNeeded(this.rpgLevel()); }
+
+  rpgStats() { return playerStats(this.rpg()); }
+
+  addRpgXp(amount) {
+    const rpg = this.rpg();
+    const gained = Math.max(1, Math.round(amount));
+    rpg.xp = (Number(rpg.xp) || 0) + gained;
+    let levelUps = 0;
+    while (rpg.level < RPG_MAX_LEVEL && rpg.xp >= xpNeeded(rpg.level)) {
+      rpg.xp -= xpNeeded(rpg.level);
+      rpg.level++;
+      levelUps++;
+    }
+    if (rpg.level >= RPG_MAX_LEVEL) rpg.xp = Math.min(rpg.xp, xpNeeded(RPG_MAX_LEVEL) - 1);
+    this.persist();
+    return { gained, levelUps, level: rpg.level, xp: rpg.xp };
+  }
+
+  addMaterial(id, amount = 1) {
+    if (!id || amount <= 0) return;
+    const rpg = this.rpg();
+    rpg.materials[id] = Math.max(0, (rpg.materials[id] || 0) + amount);
+    this.persist();
+  }
+
+  materialCount(id) { return this.rpg().materials[id] || 0; }
+
+  addPotion(amount = 1) {
+    const rpg = this.rpg();
+    rpg.potions = Math.max(0, Math.min(99, (rpg.potions || 0) + amount));
+    this.persist();
+  }
+
+  usePotion() {
+    const rpg = this.rpg();
+    if ((rpg.potions || 0) <= 0) return false;
+    rpg.potions--;
+    this.persist();
+    return true;
+  }
+
+  addGear(id) {
+    const def = RPG_GEAR[id];
+    if (!def) return null;
+    const rpg = this.rpg();
+    const current = rpg.gear[def.type];
+    // Se equipa automáticamente si mejora la puntuación del slot.
+    const score = (gearId) => {
+      const g = RPG_GEAR[gearId];
+      if (!g) return 0;
+      return (g.atk || 0) * 3 + (g.def || 0) * 2 + (g.hp || 0) * 0.25 + (g.crit || 0) * 30 + (g.speed || 0) * 40;
+    };
+    if (!current || score(id) >= score(current)) rpg.gear[def.type] = id;
+    this.persist();
+    return { gear: def, equipped: rpg.gear[def.type] === id, slot: def.type };
+  }
+
+  equipGear(id) {
+    const def = RPG_GEAR[id];
+    if (!def) return { ok: false, error: 'Ese objeto no existe.' };
+    this.rpg().gear[def.type] = id;
+    this.persist();
+    return { ok: true, gear: def };
+  }
+
+  forgeGear(slot) {
+    if (slot !== 'weapon' && slot !== 'armor') return { ok: false, error: 'Solo puedes reforjar armas y armaduras.' };
+    const rpg = this.rpg();
+    const level = Math.max(0, Math.min(5, Number(rpg.forge[slot]) || 0));
+    if (level >= 5) return { ok: false, error: 'Ya está en +5. No da más de sí.' };
+    const cost = forgeCost(rpg, slot);
+    if (this.materialCount(cost.material) < cost.amount) {
+      return { ok: false, error: `Necesitas ${cost.amount} de ${cost.material}.` };
+    }
+    if (!this.spend(cost.coins)) return { ok: false, error: 'No tienes suficientes monedas.' };
+    rpg.materials[cost.material] -= cost.amount;
+    rpg.forge[slot] = level + 1;
+    this.persist();
+    return { ok: true, level: rpg.forge[slot], cost };
+  }
+
+  unlockTrophy(bossId) {
+    const rpg = this.rpg();
+    if (!bossId || rpg.trophies[bossId]) return false;
+    rpg.trophies[bossId] = true;
+    rpg.stats.bosses = (rpg.stats.bosses || 0) + 1;
+    this.persist();
+    return true;
+  }
+
+  rpgRecordKill() {
+    const rpg = this.rpg();
+    rpg.stats.kills = (rpg.stats.kills || 0) + 1;
+    this.persist();
+  }
+
+  rpgRecordChest() {
+    const rpg = this.rpg();
+    rpg.stats.chests = (rpg.stats.chests || 0) + 1;
+    this.persist();
   }
 
   /* Salas ----------------------------------------------------------- */

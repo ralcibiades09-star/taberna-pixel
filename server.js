@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  MAX_PLAYERS, ROOM_CODE_ALPHABET, TAVERN, RACE, DUEL, BOARD, EMOTE_IDS,
+  MAX_PLAYERS, ROOM_CODE_ALPHABET, TAVERN, ADVENTURE, RACE, DUEL, BOARD, EMOTE_IDS,
   clamp, sanitizeText,
 } from './src/shared/constants.js';
 import {
@@ -285,11 +285,12 @@ function makeCode() {
   return Math.random().toString(36).slice(2, 6).toUpperCase();
 }
 
-function newRoom(hostId, isPublic) {
+function newRoom(hostId, isPublic, mode = 'tavern') {
   return {
     code: makeCode(),
     hostId,
     public: !!isPublic,
+    mode,
     players: new Map(),
     invites: new Map(),
     race: null,
@@ -300,6 +301,7 @@ function newRoom(hostId, isPublic) {
     pinata: null,
     pinataTimer: null,
     jukebox: 'tavern',
+    rpgSnapshot: null,
     createdAt: now(),
   };
 }
@@ -320,8 +322,10 @@ function safeProfile(raw) {
   };
 }
 
-function makePlayer(socket, profile, spawnIndex) {
-  const spawn = TAVERN.spawns[spawnIndex % TAVERN.spawns.length];
+function makePlayer(socket, profile, spawnIndex, mode = 'tavern') {
+  const spawn = mode === 'adventure'
+    ? { x: ADVENTURE.spawn?.x ?? 260, y: ADVENTURE.spawn?.y ?? 1080 }
+    : TAVERN.spawns[spawnIndex % TAVERN.spawns.length];
   return {
     id: socket.id,
     profileId: profile.id || null,
@@ -373,6 +377,7 @@ function roomPayload(room) {
   return {
     code: room.code,
     public: !!room.public,
+    mode: room.mode || 'tavern',
     hostId: room.hostId,
     max: MAX_PLAYERS,
     players: [...room.players.values()].map(publicPlayer),
@@ -557,17 +562,24 @@ function removeFromMinigames(room, playerId, reason = 'Se fue de la taberna') {
 }
 
 function addPlayerToRoom(room, socket, profile) {
-  const player = makePlayer(socket, profile, room.players.size);
+  const player = makePlayer(socket, profile, room.players.size, room.mode);
   room.players.set(socket.id, player);
   socket.join(room.code);
   socketRoom.set(socket.id, room.code);
-  socket.emit('room:entered', { code: room.code, youId: socket.id, hostId: room.hostId, public: !!room.public });
+  socket.emit('room:entered', { code: room.code, youId: socket.id, hostId: room.hostId, public: !!room.public, mode: room.mode || 'tavern' });
   broadcastRoom(room);
-  notice(room, `${player.name} entra en la taberna${room.public ? ' pública' : ''}.`);
+  notice(room, room.mode === 'adventure'
+    ? `${player.name} se une a la aventura.`
+    : `${player.name} entra en la taberna${room.public ? ' pública' : ''}.`);
+  if (room.mode === 'adventure' && room.rpgSnapshot) {
+    socket.emit('rpg:snapshot', room.rpgSnapshot);
+  }
   if (room.pinata) {
     socket.emit('pinata:spawn', { ...pinataPayload(room), ts: now() });
   }
-  socket.emit('jukebox:set', { track: room.jukebox || 'tavern', name: jukeboxTrackName(room.jukebox || 'tavern'), silent: true });
+  if (room.mode !== 'adventure') {
+    socket.emit('jukebox:set', { track: room.jukebox || 'tavern', name: jukeboxTrackName(room.jukebox || 'tavern'), silent: true });
+  }
   return player;
 }
 
@@ -1939,7 +1951,7 @@ io.on('connection', (socket) => {
     try {
       const profile = safeProfile(payload?.profile);
       detachSocketRoom(socket);
-      let room = [...rooms.values()].find((r) => r.public && r.players.size < MAX_PLAYERS);
+      let room = [...rooms.values()].find((r) => r.public && (!r.mode || r.mode === 'tavern') && r.players.size < MAX_PLAYERS);
       if (!room) {
         room = newRoom(socket.id, true);
         rooms.set(room.code, room);
@@ -1950,6 +1962,23 @@ io.on('connection', (socket) => {
     } catch (err) {
       console.error(err);
       ack?.({ ok: false, error: 'No pude encontrar mesa en la taberna pública.' });
+    }
+  });
+
+  socket.on('room:adventure', (payload, ack) => {
+    try {
+      const profile = safeProfile(payload?.profile);
+      detachSocketRoom(socket);
+      let room = [...rooms.values()].find((r) => r.mode === 'adventure' && r.public && r.players.size < MAX_PLAYERS);
+      if (!room) {
+        room = newRoom(socket.id, true, 'adventure');
+        rooms.set(room.code, room);
+      }
+      addPlayerToRoom(room, socket, profile);
+      ack?.({ ok: true, code: room.code, public: true, mode: 'adventure' });
+    } catch (err) {
+      console.error(err);
+      ack?.({ ok: false, error: 'No pude abrir la aventura cooperativa.' });
     }
   });
 
@@ -1983,7 +2012,7 @@ io.on('connection', (socket) => {
     p.lastMoveAt = t;
     const x = Number(data?.x), y = Number(data?.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    const maxStep = 26;
+    const maxStep = room.mode === 'adventure' ? 48 : 26;
     const dx = x - p.x, dy = y - p.y;
     if (Math.hypot(dx, dy) > maxStep) {
       const f = maxStep / Math.hypot(dx, dy);
@@ -1993,10 +2022,35 @@ io.on('connection', (socket) => {
       p.x = x;
       p.y = y;
     }
-    p.x = clamp(p.x, TAVERN.bounds.minX, TAVERN.bounds.maxX);
-    p.y = clamp(p.y, TAVERN.bounds.minY, TAVERN.bounds.maxY);
+    const bounds = room.mode === 'adventure' ? ADVENTURE.bounds : TAVERN.bounds;
+    p.x = clamp(p.x, bounds.minX, bounds.maxX);
+    p.y = clamp(p.y, bounds.minY, bounds.maxY);
     p.dir = ['down', 'left', 'right', 'up'].includes(data?.dir) ? data.dir : p.dir;
     p.moving = !!data?.moving;
+  });
+
+  socket.on('rpg:snapshot', (data) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room || room.mode !== 'adventure') return;
+    if (room.hostId !== socket.id) return;
+    room.rpgSnapshot = data && typeof data === 'object' ? data : null;
+    socket.to(room.code).emit('rpg:snapshot', room.rpgSnapshot);
+  });
+
+  socket.on('rpg:action', (data) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room || room.mode !== 'adventure') return;
+    if (room.hostId === socket.id) return;
+    if (!data || typeof data !== 'object') return;
+    io.to(room.hostId).emit('rpg:action', { ...data, playerId: socket.id });
+  });
+
+  socket.on('rpg:event', (data) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room || room.mode !== 'adventure') return;
+    if (room.hostId !== socket.id) return;
+    if (!data || typeof data !== 'object') return;
+    socket.to(room.code).emit('rpg:event', data);
   });
 
   socket.on('room:chat', (payload) => {
@@ -2404,7 +2458,13 @@ function leaveRoom(room, playerId, reason) {
     rooms.delete(room.code);
     return;
   }
-  if (room.hostId === playerId) room.hostId = [...room.players.keys()][0];
+  if (room.hostId === playerId) {
+    room.hostId = [...room.players.keys()][0];
+    if (room.mode === 'adventure') {
+      io.to(room.code).emit('rpg:host', { hostId: room.hostId });
+      notice(room, `${room.players.get(room.hostId)?.name || 'Otro aventurero'} guía ahora el grupo.`);
+    }
+  }
   notice(room, `${player.name} ${reason}.`);
   broadcastRoom(room);
 }
