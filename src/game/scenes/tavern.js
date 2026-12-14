@@ -13,9 +13,10 @@ const H = 384;
 
 export class TavernScene extends BaseScene {
   constructor(app, room) {
-    super(app, { key: 'tavern', w: W, h: H, speed: 76, spawn: { x: 320, y: 238 }, zoom: 3 });
+    super(app, { key: 'tavern', w: W, h: H, speed: 76, spawn: { x: 320, y: 238 }, zoom: 2.5 });
     this.showPlayerName = true;
     this.cameraBias = 0.72;
+    this.zoomDesktop = 2.5;
     this.mobileZoom = 3;
     this.room = room || { players: [], code: '—', hostId: null };
     this.ownId = app.net.youId || null;
@@ -117,10 +118,10 @@ export class TavernScene extends BaseScene {
       ['props/new/cauldron-big.png', 148, 224, 14, true],
       ['props/new/potion-shelf.png', 560, 116, 10, true],
       ['props/new/bookshelf-tall.png', 250, 112, 10, true],
-      ['props/new/bookshelf.png', 300, 112, 10, true],
-      ['props/new/crystal-blue.png', 168, 204, 6, false],
-      ['props/new/crystal-purple.png', 184, 208, 6, false],
-      ['props/new/crystal-green.png', 200, 204, 6, false],
+      ['props/new/bookshelf.png', 340, 112, 10, true],  // Moved right to avoid overlap
+      ['props/new/crystal-blue.png', 168, 196, 6, false],  // Moved up
+      ['props/new/crystal-purple.png', 192, 200, 6, false],  // Spread out
+      ['props/new/crystal-green.png', 168, 212, 6, false],  // Spread out
       ['props/new/torch-stand.png', 336, 196, 8, true],
       ['props/new/torch-stand.png', 596, 236, 8, true],
       ['props/new/lantern-stand.png', 622, 300, 8, true],

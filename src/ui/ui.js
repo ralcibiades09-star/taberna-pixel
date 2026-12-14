@@ -135,6 +135,14 @@ export class UI {
       if (!used) sfx.click();
     });
     el['rpg-minimap-wrap']?.addEventListener('click', () => this.openWorldMap(this.app.scene));
+
+    // Zoom controls
+    this.el['zoom-in-btn']?.addEventListener('click', () => this.adjustZoom(0.5));
+    this.el['zoom-out-btn']?.addEventListener('click', () => this.adjustZoom(-0.5));
+
+    // Fullscreen toggle
+    this.el['fullscreen-btn']?.addEventListener('click', () => this.toggleFullscreen());
+
     this.syncSound();
   }
 
@@ -175,6 +183,43 @@ export class UI {
     btn.title = muted ? 'Activar sonido' : 'Silenciar sonido';
     btn.innerHTML = `<span class="sound-icon" aria-hidden="true">${muted ? '♪' : '♫'}</span>`;
     btn.dataset.sound = muted ? 'off' : 'on';
+  }
+
+  adjustZoom(delta) {
+    const scene = this.app.scene;
+    if (!scene || !scene.view) return;
+    const current = scene.view.zoom;
+    const newZoom = Math.max(1.5, Math.min(current + delta, scene.zoomDesktop || 4));
+    // Update the scene's view zoom and trigger resize
+    scene.view.zoom = newZoom;
+    scene.view.w = scene.view.cssW / newZoom;
+    scene.view.h = scene.view.cssH / newZoom;
+    scene.snapCamera();
+    this.updateZoomDisplay(newZoom);
+  }
+
+  updateZoomDisplay(zoom) {
+    const el = this.el['zoom-level'];
+    if (el) {
+      const pct = Math.round(zoom * 100);
+      el.textContent = `${pct}%`;
+    }
+  }
+
+  toggleFullscreen() {
+    const btn = this.el['fullscreen-btn'];
+    const canvas = this.app.canvas;
+    if (!document.fullscreenElement) {
+      canvas.requestFullscreen().catch(() => {});
+      btn.dataset.fullscreen = 'true';
+      btn.title = 'Salir de pantalla completa';
+      btn.querySelector('.fullscreen-icon').textContent = '⛶';
+    } else {
+      document.exitFullscreen().catch(() => {});
+      btn.dataset.fullscreen = 'false';
+      btn.title = 'Pantalla completa';
+      btn.querySelector('.fullscreen-icon').textContent = '⛶';
+    }
   }
 
   setCycle(label, icon = '☀') {

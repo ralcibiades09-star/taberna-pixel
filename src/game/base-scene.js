@@ -58,7 +58,12 @@ export class BaseScene {
     const isTouch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
     const targetViewH = isTouch ? 210 : 225; // píxeles de juego visibles en vertical
     let zoom = Math.round((cssH / targetViewH) * 2) / 2; // pasos de 0.5 para mantener nitidez
-    zoom = Math.max(1.5, Math.min(zoom, this.zoomDesktop));
+    if (isTouch && this.mobileZoom) {
+      zoom = Math.min(zoom, this.mobileZoom);
+    } else {
+      zoom = Math.min(zoom, this.zoomDesktop);
+    }
+    zoom = Math.max(1.5, zoom);
     this.view.cssW = cssW;
     this.view.cssH = cssH;
     this.view.dpr = dpr;

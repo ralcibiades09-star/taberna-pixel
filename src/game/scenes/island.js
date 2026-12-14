@@ -39,9 +39,10 @@ const GARDEN = {
 
 export class HomeScene extends BaseScene {
   constructor(app) {
-    super(app, { key: 'island', w: IW, h: IH, speed: 68, spawn: { x: 368, y: 284 }, zoom: 3.5 });
+    super(app, { key: 'island', w: IW, h: IH, speed: 68, spawn: { x: 368, y: 284 }, zoom: 2.5 });
     this.area = 'island';
     this.showPlayerName = false;
+    this.zoomDesktop = 2.5;
     this.mobileZoom = 2;
     this.critters = [];
     this.chickens = [];
@@ -93,7 +94,7 @@ export class HomeScene extends BaseScene {
       this.player.x = spawn?.x ?? 368;
       this.player.y = spawn?.y ?? 284;
       this.player.dir = 'up';
-      this.zoomDesktop = 3.5;
+      this.zoomDesktop = 2.5;
       this.mobileZoom = 2;
       this.app.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.app.profileName()}` });
     } else {
@@ -104,7 +105,7 @@ export class HomeScene extends BaseScene {
       this.player.x = spawn?.x ?? 480;
       this.player.y = spawn?.y ?? 520;
       this.player.dir = 'up';
-      this.zoomDesktop = 2.8;
+      this.zoomDesktop = 2.5;
       this.mobileZoom = 2.4;
       this.app.ui.setZone({ kicker: 'Mi Mundito · Cabaña', name: 'Tu cabaña', sub: 'Forja, trofeos y un rincón junto al fuego' });
     }
@@ -489,9 +490,10 @@ export class HomeScene extends BaseScene {
     const magic = [
       ['props/new/lantern-stand.png', 314, 258, 8, true],
       ['props/new/lantern-stand.png', 434, 272, 8, true],
-      ['props/new/cauldron-big.png', 452, 252, 14, false],
-      ['props/new/crystal-blue.png', 474, 268, 6, false],
-      ['props/new/crystal-purple.png', 486, 274, 6, false],
+      ['props/new/cauldron-big.png', 452, 236, 14, false],  // Moved up
+      ['props/new/crystal-blue.png', 474, 252, 6, false],   // Moved up
+      ['props/new/crystal-purple.png', 498, 258, 6, false], // Spread right
+      ['props/new/crystal-green.png', 450, 262, 6, false],  // Added green crystal
       ['props/new/large-plant.png', 342, 268, 6, false],
       ['props/new/tree-birch.png', 690, 360, 12, true],
     ];

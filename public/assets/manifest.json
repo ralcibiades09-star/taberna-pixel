@@ -1,6 +1,6 @@
 {
   "version": 6,
-  "generatedAt": "2026-12-14T14:52:37.061Z",
+  "generatedAt": "2026-12-14T15:00:36.635Z",
   "credits": [
     "Sprout Lands — Cup Nooble (sproutlands.carrd.co)",
     "Gatitos — pack de gatos de itch.io",
@@ -200,7 +200,7 @@
       "frameH": 40,
       "cols": 4,
       "rows": 4,
-      "feet": 39,
+      "feet": 36,
       "walk": {
         "down": 0,
         "left": 2,
@@ -220,7 +220,7 @@
       "frameH": 48,
       "cols": 4,
       "rows": 4,
-      "feet": 47,
+      "feet": 36,
       "walk": {
         "down": 0,
         "left": 2,
@@ -542,7 +542,7 @@
       },
       "speed": 1.04,
       "scale": 1,
-      "feet": 15,
+      "feet": 13,
       "blurb": "Pequeño, valiente y siempre con hambre.",
       "texScale": 2
     },
@@ -577,7 +577,7 @@
       },
       "speed": 0.97,
       "scale": 1,
-      "feet": 30,
+      "feet": 29,
       "blurb": "Lenta para caminar, rapidísima para querer.",
       "texScale": 2
     }
