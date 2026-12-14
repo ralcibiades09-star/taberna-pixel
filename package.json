@@ -9,7 +9,7 @@
     "build:assets": "node scripts/build-assets.mjs",
     "build:hd": "node scripts/build-hd-assets.mjs",
     "assets:inspect": "node scripts/build-assets.mjs --keep-raw",
-    "build": "npm run build:pixel32 && vite build",
+    "build": "vite build",
     "start": "node server.js",
     "verify": "node scripts/verify.mjs",
     "build:pixel32": "node scripts/build-pixel32-assets.mjs"
