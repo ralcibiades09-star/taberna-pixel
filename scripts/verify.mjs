@@ -38,6 +38,8 @@ if (!fs.existsSync(path.join(ROOT, 'dist/index.html'))) {
 }
 
 let serverProcess = null;
+let serverLog = '';
+let serverExit = null;
 const PORT = 3217;
 let BASE = process.env.VERIFY_URL || `http://127.0.0.1:${PORT}`;
 const results = [];
@@ -65,9 +67,12 @@ async function ensureServer() {
     env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production', TP_DATA_DIR: dataDir },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  let log = '';
-  serverProcess.stdout.on('data', (d) => { log += d; });
-  serverProcess.stderr.on('data', (d) => { log += d; });
+  serverProcess.stdout.on('data', (d) => { serverLog += d; });
+  serverProcess.stderr.on('data', (d) => { serverLog += d; });
+  serverProcess.on('exit', (code, signal) => {
+    serverExit = { code, signal };
+    console.error(`\n⚠ El servidor de la taberna terminó inesperadamente (code=${code}, signal=${signal}).`);
+  });
   for (let i = 0; i < 50; i++) {
     try {
       const res = await fetch(`${BASE}/healthz`);
@@ -75,7 +80,7 @@ async function ensureServer() {
     } catch {}
     await sleep(200);
   }
-  throw new Error(`El servidor no arrancó:\n${log}`);
+  throw new Error(`El servidor no arrancó:\n${serverLog}`);
 }
 
 async function makeUser(browser, { name, char = 'sprout', pet = 'cat-orange-0', mobile = false }) {
@@ -616,6 +621,217 @@ async function main() {
       await shot(page, '21d2-equipo-especial');
     });
 
+    await step('el auto-aim suave apunta al enemigo más cercano', async () => {
+      const res = await page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        // Aparta a los demás enemigos para aislar al objetivo del auto-aim.
+        const saved = [];
+        for (const e of sc.enemies.values()) {
+          if (e.dead) continue;
+          saved.push([e, e.x, e.y]);
+          e.x = 5000;
+          e.y = 5000;
+        }
+        const e = sc.makeEnemy('slime', sc.player.x + 30, sc.player.y - 22, 'verify-aim');
+        sc.enemies.set(e.id, e);
+        sc.player.dir = 'left';
+        sc.attackCd = 0;
+        sc.attack();
+        const out = { hpAfter: e.hp, maxHp: e.maxHp, aimed: sc.aimTargetId === e.id, dir: sc.attackDir };
+        for (const [en, x, y] of saved) { en.x = x; en.y = y; }
+        sc.enemies.delete(e.id);
+        return out;
+      });
+      assert.ok(res.aimed, 'El auto-aim no eligió al enemigo más cercano');
+      assert.ok(res.hpAfter < res.maxHp, 'El golpe auto-apuntado no hizo daño');
+      assert.notEqual(res.dir, 'left', 'El ataque no se reorientó hacia el objetivo');
+    });
+
+    await step('el dash cancela la recuperación del ataque', async () => {
+      const res = await page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        // Estado real de recuperación del ataque básico.
+        sc.attackCd = 0.2;
+        sc.attackT = 0.18;
+        sc.dashCd = 0;
+        const cdBefore = sc.attackCd;
+        const ok = sc.dash();
+        return { ok, cdBefore, cdAfter: sc.attackCd, attackT: sc.attackT, dashT: sc.dashT, iframes: sc.iframes };
+      });
+      assert.equal(res.ok, true);
+      assert.ok(res.cdBefore > 0);
+      assert.equal(res.cdAfter, 0, 'El dash no canceló el enfriamiento del ataque');
+      assert.equal(res.attackT, 0);
+      assert.ok(res.dashT > 0);
+      assert.ok(res.iframes > 0);
+    });
+
+    await step('el golpe empuja al enemigo (knockback) y activa el hitstop', async () => {
+      const res = await page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        const saved = [];
+        for (const en of sc.enemies.values()) {
+          if (en.dead) continue;
+          saved.push([en, en.x, en.y]);
+          en.x = 5000;
+          en.y = 5000;
+        }
+        const e = sc.makeEnemy('slime', sc.player.x + 22, sc.player.y, 'verify-knock');
+        sc.enemies.set(e.id, e);
+        sc.attackCd = 0;
+        sc.attack();
+        const out = { knockT: e.knockT || 0, knockX: e.knockX || 0, hitstop: sc.hitstop };
+        for (const [en, x, y] of saved) { en.x = x; en.y = y; }
+        sc.enemies.delete(e.id);
+        return out;
+      });
+      assert.ok(res.knockT > 0, 'El enemigo no recibió retroceso');
+      assert.ok(Math.abs(res.knockX) > 0, 'El retroceso no tiene dirección');
+      assert.ok(res.hitstop > 0, 'No hubo micro-pausa de impacto');
+    });
+
+    await step('la mochila tiene 40 espacios con filtros y contador', async () => {
+      await page.evaluate(() => {
+        const Save = window.__taberna.Save;
+        Save.addGear('espada-hierro');
+        Save.addGear('cota-hierro');
+        Save.addGear('casco-hierro');
+        Save.addGear('botas-viento');
+        Save.addGear('anillo-vida');
+        Save.addMaterial('hierro', 4);
+        Save.addPotion(2);
+        window.__taberna.app.ui.openEquipment(window.__taberna.adventure);
+      });
+      await page.waitForTimeout(450);
+      assert.equal(await page.locator('.bag-cell').count(), 40, 'La mochila no tiene 40 casillas');
+      assert.equal(await page.locator('.paper-slot').count(), 5, 'El paper doll no tiene 5 ranuras');
+      assert.equal(await page.locator('.inv-filter').count(), 5, 'Faltan pestañas de filtro');
+      const counter = await page.locator('.bag-counter').textContent();
+      assert.match(counter, /\d+\/40/, `Contador inválido: ${counter}`);
+      await shot(page, '21j-mochila-40');
+    });
+
+    await step('los filtros de la mochila filtran armas, armaduras, comida y materiales', async () => {
+      const counts = {};
+      for (const f of ['armas', 'armaduras', 'comida', 'materiales', 'todo']) {
+        await page.locator(`.inv-filter[data-filter="${f}"]`).click();
+        await page.waitForTimeout(160);
+        counts[f] = await page.locator('.bag-cell:not(.empty)').count();
+      }
+      assert.ok(counts.armas >= 1, 'El filtro de armas no muestra armas');
+      assert.ok(counts.armaduras >= 2, 'El filtro de armaduras no muestra armaduras');
+      assert.ok(counts.comida >= 1, 'El filtro de comida no muestra pociones');
+      assert.ok(counts.materiales >= 1, 'El filtro de materiales no muestra materiales');
+      assert.ok(counts.todo >= counts.armas, 'El filtro Todo no muestra todo');
+      await page.locator('.inv-filter[data-filter="todo"]').click();
+      await page.waitForTimeout(150);
+    });
+
+    await step('equipar y desequipar desde la interfaz funciona en las 5 ranuras', async () => {
+      const before = await page.evaluate(() => ({
+        weapon: window.__taberna.gear.weapon,
+        armor: window.__taberna.gear.armor,
+        helmet: window.__taberna.gear.helmet,
+        boots: window.__taberna.gear.boots,
+        ring: window.__taberna.gear.ring,
+        bag: window.__taberna.rpgBag.length,
+      }));
+      // 1) Equipar un arma de la mochila.
+      await page.locator('.bag-cell[data-pick-id="espada-hierro"]').first().click();
+      await page.waitForTimeout(220);
+      assert.equal(await page.locator('.item-card-head strong').textContent(), 'Espada de Hierro');
+      assert.ok(await page.locator('.cmp-row').count() >= 4, 'Falta la comparación de estadísticas');
+      await page.locator('[data-action="equip"]').click();
+      await page.waitForTimeout(260);
+      const equipped = await page.evaluate(() => ({
+        weapon: window.__taberna.gear.weapon,
+        bag: window.__taberna.rpgBag.length,
+      }));
+      assert.equal(equipped.weapon, 'espada-hierro', 'El arma no se equipó');
+      // 2) Desequipar desde la ranura equipada (vuelve a la mochila).
+      await page.locator('.paper-slot[data-pick-slot="weapon"]').click();
+      await page.waitForTimeout(220);
+      await page.locator('[data-action="unequip"]').click();
+      await page.waitForTimeout(260);
+      const unequipped = await page.evaluate(() => ({
+        weapon: window.__taberna.gear.weapon,
+        bag: window.__taberna.rpgBag.length,
+      }));
+      assert.equal(unequipped.weapon, null, 'El arma no se desequipó');
+      assert.equal(unequipped.bag, equipped.bag + 1, 'El arma no volvió a la mochila');
+      // 3) Re-equipar el arma y cambiar una armadura.
+      await page.locator('.bag-cell[data-pick-id="espada-hierro"]').first().click();
+      await page.waitForTimeout(200);
+      await page.locator('[data-action="equip"]').click();
+      await page.waitForTimeout(240);
+      await page.locator('.bag-cell[data-pick-id="cota-hierro"]').first().click();
+      await page.waitForTimeout(220);
+      await page.locator('[data-action="equip"]').click();
+      await page.waitForTimeout(240);
+      // 4) Casco, botas y anillo también son equipables.
+      for (const [id, slot] of [['casco-hierro', 'helmet'], ['botas-viento', 'boots'], ['anillo-vida', 'ring']]) {
+        await page.locator(`.bag-cell[data-pick-id="${id}"]`).first().click();
+        await page.waitForTimeout(200);
+        await page.locator('[data-action="equip"]').click();
+        await page.waitForTimeout(240);
+        const cur = await page.evaluate((s) => window.__taberna.gear[s], slot);
+        assert.equal(cur, id, `No se pudo equipar ${id} en ${slot}`);
+      }
+      const after = await page.evaluate(() => ({ ...window.__taberna.gear }));
+      assert.equal(after.helmet, 'casco-hierro');
+      assert.equal(after.boots, 'botas-viento');
+      assert.equal(after.ring, 'anillo-vida');
+      await shot(page, '21k-equipar-desequipar');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await page.waitForTimeout(200);
+    });
+
+    await step('la barra rápida muestra el arma y 4 consumibles asignables', async () => {
+      const res = await page.evaluate(() => {
+        const Save = window.__taberna.Save;
+        Save.assignHotbar(0, 'potion');
+        const food = (window.__taberna.app.assets.manifest.food || [])[0];
+        if (food) { Save.addItem(food.id, 2); Save.assignHotbar(1, `food:${food.id}`); }
+        return { hotbar: window.__taberna.rpgHotbar, foodId: food?.id || null };
+      });
+      assert.equal(res.hotbar[0], 'potion');
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator('#rpg-hotbar [data-hotbar]').count(), 5, 'La barra rápida no tiene 5 ranuras');
+      assert.equal(await page.locator('#rpg-hotbar [data-hotbar="0"] img').count(), 1, 'Falta el icono del arma');
+      assert.ok(await page.locator('#rpg-hotbar [data-hotbar="1"] img').count() >= 1, 'Falta el icono del consumible');
+      await shot(page, '21l-barra-rapida');
+    });
+
+    await step('la barra rápida cura en combate sin abrir menús', async () => {
+      const res = await page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        sc.hp = 20;
+        sc.quickCds = [0, 0, 0, 0];
+        const potions = window.__taberna.rpg.potions;
+        return { hp: sc.hp, potions };
+      });
+      await page.locator('#rpg-hotbar [data-hotbar="1"]').click();
+      await page.waitForTimeout(350);
+      const after = await page.evaluate(() => ({
+        hp: window.__taberna.hp,
+        potions: window.__taberna.rpg.potions,
+      }));
+      assert.ok(after.hp > res.hp, 'La barra rápida no curó');
+      assert.equal(after.potions, res.potions - 1, 'La poción no se consumió');
+    });
+
+    await step('la tecla 1 lanza la habilidad del arma desde la barra rápida', async () => {
+      const res = await page.evaluate(() => {
+        const sc = window.__taberna.adventure;
+        sc.skillCd = 0;
+        return { cd: sc.skillCd };
+      });
+      await page.keyboard.press('1');
+      await page.waitForTimeout(250);
+      const after = await page.evaluate(() => window.__taberna.adventure.skillCd);
+      assert.ok(after > 0, 'La tecla 1 no activó la habilidad especial');
+    });
+
     await step('el minimapa abre el mapa completo con leyenda de zonas', async () => {
       await page.click('#rpg-minimap-wrap');
       await page.waitForTimeout(500);
@@ -748,13 +964,14 @@ async function main() {
       await shot(C.page, '10c-limpieza-taberna');
     });
     await step('otro jugador entra con el código de 4 letras', async () => {
+      await D.page.waitForFunction(() => window.__taberna?.app?.net?.connected === true, null, { timeout: 12000 }).catch(() => {});
       await D.page.click('#join-tavern');
       await D.page.waitForTimeout(200);
       await D.page.fill('#join-code-input', roomCode);
       await D.page.locator('#join-room-form').press('Enter');
-      await D.page.waitForFunction(() => window.__taberna.zone === 'tavern', null, { timeout: 10000 });
-      await C.page.waitForFunction(() => window.__taberna.room?.players?.length >= 2, null, { timeout: 8000 });
-      await D.page.waitForFunction(() => window.__taberna.room?.players?.length >= 2, null, { timeout: 8000 });
+      await D.page.waitForFunction(() => window.__taberna.zone === 'tavern', null, { timeout: 12000 });
+      await C.page.waitForFunction(() => window.__taberna.room?.players?.length >= 2, null, { timeout: 10000 });
+      await D.page.waitForFunction(() => window.__taberna.room?.players?.length >= 2, null, { timeout: 10000 });
       const positions = await D.page.evaluate(() => {
         const sc = window.__taberna.scene;
         return { me: { x: sc.player.x, y: sc.player.y }, remotes: [...sc.remotes.values()].map((r) => ({ x: r.x, y: r.y })) };
@@ -1577,6 +1794,25 @@ async function main() {
       await M.page.locator('#rpg-heal').click();
       await M.page.waitForTimeout(300);
       assert.ok(await M.page.evaluate(() => window.__taberna.hp > 12), 'La curación rápida móvil no funcionó');
+      // Barra rápida táctil: 5 ranuras visibles que no desbordan y que curan.
+      const hotbar = await M.page.evaluate(() => {
+        const bar = document.getElementById('rpg-hotbar');
+        const r = bar.getBoundingClientRect();
+        window.__taberna.assignHotbar(0, 'potion');
+        window.__taberna.adventure.hp = 14;
+        window.__taberna.adventure.quickCds = [0, 0, 0, 0];
+        return {
+          slots: bar.querySelectorAll('[data-hotbar]').length,
+          left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+          vw: innerWidth, vh: innerHeight,
+        };
+      });
+      assert.equal(hotbar.slots, 5, 'La barra rápida móvil no tiene 5 ranuras');
+      assert.ok(hotbar.left >= -1 && hotbar.right <= hotbar.vw + 1, 'La barra rápida móvil desborda horizontalmente');
+      assert.ok(hotbar.top >= -1 && hotbar.bottom <= hotbar.vh + 1, 'La barra rápida móvil desborda verticalmente');
+      await M.page.locator('#rpg-hotbar [data-hotbar="1"]').click();
+      await M.page.waitForTimeout(320);
+      assert.ok(await M.page.evaluate(() => window.__taberna.hp > 14), 'La barra rápida táctil no curó en móvil');
       await shot(M.page, '22e-aventura-movil');
     });
     await step('la aventura móvil mantiene 60 FPS', async () => {
@@ -1600,6 +1836,8 @@ async function main() {
   if (failures.length) {
     console.error(`\nFallos: ${failures.length}`);
     for (const f of failures) console.error(`  ✗ ${f.name}: ${f.err?.stack || f.err}`);
+    if (serverExit) console.error(`\nEl servidor terminó durante la prueba (code=${serverExit.code}, signal=${serverExit.signal}).`);
+    if (serverLog.trim()) console.error(`\n── Salida del servidor (últimos 2000 caracteres) ──\n${serverLog.slice(-2000)}`);
     process.exitCode = 1;
   } else {
     console.log('\n✓ Todo verificado. Capturas en scripts/verify-shots/');

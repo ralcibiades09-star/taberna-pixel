@@ -63,6 +63,13 @@ export class AdventureScene extends BaseScene {
     this.dashCd = 0;
     this.dashDir = { x: 1, y: 0 };
     this.screenShake = 0;
+    this.hitstop = 0;
+    this.quickCd = 0;
+    this.dodgeCancelT = 0;
+    this.aimTargetId = null;
+    this.aimAngle = 0;
+    this.bufferedAttack = false;
+    this.quickCds = [0, 0, 0, 0];
     this.zone = null;
     this.lastZoneId = null;
     this.bossBar = null;
@@ -745,39 +752,89 @@ export class AdventureScene extends BaseScene {
     this._keyHandler = (e) => {
       if (!this.app._canPlay?.() || this.app.ui?.modalOpen || this.app.ui?.chatOpen) return;
       const k = e.key.toLowerCase();
-      if (e.code === 'Space' || k === 'j') { e.preventDefault(); this.attack(); }
-      else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || k === 'k') { e.preventDefault(); this.dash(); }
-      else if (k === 'f') { e.preventDefault(); this.useSkill(); }
-      else if (k === 'q' || k === '1') { e.preventDefault(); this.quickHeal(); }
+      if (e.code === 'Space' || k === 'j') { e.preventDefault(); if (!e.repeat) this.attack(); }
+      else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || k === 'k') { e.preventDefault(); if (!e.repeat) this.dash(); }
+      else if (k === 'f') { e.preventDefault(); if (!e.repeat) this.useSkill(); }
+      else if (k === 'q') { e.preventDefault(); if (!e.repeat) this.quickHeal(); }
+      else if (/^[1-5]$/.test(k)) { e.preventDefault(); if (!e.repeat) this.useQuickSlot(Number(k) - 1); }
       else if (k === 'm') { e.preventDefault(); this.app.ui.openWorldMap(this); }
-      else if (k === 'i') { e.preventDefault(); this.app.ui.openEquipment(this); }
+      else if (k === 'i' || k === 'b') { e.preventDefault(); this.app.ui.openEquipment(this); }
     };
     window.addEventListener('keydown', this._keyHandler);
   }
 
+  findAimTarget(range = 140) {
+    const p = this.player;
+    let best = null;
+    let bestScore = Infinity;
+    for (const e of this.enemies.values()) {
+      if (e.dead) continue;
+      const d = dist(p.x, p.y, e.x, e.y);
+      if (d > range) continue;
+      const score = d - (e.state === 'idle' ? 0 : 6);
+      if (score < bestScore) { bestScore = score; best = { id: e.id, x: e.x, y: e.y, radius: e.radius, boss: false }; }
+    }
+    for (const b of this.bosses.values()) {
+      if (b.dead || b.state === 'dormant') continue;
+      const d = dist(p.x, p.y, b.x, b.y);
+      if (d > range + 18) continue;
+      const score = d + 10;
+      if (score < bestScore) { bestScore = score; best = { id: b.id, x: b.x, y: b.y, radius: b.radius, boss: true }; }
+    }
+    return best;
+  }
+
   attack() {
-    if (this.dead || this.attackCd > 0) return false;
+    if (this.dead) return false;
+    if (this.attackCd > 0) {
+      // Buffer de entrada: si el jugador pulsa justo al final, el golpe sale solo.
+      if (this.attackCd <= 0.14) this.bufferedAttack = true;
+      return false;
+    }
     this.stats = Save.rpgStats();
     const p = this.player;
-    this.attackDir = p.dir || 'down';
-    this.attackCd = 0.34;
-    this.attackT = 0.24;
+    this.bufferedAttack = false;
     const inCombo = this.comboTimer > 0;
     this.combo = inCombo ? (this.combo + 1) % 3 : 0;
-    this.comboTimer = 0.85;
+    this.comboTimer = 0.9;
     const mult = [1, 1.18, 1.55][this.combo];
-    const v = DIR_VEC[this.attackDir] || DIR_VEC.down;
-    const cx = p.x + v.x * 22;
-    const cy = p.y - 4 + v.y * 18;
-    const radius = this.combo === 2 ? 44 : 34;
-    const angle = Math.atan2(v.y, v.x);
+    const range = this.combo === 2 ? 170 : 145;
+    const target = this.findAimTarget(range);
+    let angle;
+    let aimX;
+    let aimY;
+    if (target) {
+      const dx = target.x - p.x;
+      const dy = (target.y - 4) - (p.y - 4);
+      const d = Math.hypot(dx, dy) || 1;
+      angle = Math.atan2(dy, dx);
+      aimX = dx / d;
+      aimY = dy / d;
+      this.attackDir = Math.abs(aimX) > Math.abs(aimY) ? (aimX > 0 ? 'right' : 'left') : (aimY > 0 ? 'down' : 'up');
+      this.aimTargetId = target.id;
+    } else {
+      this.attackDir = p.dir || 'down';
+      const v = DIR_VEC[this.attackDir] || DIR_VEC.down;
+      angle = Math.atan2(v.y, v.x);
+      aimX = v.x;
+      aimY = v.y;
+      this.aimTargetId = null;
+    }
+    this.aimAngle = angle;
+    this.attackCd = 0.3;
+    this.attackT = 0.2;
+    const reach = this.combo === 2 ? 26 : 23;
+    const cx = p.x + aimX * reach;
+    const cy = p.y - 4 + aimY * reach;
+    const radius = this.combo === 2 ? 46 : 36;
     this.spawnSlash(cx, cy, angle, this.combo === 2);
     sfx.tap?.();
-    if (this.isHost) {
-      this.resolveAttack({ x: p.x, y: p.y, cx, cy, radius, dir: this.attackDir, combo: this.combo, stats: this.stats, mult }, this.ownId);
-    } else {
-      this.sendAction({ type: 'attack', x: p.x, y: p.y, cx, cy, radius, dir: this.attackDir, combo: this.combo, stats: this.stats, mult });
-    }
+    const data = {
+      x: p.x, y: p.y, cx, cy, radius, dir: this.attackDir, combo: this.combo,
+      stats: this.stats, mult, ax: aimX, ay: aimY,
+    };
+    if (this.isHost) this.resolveAttack(data, this.ownId);
+    else this.sendAction({ type: 'attack', ...data });
     return true;
   }
 
@@ -786,6 +843,9 @@ export class AdventureScene extends BaseScene {
     const mult = data.mult || [1, 1.18, 1.55][data.combo || 0];
     const cx = Number(data.cx), cy = Number(data.cy);
     const radius = Number(data.radius) || 34;
+    const fallback = DIR_VEC[data.dir] || DIR_VEC.down;
+    const ax = Number.isFinite(Number(data.ax)) ? Number(data.ax) : fallback.x;
+    const ay = Number.isFinite(Number(data.ay)) ? Number(data.ay) : fallback.y;
     let hits = 0;
     for (const e of this.enemies.values()) {
       if (e.dead) continue;
@@ -795,7 +855,7 @@ export class AdventureScene extends BaseScene {
       let dmg = (stats.atk || 10) * mult * (0.9 + Math.random() * 0.2);
       if (crit) dmg *= 2;
       dmg = Math.max(1, Math.round(dmg - (e.def || 0) * 0.5));
-      this.damageEnemy(e, dmg, sourceId, { crit, stats });
+      this.damageEnemy(e, dmg, sourceId, { crit, stats, ax, ay, knock: 136 + (data.combo === 2 ? 54 : 0) });
       if (stats.weapon?.effect === 'burn' || stats.weapon?.effect === 'drain') {
         e.burn = { until: this.time + 4, dps: Math.max(1, (stats.atk || 10) * 0.22) };
       }
@@ -811,9 +871,10 @@ export class AdventureScene extends BaseScene {
       let dmg = (stats.atk || 10) * mult * (0.9 + Math.random() * 0.2);
       if (crit) dmg *= 2;
       dmg = Math.max(1, Math.round(dmg * 0.9));
-      this.damageBoss(b, dmg, sourceId, { crit, stats });
+      this.damageBoss(b, dmg, sourceId, { crit, stats, ax, ay, knock: 42 });
       if (stats.lifesteal > 0) this.healPlayer(dmg * stats.lifesteal, false);
     }
+    if (hits) this.hitstop = Math.max(this.hitstop, data.combo === 2 ? 0.075 : 0.045);
     return hits;
   }
 
@@ -872,9 +933,19 @@ export class AdventureScene extends BaseScene {
   dash() {
     if (this.dead || this.dashCd > 0) return false;
     this.stats = Save.rpgStats();
+    // Cancelación de recuperación: el esquive interrumpe la animación de ataque.
+    const cancelsAttack = this.attackT > 0 || this.attackCd > 0.12;
+    if (cancelsAttack) {
+      this.attackT = 0;
+      this.attackCd = 0;
+      this.bufferedAttack = false;
+      this.dodgeCancelT = 0.22;
+      this.spawnSlash(this.player.x + 10, this.player.y - 10, -0.8, true);
+      this.particles.sparkle(this.player.x, this.player.y - 14, '#f2ce6b', 7);
+    }
     this.dashCd = this.stats.dashCd || 1.8;
     this.dashT = 0.18;
-    this.iframes = 0.42;
+    this.iframes = Math.max(this.iframes, 0.42);
     const input = this.app.input.enabled ? this.app.input.vector : { x: 0, y: 0 };
     if (Math.abs(input.x) + Math.abs(input.y) > 0.1) {
       const len = Math.hypot(input.x, input.y);
@@ -889,6 +960,56 @@ export class AdventureScene extends BaseScene {
     this.particles.dust(this.player.x, this.player.y + 2, '#e6d3a3');
     sfx.go?.();
     return true;
+  }
+
+  useQuickSlot(index) {
+    if (this.dead) return false;
+    if (index === 0) return this.useSkill();
+    const slot = Math.max(0, Math.min(3, index - 1));
+    if (this.quickCds[slot] > 0) {
+      sfx.error?.();
+      return false;
+    }
+    const entry = Save.hotbar()[slot];
+    if (!entry) {
+      this.app.ui.toast('Ranura rápida vacía. Asígnala desde Equipo y mochila (I).', 'info');
+      return false;
+    }
+    let used = false;
+    if (entry === 'potion') {
+      const rpg = Save.rpg();
+      if ((rpg.potions || 0) <= 0) {
+        this.app.ui.toast('No te quedan pociones. Abre cofres o vence enemigos.', 'bad');
+        sfx.error?.();
+      } else {
+        Save.usePotion();
+        this.healPlayer(Math.round(Save.rpgStats().maxHp * 0.45), true);
+        this.app.ui.toast('Poción rápida. +45% de vida.', 'good');
+        used = true;
+      }
+    } else if (entry.startsWith('food:')) {
+      const id = entry.slice(5);
+      const food = (this.assets.manifest.food || []).find((f) => f.id === id);
+      if (!food || Save.itemCount(id) <= 0) {
+        this.app.ui.toast('Esa comida se acabó. Asigna otra en la mochila.', 'bad');
+        sfx.error?.();
+      } else {
+        Save.takeItem(id, 1);
+        const heal = 22 + (food.hearts || 8) * 2;
+        this.healPlayer(heal, true);
+        const buff = buffForFood(food);
+        if (buff) this.app.useBuff(buff, food.name);
+        this.app.ui.toast(`Comiste ${food.name}. +${heal} vida.`, 'good');
+        used = true;
+      }
+    }
+    if (used) {
+      this.quickCds[slot] = 1.6;
+      this.quickCd = 1.6;
+      sfx.tap?.();
+      this.app.ui.syncRpgHud?.(this);
+    }
+    return used;
   }
 
   quickHeal() {
@@ -989,6 +1110,9 @@ export class AdventureScene extends BaseScene {
     this.attackCd = 0;
     this.skillCd = 0;
     this.dashCd = 0;
+    this.quickCd = 0;
+    this.quickCds = [0, 0, 0, 0];
+    this.hitstop = 0;
     this.snapCamera();
     this.particles.sparkle(this.player.x, this.player.y - 20, '#a8f0ff', 18);
     this.app.ui.syncRpgHud?.(this);
@@ -1002,6 +1126,14 @@ export class AdventureScene extends BaseScene {
     e.hp -= amount;
     e.hitFlash = 0.2;
     e.lastHitBy = sourceId || this.ownId;
+    if (opts.knock) {
+      const ax = Number.isFinite(opts.ax) ? opts.ax : 0;
+      const ay = Number.isFinite(opts.ay) ? opts.ay : -1;
+      e.knockX = ax * opts.knock;
+      e.knockY = ay * opts.knock + 26;
+      e.knockT = opts.crit ? 0.24 : 0.17;
+    }
+    if (!opts.silent) this.hitstop = Math.max(this.hitstop, opts.crit ? 0.07 : 0.032);
     if (opts.stats?.weapon?.effect === 'slow') e.slowUntil = this.time + 2.5;
     if (opts.stats?.weapon?.effect === 'stun') e.stunUntil = this.time + 0.8;
     const color = opts.crit ? '#ffd45e' : '#ff8a8a';
@@ -1075,6 +1207,14 @@ export class AdventureScene extends BaseScene {
     b.hp -= amount;
     b.hitFlash = 0.18;
     b.lastHitBy = sourceId || this.ownId;
+    if (opts.knock) {
+      const ax = Number.isFinite(opts.ax) ? opts.ax : 0;
+      const ay = Number.isFinite(opts.ay) ? opts.ay : -1;
+      b.knockX = ax * opts.knock;
+      b.knockY = ay * opts.knock + 8;
+      b.knockT = opts.crit ? 0.18 : 0.12;
+    }
+    if (!opts.silent) this.hitstop = Math.max(this.hitstop, opts.crit ? 0.085 : 0.04);
     b.state = b.state === 'dormant' ? 'idle' : b.state;
     this.bossBar = b;
     const crit = !!opts.crit;
@@ -1186,7 +1326,8 @@ export class AdventureScene extends BaseScene {
       const g = RPG_GEAR[loot.gear];
       if (g) {
         const r = RPG_RARITIES[g.rarity] || { name: 'Común' };
-        gearText = `${r.name} · ${g.name}${res?.equipped ? ' (equipado)' : ''}`;
+        const where = res?.equipped ? ' (equipado)' : res?.sold ? ` (vendido por ${res.coins} monedas)` : ' (en la mochila)';
+        gearText = `${r.name} · ${g.name}${where}`;
       }
     }
     this.stats = Save.rpgStats();
@@ -1249,6 +1390,12 @@ export class AdventureScene extends BaseScene {
       e.animT += dt;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.attackT = Math.max(0, e.attackT - dt);
+      if (e.knockT > 0) {
+        e.knockT = Math.max(0, e.knockT - dt);
+        this.tryMove(e, (e.knockX || 0) * dt, (e.knockY || 0) * dt, e.radius);
+        e.moving = true;
+        if (e.knockT <= 0) { e.knockX = 0; e.knockY = 0; }
+      }
       if (e.burn && e.burn.until > this.time) {
         e.burnTick = (e.burnTick || 0) + dt;
         if (e.burnTick >= 0.8) {
@@ -1397,6 +1544,11 @@ export class AdventureScene extends BaseScene {
     for (const b of this.bosses.values()) {
       b.animT += dt;
       b.hitFlash = Math.max(0, b.hitFlash - dt);
+      if (b.knockT > 0) {
+        b.knockT = Math.max(0, b.knockT - dt);
+        this.tryMove(b, (b.knockX || 0) * dt, (b.knockY || 0) * dt, b.radius);
+        if (b.knockT <= 0) { b.knockX = 0; b.knockY = 0; }
+      }
       if (b.dead) {
         b.deathT += dt;
         if (b.respawnAt > 0 && this.time >= b.respawnAt) this.resetBoss(b);
@@ -1433,6 +1585,7 @@ export class AdventureScene extends BaseScene {
         }
       } else if (b.state === 'telegraph') {
         b.stateT -= dt;
+        if (b.telegraph) b.telegraph.t = Math.max(0, (b.telegraph.maxT || 1) - Math.max(0, b.stateT));
         if (b.stateT <= 0) {
           this.executeBossAttack(b, target);
           b.state = 'recovery';
@@ -1473,7 +1626,11 @@ export class AdventureScene extends BaseScene {
     } else if (attack === 'summon') {
       b.telegraph = { kind: 'circle', x: b.x, y: b.y, r: 70, t: 0, maxT: 0.9 };
     } else if (attack === 'rocks') {
-      b.telegraph = { kind: 'none', t: 0, maxT: 0.6 };
+      const spots = [];
+      for (let i = 0; i < 4; i++) {
+        spots.push({ x: tx + rand(-52, 52), y: ty + rand(-44, 44) });
+      }
+      b.telegraph = { kind: 'rain', spots, r: 30, t: 0, maxT: 0.9 };
     }
     this.app.ui.toast?.(`${b.name} prepara ${this.attackName(b.id, attack)}…`, 'warn', 1800);
     sfx.tap?.();
@@ -1577,10 +1734,11 @@ export class AdventureScene extends BaseScene {
       this.fx.push({ kind: 'blast', x: b.x, y: b.y, t: 0, ttl: 0.45, r: 52, color: '#e05aef' });
       this.particles.sparkle(b.x, b.y - 20, '#e05aef', 16);
     } else if (b.attack === 'rocks') {
-      for (let i = 0; i < 4; i++) {
-        const target = i === 0 ? this.player : this.player;
-        const dx = (target.x + rand(-50, 50)) - b.x;
-        const dy = (target.y + rand(-40, 40)) - b.y;
+      const spots = tel.spots || [{ x: this.player.x, y: this.player.y }];
+      for (let i = 0; i < spots.length; i++) {
+        const spot = spots[i];
+        const dx = spot.x - b.x;
+        const dy = spot.y - b.y;
         const d = Math.hypot(dx, dy) || 1;
         this.projectiles.push({
           id: `rock-${Date.now()}-${i}`, x: b.x, y: b.y - 30,
@@ -1589,6 +1747,7 @@ export class AdventureScene extends BaseScene {
         });
       }
       this.particles.dust(b.x, b.y, '#b7a58c');
+      this.screenShake = 0.4;
     }
     b.telegraph = null;
     this.particles.float(b.x, b.y - 90, '¡GOLPE!', '#ff8a6a', { size: 9 });
@@ -1642,6 +1801,13 @@ export class AdventureScene extends BaseScene {
     this.cycle?.update(dt);
     this.particles.update(dt);
     if (!this.paused) {
+      if (this.hitstop > 0) {
+        this.hitstop = Math.max(0, this.hitstop - dt);
+        this.updateCamera(dt);
+        this.updateFx(dt);
+        this.syncHudTick(dt);
+        return;
+      }
       this.updateMovement(dt);
       this.updatePet(dt);
       this.updateCamera(dt);
@@ -1661,13 +1827,21 @@ export class AdventureScene extends BaseScene {
       if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
       if (this.skillCd > 0) this.skillCd = Math.max(0, this.skillCd - dt);
       if (this.dashCd > 0) this.dashCd = Math.max(0, this.dashCd - dt);
+      if (this.quickCd > 0) this.quickCd = Math.max(0, this.quickCd - dt);
+      for (let i = 0; i < this.quickCds.length; i++) this.quickCds[i] = Math.max(0, this.quickCds[i] - dt);
+      if (this.dodgeCancelT > 0) this.dodgeCancelT = Math.max(0, this.dodgeCancelT - dt);
       if (this.comboTimer > 0) this.comboTimer = Math.max(0, this.comboTimer - dt);
       if (this.attackT > 0) this.attackT = Math.max(0, this.attackT - dt);
       if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+      if (this.bufferedAttack && this.attackCd <= 0) this.attack();
       this.stats = Save.rpgStats();
     } else {
       this.updateCamera(dt);
     }
+    this.syncHudTick(dt);
+  }
+
+  syncHudTick(dt) {
     this._uiTimer += dt;
     if (this._uiTimer > 0.08) {
       this._uiTimer = 0;
@@ -1692,7 +1866,7 @@ export class AdventureScene extends BaseScene {
         b.burnTick = (b.burnTick || 0) + dt;
         if (b.burnTick >= 0.9) {
           b.burnTick = 0;
-          this.damageBoss(b, Math.max(1, Math.round(b.burn.dps * 0.9)), b.lastHitBy || this.ownId, {});
+          this.damageBoss(b, Math.max(1, Math.round(b.burn.dps * 0.9)), b.lastHitBy || this.ownId, { silent: true });
         }
       }
     }
@@ -1934,25 +2108,56 @@ export class AdventureScene extends BaseScene {
     }
     ctx.restore();
     if (e.dead) return;
-    // barra de vida pequeña
-    if (e.hp < e.maxHp) {
-      const w = Math.max(16, dw * 0.7);
+    // Barra de vida flotante nítida, con marco pixelado y muescas.
+    const showHp = e.hp < e.maxHp || e.burn || e.hitFlash > 0 || e.attackT > 0 || this.aimTargetId === e.id;
+    if (showHp) {
+      const w = Math.max(22, Math.round(dw * 0.72));
       const bx = Math.round(e.x - w / 2);
-      const by = Math.round(e.y - dh - 4);
+      const by = Math.round(e.y - dh - 7);
+      const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
       ctx.save();
-      ctx.fillStyle = 'rgba(20,14,26,.8)';
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = 'rgba(12,8,16,.9)';
+      ctx.fillRect(bx - 2, by - 2, w + 4, 7);
+      ctx.fillStyle = 'rgba(48,32,40,.95)';
       ctx.fillRect(bx, by, w, 3);
-      ctx.fillStyle = e.burn ? '#ff8a3c' : '#e05a5a';
-      ctx.fillRect(bx, by, Math.max(0, Math.round(w * (e.hp / e.maxHp))), 3);
+      ctx.fillStyle = e.slowUntil > this.time ? '#7fd8ff' : e.burn ? '#ff9a3c' : '#e05a5a';
+      ctx.fillRect(bx, by, Math.max(0, Math.round(w * ratio)), 3);
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      ctx.fillRect(bx, by, Math.max(0, Math.round(w * ratio)), 1);
+      // muescas cada 25%
+      ctx.fillStyle = 'rgba(12,8,16,.6)';
+      for (let m = 1; m < 4; m++) ctx.fillRect(bx + Math.round((w * m) / 4), by, 1, 3);
       ctx.restore();
     }
     if (e.burn) this.drawBurn(ctx, e.x, e.y - dh * 0.5, e);
+    // Indicadores de estado elemental sobre la barra.
+    const statuses = [];
+    if (e.burn && e.burn.until > this.time) statuses.push({ icon: 'F', color: '#ff9a3c' });
+    if (e.slowUntil > this.time) statuses.push({ icon: '❄', color: '#8fe8ff' });
+    if (e.stunUntil > this.time) statuses.push({ icon: '✦', color: '#f2ce6b' });
+    if (statuses.length) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.font = '7px "Jersey 10", sans-serif';
+      ctx.textAlign = 'center';
+      let sx = Math.round(e.x - (statuses.length - 1) * 5);
+      const sy = Math.round(e.y - dh - 14);
+      for (const st of statuses) {
+        ctx.fillStyle = 'rgba(12,8,16,.88)';
+        ctx.fillRect(sx - 4, sy - 6, 9, 9);
+        ctx.fillStyle = st.color;
+        ctx.fillText(st.icon, sx, sy + 1);
+        sx += 10;
+      }
+      ctx.restore();
+    }
     if (e.stunUntil > this.time) {
       ctx.save();
       ctx.fillStyle = '#f2ce6b';
       ctx.globalAlpha = 0.85;
       const cx = Math.round(e.x);
-      const cy = Math.round(e.y - dh - 8);
+      const cy = Math.round(e.y - dh - 22);
       ctx.fillRect(cx - 3, cy, 2, 2); ctx.fillRect(cx + 1, cy - 1, 2, 2); ctx.fillRect(cx + 5, cy, 2, 2);
       ctx.restore();
     }
@@ -2113,46 +2318,126 @@ export class AdventureScene extends BaseScene {
 
   drawTelegraph(ctx, tel, boss) {
     if (!tel) return;
-    const prog = clamp(1 - (tel.t || 0) / (tel.maxT || 1), 0, 1);
-    const pulse = 0.18 + 0.22 * Math.sin(this.time * 14);
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    if (tel.kind === 'circle') {
-      ctx.globalAlpha = 0.18 + pulse;
-      ctx.fillStyle = boss?.accent || '#e05aef';
-      ctx.beginPath(); ctx.ellipse(tel.x, tel.y, tel.r, tel.r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 0.75;
-      ctx.strokeStyle = boss?.accent || '#e05aef';
+    const maxT = tel.maxT || 1;
+    const prog = clamp((tel.t || 0) / maxT, 0, 1);
+    const pulse = 0.24 + 0.18 * Math.sin(this.time * 16);
+    const red = '#ff3b4e';
+    const bright = '#ffb0a0';
+    const ground = (x, y, rx, ry) => {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      // Relleno rojo translúcido: el suelo avisa antes del golpe.
+      ctx.globalAlpha = 0.22 + pulse * 0.42;
+      ctx.fillStyle = red;
+      ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      // La zona se "cierra" conforme llega el impacto.
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#ff8a74';
+      ctx.beginPath(); ctx.ellipse(x, y, Math.max(1, rx * prog), Math.max(1, ry * prog), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = bright;
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(tel.x, tel.y, tel.r, tel.r * 0.66, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(tel.x, tel.y, tel.r * prog, tel.r * prog * 0.66, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([5, 4]);
+      ctx.lineDashOffset = -this.time * 14;
+      ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      // marcas cardinales pixeladas
+      ctx.fillStyle = red;
+      ctx.fillRect(Math.round(x - 1), Math.round(y - ry - 3), 2, 3);
+      ctx.fillRect(Math.round(x - 1), Math.round(y + ry), 2, 3);
+      ctx.fillRect(Math.round(x - rx - 3), Math.round(y - 1), 3, 2);
+      ctx.fillRect(Math.round(x + rx), Math.round(y - 1), 3, 2);
+      ctx.restore();
+    };
+    if (tel.kind === 'circle') {
+      ground(tel.x, tel.y, tel.r, tel.r * 0.66);
     } else if (tel.kind === 'line') {
-      const dx = tel.x2 - tel.x; const dy = tel.y2 - tel.y;
+      const dx = tel.x2 - tel.x;
+      const dy = tel.y2 - tel.y;
       const d = Math.hypot(dx, dy) || 1;
-      ctx.globalAlpha = 0.2 + pulse;
-      ctx.strokeStyle = boss?.accent || '#c58cff';
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.24 + pulse * 0.42;
+      ctx.strokeStyle = red;
       ctx.lineWidth = tel.r * 1.6;
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(tel.x, tel.y); ctx.lineTo(tel.x2, tel.y2); ctx.stroke();
-      ctx.globalAlpha = 0.9;
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = bright;
       ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -this.time * 16;
       ctx.beginPath(); ctx.moveTo(tel.x, tel.y); ctx.lineTo(tel.x2, tel.y2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = red;
+      ctx.beginPath(); ctx.arc(tel.x + (dx / d) * d * prog, tel.y + (dy / d) * d * prog, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     } else if (tel.kind === 'arc') {
-      ctx.globalAlpha = pulse * 1.6;
-      ctx.strokeStyle = boss?.accent || '#e05aef';
-      ctx.lineWidth = 14;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.26 + pulse * 0.5;
+      ctx.strokeStyle = red;
+      ctx.lineWidth = 15;
       ctx.beginPath(); ctx.arc(tel.x, tel.y, tel.r, tel.angle - 1.1, tel.angle + 1.1); ctx.stroke();
-    } else if (tel.kind === 'hands') {
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = bright;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(tel.x, tel.y, tel.r, tel.angle - 1.1, tel.angle + 1.1); ctx.stroke();
+      ctx.restore();
+    } else if (tel.kind === 'hands' || tel.kind === 'rain') {
       for (const s of tel.spots || []) {
-        ctx.globalAlpha = 0.18 + pulse;
-        ctx.fillStyle = '#a03ab8';
-        ctx.beginPath(); ctx.ellipse(s.x, s.y, tel.r, tel.r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 0.9;
-        ctx.fillStyle = '#e05aef';
-        ctx.fillRect(Math.round(s.x) - 2, Math.round(s.y) - 8, 2, 8);
-        ctx.fillRect(Math.round(s.x) + 2, Math.round(s.y) - 6, 2, 6);
+        ground(s.x, s.y, tel.r, tel.r * 0.66);
+        if (tel.kind === 'hands') {
+          ctx.save();
+          ctx.globalAlpha = 0.92;
+          ctx.fillStyle = '#e05aef';
+          ctx.fillRect(Math.round(s.x) - 2, Math.round(s.y) - 10, 2, 10);
+          ctx.fillRect(Math.round(s.x) + 2, Math.round(s.y) - 7, 2, 7);
+          ctx.restore();
+        }
       }
     }
+    // Aviso flotante sobre la zona principal.
+    const px = tel.kind === 'line' ? (tel.x + tel.x2) / 2 : tel.kind === 'hands' || tel.kind === 'rain' ? (tel.spots?.[0]?.x ?? tel.x) : tel.x;
+    const py = tel.kind === 'line' ? (tel.y + tel.y2) / 2 : tel.kind === 'hands' || tel.kind === 'rain' ? (tel.spots?.[0]?.y ?? tel.y) : tel.y;
+    ctx.save();
+    ctx.globalAlpha = 0.55 + 0.45 * Math.sin(this.time * 18);
+    ctx.fillStyle = '#1b0e14';
+    ctx.fillRect(Math.round(px) - 6, Math.round(py) - 34, 12, 12);
+    ctx.fillStyle = bright;
+    ctx.fillRect(Math.round(px) - 5, Math.round(py) - 33, 10, 10);
+    ctx.fillStyle = '#3b0810';
+    ctx.font = '700 9px "Jersey 10", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', Math.round(px), Math.round(py) - 25);
+    ctx.restore();
+  }
+
+  drawAimReticle(ctx) {
+    if (!this.aimTargetId) return;
+    const e = this.enemies.get(this.aimTargetId);
+    const b = this.bosses.get(this.aimTargetId);
+    const target = e && !e.dead ? e : b && !b.dead ? b : null;
+    if (!target) { this.aimTargetId = null; return; }
+    const d = dist(this.player.x, this.player.y, target.x, target.y);
+    if (d > 180) return;
+    const alpha = this.attackT > 0 ? 0.9 : 0.34;
+    const r = (target.radius || 8) + 8;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#f2ce6b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(target.x), Math.round(target.y + 1), r, r * 0.48, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const tick = 3;
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillRect(Math.round(target.x - r) - tick, Math.round(target.y), tick, 1);
+    ctx.fillRect(Math.round(target.x + r), Math.round(target.y), tick, 1);
+    ctx.fillRect(Math.round(target.x), Math.round(target.y - r * 0.48) - tick, 1, tick);
+    ctx.fillRect(Math.round(target.x), Math.round(target.y + r * 0.48), 1, tick);
     ctx.restore();
   }
 
@@ -2188,6 +2473,7 @@ export class AdventureScene extends BaseScene {
   }
 
   drawOverlays(ctx) {
+    this.drawAimReticle(ctx);
     this.drawSlashes(ctx);
     for (const f of this.fx) {
       const a = Math.max(0, 1 - f.t / f.ttl);

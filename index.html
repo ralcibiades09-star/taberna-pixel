@@ -308,21 +308,33 @@
             <div class="rpg-bar rpg-hp"><i id="rpg-hp-fill"></i><span id="rpg-hp-text">100 / 100</span></div>
             <div class="rpg-bar rpg-xp"><i id="rpg-xp-fill"></i><span id="rpg-xp-text">0 / 60 XP</span></div>
           </div>
+          <div class="rpg-status-row" id="rpg-status-row"></div>
           <div class="rpg-gear-row" id="rpg-gear-row"></div>
         </div>
 
         <div id="rpg-boss-bar" class="rpg-boss-bar hidden">
-          <div class="rpg-boss-head"><span id="rpg-boss-name">Jefe</span><span id="rpg-boss-hp">0 / 0</span></div>
+          <div class="rpg-boss-head"><span id="rpg-boss-name">Jefe</span><span id="rpg-boss-status"></span><span id="rpg-boss-hp">0 / 0</span></div>
           <div class="rpg-boss-track"><i id="rpg-boss-fill"></i></div>
+          <div class="rpg-boss-attack" id="rpg-boss-attack"></div>
+        </div>
+
+        <div id="rpg-hotbar" class="rpg-hotbar" aria-label="Barra rápida de equipamiento y consumibles">
+          <button class="rpg-hotbar-slot rpg-hotbar-weapon" type="button" data-hotbar="0" aria-label="Arma equipada y habilidad especial">
+            <span class="rpg-hotbar-key">1</span><span class="rpg-hotbar-icon"></span><small>Arma</small>
+          </button>
+          <button class="rpg-hotbar-slot" type="button" data-hotbar="1" aria-label="Consumible rápido 2"><span class="rpg-hotbar-key">2</span><span class="rpg-hotbar-icon"></span><small>Vacío</small></button>
+          <button class="rpg-hotbar-slot" type="button" data-hotbar="2" aria-label="Consumible rápido 3"><span class="rpg-hotbar-key">3</span><span class="rpg-hotbar-icon"></span><small>Vacío</small></button>
+          <button class="rpg-hotbar-slot" type="button" data-hotbar="3" aria-label="Consumible rápido 4"><span class="rpg-hotbar-key">4</span><span class="rpg-hotbar-icon"></span><small>Vacío</small></button>
+          <button class="rpg-hotbar-slot" type="button" data-hotbar="4" aria-label="Consumible rápido 5"><span class="rpg-hotbar-key">5</span><span class="rpg-hotbar-icon"></span><small>Vacío</small></button>
         </div>
 
         <div id="rpg-actions" class="rpg-actions">
-          <button id="rpg-attack" class="rpg-action rpg-attack" type="button"><span class="rpg-key">Espacio</span><span class="rpg-act-label">Atacar</span></button>
-          <button id="rpg-dash" class="rpg-action" type="button"><span class="rpg-key">Shift</span><span class="rpg-act-label">Esquivar</span></button>
-          <button id="rpg-skill" class="rpg-action" type="button"><span class="rpg-key">F</span><span class="rpg-act-label">Habilidad</span></button>
-          <button id="rpg-heal" class="rpg-action" type="button"><span class="rpg-key">Q</span><span class="rpg-act-label">Curar <b id="rpg-potions">3</b></span></button>
-          <button id="rpg-equip" class="rpg-action" type="button"><span class="rpg-key">I</span><span class="rpg-act-label">Equipo</span></button>
-          <button id="rpg-map" class="rpg-action" type="button"><span class="rpg-key">M</span><span class="rpg-act-label">Mapa</span></button>
+          <button id="rpg-attack" class="rpg-action rpg-attack" type="button"><span class="rpg-act-icon" aria-hidden="true">⚔</span><span class="rpg-key">Espacio</span><span class="rpg-act-label">Atacar</span></button>
+          <button id="rpg-dash" class="rpg-action rpg-dash" type="button"><span class="rpg-act-icon" aria-hidden="true">➜</span><span class="rpg-key">Shift</span><span class="rpg-act-label">Esquivar</span></button>
+          <button id="rpg-skill" class="rpg-action rpg-skill" type="button"><span class="rpg-act-icon" aria-hidden="true">✦</span><span class="rpg-key">F</span><span class="rpg-act-label">Habilidad</span></button>
+          <button id="rpg-heal" class="rpg-action rpg-heal" type="button"><span class="rpg-act-icon" aria-hidden="true">♥</span><span class="rpg-key">Q</span><span class="rpg-act-label">Curar <b id="rpg-potions">3</b></span></button>
+          <button id="rpg-equip" class="rpg-action rpg-util" type="button"><span class="rpg-act-icon" aria-hidden="true">▣</span><span class="rpg-key">I</span><span class="rpg-act-label">Equipo</span></button>
+          <button id="rpg-map" class="rpg-action rpg-util" type="button"><span class="rpg-act-icon" aria-hidden="true">▤</span><span class="rpg-key">M</span><span class="rpg-act-label">Mapa</span></button>
         </div>
       </div>
 

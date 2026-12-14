@@ -1,6 +1,6 @@
 import { clamp, hashInt, petXpNeeded } from './utils.js';
 import { PROFILE_ID_PREFIX, PROFILE_ID_ALPHABET, BUFF_DEFS } from '../shared/social.js';
-import { DEFAULT_RPG, RPG_GEAR, RPG_MAX_LEVEL, xpNeeded, playerStats, forgeCost } from '../shared/rpg.js';
+import { DEFAULT_RPG, RPG_GEAR, RPG_MAX_LEVEL, RPG_INVENTORY_SIZE, RPG_HOTBAR_SLOTS, xpNeeded, playerStats, forgeCost, gearValue } from '../shared/rpg.js';
 
 const KEY = 'taberna-pixel-save-v1';
 
@@ -79,6 +79,20 @@ function freshMissions() {
   return { date: dayKey(), list: pickDailyMissions(dayKey()) };
 }
 
+function gearUid() {
+  return `gear-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function normalizeHotbar(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  return Array.from({ length: RPG_HOTBAR_SLOTS }, (_, i) => {
+    const entry = list[i];
+    if (typeof entry !== 'string' || !entry) return null;
+    if (entry === 'potion' || entry.startsWith('food:')) return entry;
+    return null;
+  });
+}
+
 function freshData() {
   return {
     v: 1,
@@ -127,6 +141,8 @@ function migrate(raw) {
       forge: { ...base.rpg.forge, ...(raw.rpg?.forge || {}) },
       trophies: { ...base.rpg.trophies, ...(raw.rpg?.trophies || {}) },
       stats: { ...base.rpg.stats, ...(raw.rpg?.stats || {}) },
+      bag: Array.isArray(raw.rpg?.bag) ? raw.rpg.bag.filter((it) => it && RPG_GEAR[it.id]).slice(0, RPG_INVENTORY_SIZE) : [],
+      hotbar: normalizeHotbar(raw.rpg?.hotbar),
     },
     missions: raw.missions && typeof raw.missions === 'object'
       ? { date: raw.missions.date || null, list: Array.isArray(raw.missions.list) ? raw.missions.list : [] }
@@ -587,7 +603,12 @@ class SaveStore {
   /* RPG ------------------------------------------------------------- */
   rpg() {
     if (!this.data.rpg) this.data.rpg = JSON.parse(JSON.stringify(DEFAULT_RPG));
-    return this.data.rpg;
+    const rpg = this.data.rpg;
+    rpg.gear = { ...DEFAULT_RPG.gear, ...(rpg.gear || {}) };
+    if (!Array.isArray(rpg.bag)) rpg.bag = [];
+    rpg.hotbar = normalizeHotbar(rpg.hotbar);
+    if (!rpg.materials) rpg.materials = { ...DEFAULT_RPG.materials };
+    return rpg;
   }
 
   rpgLevel() { return Math.max(1, Math.min(RPG_MAX_LEVEL, Number(this.rpg().level) || 1)); }
@@ -641,23 +662,151 @@ class SaveStore {
     if (!def) return null;
     const rpg = this.rpg();
     const current = rpg.gear[def.type];
-    // Se equipa automáticamente si mejora la puntuación del slot.
-    const score = (gearId) => {
-      const g = RPG_GEAR[gearId];
-      if (!g) return 0;
-      return (g.atk || 0) * 3 + (g.def || 0) * 2 + (g.hp || 0) * 0.25 + (g.crit || 0) * 30 + (g.speed || 0) * 40;
-    };
-    if (!current || score(id) >= score(current)) rpg.gear[def.type] = id;
+    // El primer objeto de cada ranura se equipa directamente. Los demás se
+    // guardan en la mochila de 40 huecos para que el jugador decida.
+    if (!current) {
+      const inBag = rpg.bag.findIndex((it) => it && it.id === id);
+      if (inBag >= 0) rpg.bag.splice(inBag, 1);
+      rpg.gear[def.type] = id;
+      this.persist();
+      return { gear: def, equipped: true, slot: def.type };
+    }
+    if (this.bagUsage() >= RPG_INVENTORY_SIZE) {
+      const coins = gearValue(def, 0.5);
+      this.data.coins += coins;
+      this.persist();
+      return { gear: def, equipped: false, sold: true, coins, slot: def.type };
+    }
+    rpg.bag.push({ uid: gearUid(), id, addedAt: Date.now() });
     this.persist();
-    return { gear: def, equipped: rpg.gear[def.type] === id, slot: def.type };
+    return { gear: def, equipped: false, stored: true, slot: def.type };
   }
 
-  equipGear(id) {
-    const def = RPG_GEAR[id];
+  bagGear() {
+    return this.rpg().bag.filter((it) => it && RPG_GEAR[it.id]);
+  }
+
+  /**
+   * Huecos que ocupa la mochila. Cada pieza de equipo, cada stacks distinto de
+   * comida, cada material y la poción consumen un hueco, así que el contador
+   * del inventario coincide con lo que ve el jugador en la rejilla.
+   */
+  bagUsage() {
+    const rpg = this.rpg();
+    const foodIds = new Set();
+    const matIds = new Set();
+    for (const [id, n] of Object.entries(this.data.inventory || {})) {
+      if (n > 0 && String(id).startsWith('food-')) foodIds.add(id);
+    }
+    for (const [id, n] of Object.entries(rpg.materials || {})) if (n > 0) matIds.add(id);
+    const potionSlot = (rpg.potions || 0) > 0 ? 1 : 0;
+    return this.bagGear().length + foodIds.size + matIds.size + potionSlot;
+  }
+
+  bagCapacity() {
+    return RPG_INVENTORY_SIZE;
+  }
+
+  equipGear(ref) {
+    const rpg = this.rpg();
+    let index = rpg.bag.findIndex((it) => it && it.uid === ref);
+    if (index < 0) index = rpg.bag.findIndex((it) => it && it.id === ref);
+    const direct = index < 0 ? RPG_GEAR[ref] : null;
+    if (index < 0 && !direct) {
+      return { ok: false, error: 'Ese objeto no está en la mochila.' };
+    }
+    const item = index >= 0 ? rpg.bag[index] : { uid: gearUid(), id: direct.id, addedAt: Date.now() };
+    const def = RPG_GEAR[item.id];
     if (!def) return { ok: false, error: 'Ese objeto no existe.' };
-    this.rpg().gear[def.type] = id;
+    const previous = rpg.gear[def.type] || null;
+    if (index >= 0) {
+      // Intercambio en el mismo hueco de la mochila: la pieza anterior vuelve.
+      if (previous) rpg.bag[index] = { uid: gearUid(), id: previous, addedAt: Date.now() };
+      else rpg.bag.splice(index, 1);
+    } else if (previous && this.bagUsage() >= RPG_INVENTORY_SIZE) {
+      return { ok: false, error: 'La mochila está llena (40/40).' };
+    } else if (previous) {
+      rpg.bag.push({ uid: gearUid(), id: previous, addedAt: Date.now() });
+    }
+    rpg.gear[def.type] = item.id;
     this.persist();
-    return { ok: true, gear: def };
+    return { ok: true, gear: def, previous, slot: def.type };
+  }
+
+  unequipGear(slot) {
+    const rpg = this.rpg();
+    const id = rpg.gear[slot];
+    if (!id || !RPG_GEAR[id]) return { ok: false, error: 'Esa ranura ya está vacía.' };
+    if (this.bagUsage() >= RPG_INVENTORY_SIZE) return { ok: false, error: 'La mochila está llena (40/40).' };
+    const def = RPG_GEAR[id];
+    rpg.gear[slot] = null;
+    rpg.bag.push({ uid: gearUid(), id, addedAt: Date.now() });
+    this.persist();
+    return { ok: true, gear: def, slot };
+  }
+
+  sellBagGear(ref) {
+    const rpg = this.rpg();
+    let index = rpg.bag.findIndex((it) => it && it.uid === ref);
+    if (index < 0) index = rpg.bag.findIndex((it) => it && it.id === ref);
+    if (index < 0) return { ok: false, error: 'Ese objeto no está en la mochila.' };
+    const [item] = rpg.bag.splice(index, 1);
+    const def = RPG_GEAR[item.id];
+    const coins = gearValue(def, 0.5);
+    this.data.coins += coins;
+    this.persist();
+    return { ok: true, gear: def, coins };
+  }
+
+  sellMaterial(id, amount = 1, coins = 0) {
+    const rpg = this.rpg();
+    const have = rpg.materials[id] || 0;
+    const qty = Math.max(0, Math.min(have, Math.floor(amount)));
+    if (!qty) return { ok: false, error: 'No tienes ese material.' };
+    rpg.materials[id] = have - qty;
+    if (coins > 0) this.data.coins += coins;
+    this.persist();
+    return { ok: true, qty, coins };
+  }
+
+  sellPotion(amount = 1, coins = 0) {
+    const rpg = this.rpg();
+    const qty = Math.max(0, Math.min(rpg.potions || 0, Math.floor(amount)));
+    if (!qty) return { ok: false, error: 'No te quedan pociones.' };
+    rpg.potions -= qty;
+    if (coins > 0) this.data.coins += coins;
+    this.persist();
+    return { ok: true, qty, coins };
+  }
+
+  sellFood(id, amount = 1, coins = 0) {
+    const qty = Math.max(0, Math.min(this.itemCount(id), Math.floor(amount)));
+    if (!qty) return { ok: false, error: 'No tienes esa comida.' };
+    this.takeItem(id, qty);
+    if (coins > 0) this.data.coins += coins;
+    this.persist();
+    return { ok: true, qty, coins };
+  }
+
+  hotbar() {
+    return this.rpg().hotbar.slice(0, RPG_HOTBAR_SLOTS);
+  }
+
+  assignHotbar(slot, entry) {
+    const index = Math.max(0, Math.min(RPG_HOTBAR_SLOTS - 1, Math.floor(slot)));
+    const rpg = this.rpg();
+    const value = entry || null;
+    const clean = value && (value === 'potion' || value.startsWith('food:')) ? value : null;
+    if (clean) {
+      for (let i = 0; i < rpg.hotbar.length; i++) if (rpg.hotbar[i] === clean) rpg.hotbar[i] = null;
+    }
+    rpg.hotbar[index] = clean;
+    this.persist();
+    return rpg.hotbar.slice();
+  }
+
+  clearHotbarSlot(slot) {
+    return this.assignHotbar(slot, null);
   }
 
   forgeGear(slot) {

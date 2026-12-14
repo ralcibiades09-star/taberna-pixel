@@ -220,7 +220,8 @@ export class Net {
 
   joinRoom(code, silent = false) {
     if (!this.connected) {
-      this.app.ui?.toast('El servidor no responde. Intenta de nuevo.', 'bad');
+      this.pendingRoom = code;
+      this.app.ui?.toast('Conectando al servidor para entrar a la sala…', 'info');
       return;
     }
     this.socket.emit('room:join', { code, profile: this.profile() }, (res) => {

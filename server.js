@@ -22,8 +22,8 @@ const app = express();
 const server = createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
-  pingInterval: 12000,
-  pingTimeout: 8000,
+  pingInterval: 15000,
+  pingTimeout: 25000,
 });
 
 /** @type {Map<string, Room>} */

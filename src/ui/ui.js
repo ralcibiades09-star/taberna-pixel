@@ -3,7 +3,7 @@ import { sfx } from '../core/audio.js';
 import { escapeHTML, formatCoins, cssUrl } from '../core/utils.js';
 import { drawCharacter, drawPet, drawEmote, EMOTES } from '../game/sprites.js';
 import { BUFF_DEFS, BAR_MENU, THROW_DEFS, JUKEBOX_TRACKS, buffForFood } from '../shared/social.js';
-import { RPG_GEAR, RPG_RARITIES, RPG_ZONES, CHEST_TIERS, playerStats, xpNeeded, RPG_BOSSES, forgeCost, MATERIALS, RPG_MAX_LEVEL } from '../shared/rpg.js';
+import { RPG_GEAR, RPG_RARITIES, RPG_ZONES, CHEST_TIERS, playerStats, xpNeeded, RPG_BOSSES, forgeCost, MATERIALS, RPG_MAX_LEVEL, RPG_GEAR_SLOTS, RPG_INVENTORY_SIZE, gearValue } from '../shared/rpg.js';
 
 const PET_BLURB = {
   cat: 'Ronronea cuando le rascas la barbilla.',
@@ -52,7 +52,8 @@ export class UI {
       'missions-btn', 'missions-count', 'missions-link', 'sound-btn', 'emote-bar', 'cycle-chip', 'clean-chip', 'buff-chip',
       'room-label', 'rpg-hud', 'rpg-minimap', 'rpg-minimap-wrap', 'rpg-zone-mini', 'rpg-level',
       'rpg-hp-fill', 'rpg-hp-text', 'rpg-xp-fill', 'rpg-xp-text', 'rpg-potions', 'rpg-gear-row',
-      'rpg-boss-bar', 'rpg-boss-name', 'rpg-boss-fill', 'rpg-boss-hp',
+      'rpg-boss-bar', 'rpg-boss-name', 'rpg-boss-fill', 'rpg-boss-hp', 'rpg-boss-status', 'rpg-boss-attack',
+      'rpg-status-row', 'rpg-hotbar',
       'rpg-attack', 'rpg-dash', 'rpg-skill', 'rpg-heal', 'rpg-equip', 'rpg-map', 'adventure-link',
     ];
     for (const id of ids) this.el[id] = document.getElementById(id);
@@ -62,7 +63,11 @@ export class UI {
   _bindEvents() {
     const { el } = this;
     el['menu-btn'].addEventListener('click', () => { sfx.click(); this.app.openPauseMenu(); });
-    el['bag-btn'].addEventListener('click', () => { sfx.open(); this.openInventory(this.app.scene); });
+    el['bag-btn'].addEventListener('click', () => {
+      sfx.open();
+      if (this.app.scene?.key === 'adventure') this.openEquipment(this.app.scene);
+      else this.openInventory(this.app.scene);
+    });
     el['pet-btn'].addEventListener('click', () => { sfx.open(); this.openPetPanel(this.app.scene); });
     el['act-btn'].addEventListener('click', () => {
       if (el['act-btn'].disabled || !this.app._canPlay()) return;
@@ -118,6 +123,16 @@ export class UI {
     rpg('rpg-heal', () => this.app.scene?.quickHeal?.());
     rpg('rpg-equip', () => this.openEquipment(this.app.scene));
     rpg('rpg-map', () => this.openWorldMap(this.app.scene));
+    this.el['rpg-hotbar']?.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest?.('[data-hotbar]');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.modalOpen || this.chatOpen || !this.app._canPlay?.()) return;
+      const index = Number(btn.dataset.hotbar);
+      const used = this.app.scene?.useQuickSlot?.(index);
+      if (!used) sfx.click();
+    });
     el['rpg-minimap-wrap']?.addEventListener('click', () => this.openWorldMap(this.app.scene));
     this.syncSound();
   }
@@ -483,6 +498,8 @@ export class UI {
     this.el['rpg-hud']?.classList.toggle('hidden', !on);
     if (on) {
       this.el['rpg-minimap-wrap']?.classList.remove('hidden');
+      this._rpgGearSig = null;
+      this._hotbarSig = null;
     }
   }
 
@@ -502,35 +519,70 @@ export class UI {
     this.el['rpg-potions'].textContent = rpg.potions || 0;
     this.el['rpg-zone-mini'].textContent = scene.zone?.short || scene.zone?.name || '—';
 
-    const sig = [rpg.gear.weapon, rpg.gear.armor, rpg.gear.boots, rpg.gear.ring, rpg.forge.weapon, rpg.forge.armor].join('|');
+    const sig = RPG_GEAR_SLOTS.map((slot) => `${slot}:${rpg.gear[slot] || ''}`).join('|') + `|w${rpg.forge.weapon}|a${rpg.forge.armor}`;
     if (this._rpgGearSig !== sig) {
       this._rpgGearSig = sig;
-      const slots = ['weapon', 'armor', 'boots', 'ring'];
-      this.el['rpg-gear-row'].innerHTML = slots.map((slot) => {
+      this.el['rpg-gear-row'].innerHTML = RPG_GEAR_SLOTS.map((slot) => {
         const id = rpg.gear[slot];
         const g = RPG_GEAR[id];
-        if (!g) return `<span class="rpg-gear-icon" title="Sin ${slot === 'ring' ? 'anillo' : slot === 'weapon' ? 'arma' : slot === 'armor' ? 'armadura' : 'botas'}"></span>`;
+        const label = this._rpgSlotLabel(slot);
+        if (!g) return `<span class="rpg-gear-icon empty" title="Sin ${label}"></span>`;
         const forge = slot === 'weapon' || slot === 'armor' ? rpg.forge[slot] : 0;
-        return `<img class="rpg-gear-icon" data-rarity="${g.rarity}" src="${cssUrl(g.icon)}" alt="${escapeHTML(g.name)}" title="${escapeHTML(g.name)}${forge ? ` +${forge}` : ''} · ${RPG_RARITIES[g.rarity].name}" />`;
+        return `<img class="rpg-gear-icon" data-rarity="${g.rarity}" src="${cssUrl(g.icon)}" alt="${escapeHTML(g.name)}" title="${escapeHTML(label)}: ${escapeHTML(g.name)}${forge ? ` +${forge}` : ''} · ${RPG_RARITIES[g.rarity].name}" />`;
       }).join('');
     }
+
+    const statusChips = [];
+    if (stats.weapon?.effectText) statusChips.push(`<span class="rpg-status-chip weapon">✦ ${escapeHTML(stats.weapon.effectText)}</span>`);
+    const buff = Save.activeBuff();
+    if (buff) {
+      const def = BUFF_DEFS[buff.id];
+      if (def) {
+        const left = Math.max(1, Math.ceil((buff.until - Date.now()) / 1000));
+        statusChips.push(`<span class="rpg-status-chip buff" style="--chip:${def.color || '#f2ce6b'}">${def.icon || '✦'} ${escapeHTML(def.short || def.label)} · ${left}s</span>`);
+      }
+    }
+    if (scene.dodgeCancelT > 0) statusChips.push('<span class="rpg-status-chip dodge">➜ Esquiva encadenada</span>');
+    this.el['rpg-status-row'].innerHTML = statusChips.join('');
+    this._syncHotbar(scene, stats, rpg);
 
     const boss = scene.bossBar;
     if (boss && !boss.dead && boss.state !== 'dormant' && boss.state !== 'dead') {
       this.el['rpg-boss-bar'].classList.remove('hidden');
+      this.el['rpg-boss-bar'].classList.toggle('enraged', !!boss.enraged);
       this.el['rpg-boss-name'].textContent = boss.name;
       this.el['rpg-boss-hp'].textContent = `${Math.max(0, Math.round(boss.hp))} / ${boss.maxHp}`;
       this.el['rpg-boss-fill'].style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
+      const bossStatus = [];
+      if (boss.enraged) bossStatus.push('ENFURECIDO');
+      if (boss.burn && boss.burn.until > scene.time) bossStatus.push('QUEMADURA');
+      if (boss.slowUntil > scene.time) bossStatus.push('ESCARCHA');
+      if (boss.stunUntil > scene.time) bossStatus.push('ATURDIDO');
+      this.el['rpg-boss-status'].textContent = bossStatus.join(' · ');
+      const tel = boss.telegraph;
+      if (boss.state === 'telegraph' && tel) {
+        const name = this._bossAttackName(boss.attack);
+        this.el['rpg-boss-attack'].textContent = `⚠ ${name} · ${Math.max(0, Number(boss.stateT) || 0).toFixed(1)}s`;
+        this.el['rpg-boss-attack'].classList.add('danger');
+      } else if (boss.state === 'recovery') {
+        this.el['rpg-boss-attack'].textContent = 'Recuperándose…';
+        this.el['rpg-boss-attack'].classList.remove('danger');
+      } else {
+        this.el['rpg-boss-attack'].textContent = '';
+        this.el['rpg-boss-attack'].classList.remove('danger');
+      }
     } else {
       this.el['rpg-boss-bar'].classList.add('hidden');
     }
 
     const skillCooling = scene.skillCd > 0;
     this.el['rpg-skill'].classList.toggle('cooling', skillCooling);
+    this.el['rpg-skill'].style.setProperty('--cool', skillCooling ? `${Math.min(100, (scene.skillCd / 8) * 100)}%` : '0%');
     this.el['rpg-skill'].title = skillCooling ? `Habilidad en ${scene.skillCd.toFixed(1)} s` : `Habilidad: ${stats.weapon?.effectText || 'golpe especial'}`;
     const dashCooling = scene.dashCd > 0;
     this.el['rpg-dash'].classList.toggle('cooling', dashCooling);
-    this.el['rpg-dash'].title = dashCooling ? `Esquive en ${scene.dashCd.toFixed(1)} s` : 'Esquive con invulnerabilidad';
+    this.el['rpg-dash'].style.setProperty('--cool', dashCooling ? `${Math.min(100, (scene.dashCd / (stats.dashCd || 1.8)) * 100)}%` : '0%');
+    this.el['rpg-dash'].title = dashCooling ? `Esquive en ${scene.dashCd.toFixed(1)} s` : 'Esquive con invulnerabilidad · cancela la recuperación del ataque';
     this.el['rpg-attack'].classList.toggle('cooling', scene.dead);
     this.el['rpg-heal'].title = `Poción o comida (${rpg.potions || 0} pociones)`;
 
@@ -543,6 +595,79 @@ export class UI {
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       scene.drawMinimap(ctx, 184, 110, false);
     }
+  }
+
+  _rpgSlotLabel(slot) {
+    return { weapon: 'Arma principal', armor: 'Armadura', helmet: 'Casco', boots: 'Botas', ring: 'Anillo' }[slot] || slot;
+  }
+
+  _bossAttackName(attack) {
+    return {
+      slam: 'golpe sísmico', rocks: 'lluvia de rocas', charge: 'embestida', darkBurst: 'explosión oscura',
+      darkRay: 'rayo oscuro', summon: 'invocación', iceWave: 'onda de hielo', scythe: 'guadaña',
+      abyssHands: 'manos del abismo', teleport: 'salto abisal',
+    }[attack] || attack || 'ataque';
+  }
+
+  _hotbarEntryInfo(entry) {
+    if (!entry) return { icon: '', name: 'Vacío', count: 0, empty: true };
+    if (entry === 'potion') {
+      return { icon: 'rpg/icons/potion.png', name: 'Poción', count: Save.rpg().potions || 0, empty: false };
+    }
+    if (entry.startsWith('food:')) {
+      const id = entry.slice(5);
+      const food = (this.app.assets.manifest.food || []).find((f) => f.id === id);
+      return { icon: food?.sprite || 'props/food/food-apple.png', name: food?.name || 'Comida', count: Save.itemCount(id), empty: false };
+    }
+    return { icon: '', name: 'Vacío', count: 0, empty: true };
+  }
+
+  _syncHotbar(scene, stats, rpg) {
+    const bar = this.el['rpg-hotbar'];
+    if (!bar) return;
+    const entries = Save.hotbar();
+    const sig = [stats.weapon?.id || '', stats.weapon?.effectText || '', rpg.potions || 0, ...entries.map((e) => {
+      if (!e) return '';
+      if (e === 'potion') return `p${rpg.potions || 0}`;
+      return `${e}:${Save.itemCount(e.slice(5))}`;
+    })].join('|');
+    if (this._hotbarSig !== sig) {
+      this._hotbarSig = sig;
+      bar.querySelectorAll('[data-hotbar]').forEach((btn) => {
+        const index = Number(btn.dataset.hotbar);
+        const icon = btn.querySelector('.rpg-hotbar-icon');
+        const small = btn.querySelector('small');
+        if (index === 0) {
+          const weapon = stats.weapon;
+          icon.innerHTML = weapon ? `<img src="${cssUrl(weapon.icon)}" alt="" data-rarity="${weapon.rarity}" />` : '';
+          small.textContent = weapon?.effectText ? 'Habilidad' : 'Arma';
+          btn.title = weapon ? `${weapon.name} · ${weapon.effectText || 'sin habilidad especial'}` : 'Sin arma';
+          btn.classList.toggle('empty', !weapon);
+        } else {
+          const info = this._hotbarEntryInfo(entries[index - 1]);
+          icon.innerHTML = info.icon ? `<img src="${cssUrl(info.icon)}" alt="" />` : '<span class="rpg-hotbar-plus">+</span>';
+          small.textContent = info.empty ? 'Vacío' : info.name;
+          btn.classList.toggle('empty', info.empty);
+          btn.classList.toggle('depleted', !info.empty && info.count <= 0);
+          btn.title = info.empty ? 'Asigna un consumible desde la mochila (I)' : `${info.name} · ${info.count} restantes`;
+          const count = btn.querySelector('.rpg-hotbar-count');
+          if (count) count.remove();
+          if (!info.empty && info.count > 0) {
+            const badge = document.createElement('b');
+            badge.className = 'rpg-hotbar-count';
+            badge.textContent = info.count > 99 ? '99' : info.count;
+            btn.appendChild(badge);
+          }
+        }
+      });
+    }
+    bar.querySelectorAll('[data-hotbar]').forEach((btn) => {
+      const index = Number(btn.dataset.hotbar);
+      const cd = index === 0 ? scene.skillCd || 0 : scene.quickCds?.[index - 1] || 0;
+      btn.classList.toggle('cooling', cd > 0);
+      const max = index === 0 ? 8 : 1.6;
+      btn.style.setProperty('--hot-cool', `${Math.min(100, (cd / max) * 100)}%`);
+    });
   }
 
   openWorldMap(scene) {
@@ -690,42 +815,308 @@ export class UI {
   }
 
   openEquipment(scene) {
-    if (!scene || scene.key !== 'adventure') return;
     sfx.open();
-    const rpg = Save.rpg();
-    const stats = scene.stats || playerStats(rpg);
-    const slotName = { weapon: 'Arma', armor: 'Armadura', boots: 'Botas', ring: 'Anillo' };
-    const card = (slot) => {
-      const g = RPG_GEAR[rpg.gear[slot]];
-      if (!g) return `<article class="equip-slot empty"><span class="equip-slot-tag">${slotName[slot]}</span><div class="equip-slot-body"><strong>Vacío</strong><small>Busca equipo en cofres y jefes.</small></div></article>`;
-      const forge = slot === 'weapon' || slot === 'armor' ? rpg.forge[slot] : 0;
-      const r = RPG_RARITIES[g.rarity];
-      const mods = [g.atk ? `+${g.atk} ataque` : '', g.def ? `+${g.def} defensa` : '', g.hp ? `+${g.hp} PV` : '', g.crit ? `+${Math.round(g.crit * 100)}% crítico` : '', g.speed ? `+${Math.round(g.speed * 100)}% velocidad` : ''].filter(Boolean).join(' · ');
-      return `<article class="equip-slot" data-rarity="${g.rarity}">
-        <span class="equip-slot-tag">${slotName[slot]}</span>
-        <img src="${cssUrl(g.icon)}" alt="" />
-        <div class="equip-slot-body">
-          <strong>${escapeHTML(g.name)}${forge ? ` <em>+${forge}</em>` : ''}</strong>
-          <span class="equip-rarity" style="color:${r.color}">${r.name}</span>
-          <small>${mods || 'Sin modificadores'}</small>
-          ${g.effectText ? `<small class="equip-effect">✦ ${escapeHTML(g.effectText)}</small>` : ''}
-          <p>${escapeHTML(g.blurb || '')}</p>
-        </div>
-      </article>`;
+    const isAdventure = scene?.key === 'adventure';
+    let filter = 'todo';
+    let selected = null;
+    const filters = [
+      { id: 'todo', label: 'Todo' },
+      { id: 'armas', label: 'Armas' },
+      { id: 'armaduras', label: 'Armaduras' },
+      { id: 'comida', label: 'Comida y pociones' },
+      { id: 'materiales', label: 'Materiales' },
+    ];
+    const matchFilter = (item) => {
+      if (filter === 'todo') return true;
+      if (filter === 'armas') return item.kind === 'gear' && item.gear.type === 'weapon';
+      if (filter === 'armaduras') return item.kind === 'gear' && ['armor', 'helmet', 'boots', 'ring'].includes(item.gear.type);
+      if (filter === 'comida') return item.kind === 'food' || item.kind === 'potion';
+      if (filter === 'materiales') return item.kind === 'material';
+      return true;
     };
-    const mats = Object.entries(rpg.materials || {}).filter(([, n]) => n > 0)
-      .map(([k, n]) => `<span class="equip-mat">${escapeHTML(k)} · ${n}</span>`).join('') || '<span class="equip-mat muted">Aún no tienes materiales.</span>';
-    this.openModal({
-      kicker: 'Mochila de aventura', title: `${this.app.profileName()} · Nivel ${stats.level}`, wide: true,
-      sub: `Ataque ${stats.atk} · Defensa ${stats.def} · Crítico ${Math.round(stats.crit * 100)}% · ${stats.maxHp} PV · ${rpg.potions || 0} pociones`,
-      body: `<div class="equip-grid">${['weapon', 'armor', 'boots', 'ring'].map(card).join('')}</div>
-        <div class="equip-materials"><strong>Materiales</strong><div>${mats}</div></div>
-        <p class="shop-hint">La forja de tu cabaña sube armas y armaduras de +1 a +5. Los jefes sueltan cofres Míticos con equipo legendario garantizado.</p>`,
-      actions: [
-        { label: 'Abrir mapa', kind: 'secondary', close: true, onClick: () => this.openWorldMap(scene) },
-        { label: 'Cerrar', kind: 'ghost', close: true },
-      ],
-    });
+    const modRow = (label, next, current, suffix = '') => {
+      const delta = next - current;
+      const cls = delta > 0 ? 'up' : delta < 0 ? 'down' : 'same';
+      const sign = delta > 0 ? `+${delta}` : `${delta}`;
+      return `<div class="cmp-row"><span>${label}</span><b>${next > 0 ? `+${next}` : '—'}${suffix}</b><em>vs ${current > 0 ? `+${current}` : '—'}${suffix}</em><i class="${cls}">${cls === 'same' ? '=' : sign}${suffix}</i></div>`;
+    };
+    const render = () => {
+      const rpg = Save.rpg();
+      const stats = (isAdventure && scene.stats) || playerStats(rpg);
+      const items = this._rpgInventoryItems();
+      const filtered = items.filter(matchFilter);
+      const usage = Save.bagUsage();
+      const capacity = RPG_INVENTORY_SIZE;
+      const slots = [];
+      for (let i = 0; i < capacity; i++) slots.push(filtered[i] || null);
+      const slotHTML = (slot) => {
+        const id = rpg.gear[slot];
+        const g = RPG_GEAR[id];
+        const label = this._rpgSlotLabel(slot);
+        const forge = slot === 'weapon' || slot === 'armor' ? rpg.forge[slot] : 0;
+        const active = selected?.kind === 'equipped' && selected.slot === slot ? ' selected' : '';
+        return `<button type="button" class="paper-slot${active}${g ? '' : ' empty'}" data-pick-kind="equipped" data-pick-slot="${slot}" data-rarity="${g?.rarity || ''}" aria-label="${label}">
+          <span class="paper-slot-label">${label}</span>
+          <span class="paper-slot-art">${g ? `<img src="${cssUrl(g.icon)}" alt="" />` : '<b>+</b>'}</span>
+          <span class="paper-slot-name">${g ? `${escapeHTML(g.name)}${forge ? ` <em>+${forge}</em>` : ''}` : 'Vacío'}</span>
+        </button>`;
+      };
+      const bagHTML = slots.map((item, i) => {
+        if (!item) return `<span class="bag-cell empty" aria-hidden="true">${i + 1}</span>`;
+        const active = selected && selected.kind === item.kind && selected.uid === item.uid && selected.id === item.id ? ' selected' : '';
+        const count = item.count > 1 ? `<b class="bag-count">${item.count}</b>` : '';
+        return `<button type="button" class="bag-cell${active}" data-pick-kind="${item.kind}" data-pick-uid="${item.uid || ''}" data-pick-id="${escapeHTML(item.id)}" data-rarity="${item.rarity || ''}" title="${escapeHTML(item.name)}">
+          <img src="${cssUrl(item.icon)}" alt="" />${count}<span>${escapeHTML(item.name)}</span>
+        </button>`;
+      }).join('');
+      const equipped = selected?.kind === 'equipped' ? RPG_GEAR[rpg.gear[selected.slot]] : null;
+      const item = selected?.kind === 'gear'
+        ? items.find((it) => it.kind === 'gear' && it.uid === selected.uid)
+        : selected?.kind && selected.kind !== 'equipped'
+          ? items.find((it) => it.kind === selected.kind && it.id === selected.id)
+          : null;
+      let detail = '<div class="item-detail-empty"><strong>Selecciona un objeto</strong><p>Toca cualquier pieza de la mochila o del muñeco para ver su tarjeta comparativa. Equipar, desequipar y vender sin salir del combate no interrumpe la aventura.</p></div>';
+      if (equipped) {
+        const cur = RPG_GEAR[rpg.gear[selected.slot]];
+        const r = RPG_RARITIES[cur.rarity] || RPG_RARITIES.comun;
+        const forge = selected.slot === 'weapon' || selected.slot === 'armor' ? rpg.forge[selected.slot] : 0;
+        const attrs = [
+          cur.atk ? `+${cur.atk} ATK` : '', cur.def ? `+${cur.def} DEF` : '', cur.hp ? `+${cur.hp} PV` : '',
+          cur.speed ? `+${Math.round(cur.speed * 100)}% VEL` : '', cur.crit ? `+${Math.round(cur.crit * 100)}% CRIT` : '',
+        ].filter(Boolean).join(' · ');
+        detail = `<article class="item-card" data-rarity="${cur.rarity}">
+          <div class="item-card-art"><img src="${cssUrl(cur.icon)}" alt="" /></div>
+          <div class="item-card-copy">
+            <div class="item-card-head"><strong>${escapeHTML(cur.name)}${forge ? ` <em>+${forge}</em>` : ''}</strong><span class="equip-rarity" style="color:${r.color}">${r.name}</span></div>
+            <span class="item-tag">Equipado · ${this._rpgSlotLabel(selected.slot)}</span>
+            <p>${escapeHTML(cur.blurb || '')}</p>
+            <div class="cmp-grid">${attrs || '<div class="cmp-row"><span>Sin modificadores</span></div>'}</div>
+            <div class="cmp-ability"><span>Habilidad especial</span><b>${cur.effectText ? `✦ ${escapeHTML(cur.effectText)}` : 'Golpe básico'}</b></div>
+            <div class="item-actions">
+              <button type="button" class="btn btn-primary btn-small" data-action="unequip" data-slot="${selected.slot}">Desequipar</button>
+              <button type="button" class="btn btn-ghost btn-small" data-close-inv>Volver al combatir</button>
+            </div>
+          </div>
+        </article>`;
+      } else if (item && item.kind === 'gear') {
+        const g = item.gear;
+        const cur = RPG_GEAR[rpg.gear[g.type]] || null;
+        const r = RPG_RARITIES[g.rarity] || RPG_RARITIES.comun;
+        const speedPct = Math.round((g.speed || 0) * 100);
+        const curSpeed = Math.round((cur?.speed || 0) * 100);
+        const compare = [
+          modRow('Ataque', g.atk || 0, cur?.atk || 0),
+          modRow('Defensa', g.def || 0, cur?.def || 0),
+          modRow('Vida', g.hp || 0, cur?.hp || 0),
+          modRow('Velocidad', speedPct, curSpeed, '%'),
+          modRow('Crítico', Math.round((g.crit || 0) * 100), Math.round((cur?.crit || 0) * 100), '%'),
+        ].join('');
+        detail = `<article class="item-card" data-rarity="${g.rarity}">
+          <div class="item-card-art"><img src="${cssUrl(g.icon)}" alt="" /></div>
+          <div class="item-card-copy">
+            <div class="item-card-head"><strong>${escapeHTML(g.name)}</strong><span class="equip-rarity" style="color:${r.color}">${r.name}</span></div>
+            <span class="item-tag">${this._rpgSlotLabel(g.type)} · en la mochila</span>
+            <p>${escapeHTML(g.blurb || '')}</p>
+            <div class="cmp-grid">${compare}</div>
+            <div class="cmp-ability"><span>Habilidad especial</span><b>${g.effectText ? `✦ ${escapeHTML(g.effectText)}` : 'Golpe básico'}</b><em>Actual: ${cur?.effectText ? escapeHTML(cur.effectText) : 'sin habilidad'}</em></div>
+            <div class="item-actions">
+              <button type="button" class="btn btn-primary btn-small" data-action="equip" data-uid="${item.uid}">Equipar</button>
+              <button type="button" class="btn btn-secondary btn-small" data-action="sell" data-uid="${item.uid}">Vender · ${item.value} 🪙</button>
+            </div>
+          </div>
+        </article>`;
+      } else if (item && (item.kind === 'food' || item.kind === 'potion')) {
+        const entry = item.kind === 'potion' ? 'potion' : `food:${item.id}`;
+        const hotbar = Save.hotbar();
+        const assign = hotbar.map((e, i) => `<button type="button" class="btn ${e === entry ? 'btn-primary' : 'btn-ghost'} btn-small" data-action="assign" data-entry="${entry}" data-hotslot="${i}">Barra ${i + 2}</button>`).join('');
+        detail = `<article class="item-card" data-rarity="${item.kind === 'potion' ? 'oro' : 'comun'}">
+          <div class="item-card-art"><img src="${cssUrl(item.icon)}" alt="" /></div>
+          <div class="item-card-copy">
+            <div class="item-card-head"><strong>${escapeHTML(item.name)}</strong><span class="item-tag">x${item.count}</span></div>
+            <p>${item.kind === 'potion' ? 'Bebida de recuperación rápida. Cura el 45% de tu vida máxima.' : `${item.hearts} corazones de comida. Da vida y un buff temporal a tu mascota y a ti.`}</p>
+            <div class="cmp-ability"><span>Barra rápida</span><b>${hotbar.includes(entry) ? 'Ya asignado' : 'Sin asignar'}</b></div>
+            <div class="item-actions wrap">${assign}
+              <button type="button" class="btn btn-secondary btn-small" data-action="sell-stack" data-kind="${item.kind}" data-id="${item.id}" data-qty="1">Vender 1 · ${item.value} 🪙</button>
+              <button type="button" class="btn btn-ghost btn-small" data-action="sell-stack" data-kind="${item.kind}" data-id="${item.id}" data-qty="${item.count}">Vender todo</button>
+            </div>
+          </div>
+        </article>`;
+      } else if (item && item.kind === 'material') {
+        detail = `<article class="item-card" data-rarity="hierro">
+          <div class="item-card-art"><img src="${cssUrl(item.icon)}" alt="" /></div>
+          <div class="item-card-copy">
+            <div class="item-card-head"><strong>${escapeHTML(item.name)}</strong><span class="item-tag">x${item.count}</span></div>
+            <p>Material de forja y trueque. La forja de tu cabaña lo usa para reforzar armas y armaduras.</p>
+            <div class="item-actions">
+              <button type="button" class="btn btn-secondary btn-small" data-action="sell-stack" data-kind="material" data-id="${item.id}" data-qty="1">Vender 1 · ${item.value} 🪙</button>
+              <button type="button" class="btn btn-ghost btn-small" data-action="sell-stack" data-kind="material" data-id="${item.id}" data-qty="${item.count}">Vender todo</button>
+            </div>
+          </div>
+        </article>`;
+      }
+      const hotbarHTML = Save.hotbar().map((entry, i) => {
+        const info = this._hotbarEntryInfo(entry);
+        return `<div class="hotbar-config-slot${info.empty ? ' empty' : ''}">
+          <span class="hotbar-config-key">${i + 2}</span>
+          <span class="hotbar-config-icon">${info.icon ? `<img src="${cssUrl(info.icon)}" alt="" />` : '+'}</span>
+          <span class="hotbar-config-name">${info.empty ? 'Vacío' : escapeHTML(info.name)}</span>
+          ${info.empty ? '' : `<button type="button" data-action="clear-hotbar" data-hotslot="${i}" aria-label="Quitar">×</button>`}
+        </div>`;
+      }).join('');
+      const tabsHTML = filters.map((f) => `<button type="button" class="inv-filter${filter === f.id ? ' active' : ''}" data-filter="${f.id}">${f.label}</button>`).join('');
+      const { body } = this.openModal({
+        kicker: 'Mochila de aventura', title: `${this.app.profileName()} · Equipo y mochila`,
+        sub: `ATK ${stats.atk} · DEF ${stats.def} · ${stats.maxHp} PV · VEL ${Math.round((stats.speed || 1) * 100)}% · Crítico ${Math.round(stats.crit * 100)}%`,
+        wide: true,
+        body: `<div class="rpg-inv-layout">
+          <section class="paper-doll-panel">
+            <div class="panel-head"><span>EQUIPO</span><b>${RPG_GEAR_SLOTS.filter((s) => rpg.gear[s]).length}/5</b></div>
+            <div class="paper-doll">${RPG_GEAR_SLOTS.map(slotHTML).join('')}</div>
+            <div class="paper-doll-stats">
+              <span><b>${stats.atk}</b> ATK</span><span><b>${stats.def}</b> DEF</span><span><b>${stats.maxHp}</b> PV</span>
+              <span><b>${Math.round(stats.crit * 100)}%</b> CRIT</span><span><b>${Math.round((stats.speed || 1) * 100)}%</b> VEL</span>
+            </div>
+            <p class="shop-hint">Toca una pieza equipada para ver su tarjeta y desequiparla en cualquier momento.</p>
+          </section>
+          <section class="bag-panel">
+            <div class="panel-head"><span>MOCHILA</span><b class="bag-counter${usage > capacity ? ' full' : ''}">${Math.min(usage, capacity)}/${capacity}</b></div>
+            <div class="inv-filters">${tabsHTML}</div>
+            <div class="rpg-bag-grid">${bagHTML}</div>
+            ${usage > capacity ? `<p class="bag-warning">Mochila llena (${usage}/${capacity}). Vende objetos repetidos para liberar espacio.</p>` : ''}
+          </section>
+        </div>
+        <section class="item-detail-panel">${detail}</section>
+        <section class="hotbar-config">
+          <div class="panel-head"><span>BARRA RÁPIDA</span><b>Teclas 1–5</b></div>
+          <div class="hotbar-config-row">
+            <div class="hotbar-config-slot weapon"><span class="hotbar-config-key">1</span><span class="hotbar-config-icon"><img src="${cssUrl(stats.weapon?.icon || 'rpg/icons/sword-basic.png')}" alt="" /></span><span class="hotbar-config-name">${escapeHTML(stats.weapon?.name || 'Arma')}</span></div>
+            ${hotbarHTML}
+          </div>
+          <p class="shop-hint">La ranura 1 lanza la habilidad especial del arma. Las ranuras 2–5 usan pociones o comida al instante durante el combate.</p>
+        </section>`,
+        actions: [
+          ...(isAdventure ? [{ label: 'Abrir mapa', kind: 'secondary', close: true, onClick: () => this.openWorldMap(scene) }] : []),
+          { label: 'Cerrar', kind: 'ghost', close: true },
+        ],
+      });
+      body.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => {
+        filter = b.dataset.filter;
+        sfx.click();
+        render();
+      }));
+      body.querySelectorAll('[data-pick-kind]').forEach((b) => b.addEventListener('click', () => {
+        sfx.click();
+        selected = {
+          kind: b.dataset.pickKind,
+          uid: b.dataset.pickUid || null,
+          id: b.dataset.pickId || null,
+          slot: b.dataset.pickSlot || null,
+        };
+        render();
+      }));
+      body.querySelectorAll('[data-action]').forEach((b) => b.addEventListener('click', () => {
+        const action = b.dataset.action;
+        let msg = null;
+        if (action === 'equip') {
+          const res = Save.equipGear(b.dataset.uid);
+          if (!res.ok) msg = res.error;
+          else { msg = `${res.gear.name} equipado${res.previous ? ` · ${RPG_GEAR[res.previous]?.name || 'pieza anterior'} a la mochila` : ''}.`; sfx.level(); }
+        } else if (action === 'unequip') {
+          const res = Save.unequipGear(b.dataset.slot);
+          if (!res.ok) msg = res.error;
+          else { msg = `${res.gear.name} desequipado y guardado en la mochila.`; sfx.click(); }
+        } else if (action === 'sell') {
+          const res = Save.sellBagGear(b.dataset.uid);
+          if (!res.ok) msg = res.error;
+          else { msg = `${res.gear.name} vendido por ${res.coins} monedas.`; sfx.coin(); selected = null; }
+        } else if (action === 'sell-stack') {
+          const qty = Number(b.dataset.qty) || 1;
+          const kind = b.dataset.kind;
+          const itemDef = this._rpgInventoryItems().find((it) => it.kind === kind && it.id === b.dataset.id);
+          const price = itemDef ? itemDef.value * qty : 0;
+          let res;
+          if (kind === 'food') res = Save.sellFood(b.dataset.id, qty, price);
+          else if (kind === 'material') res = Save.sellMaterial(b.dataset.id, qty, price);
+          else res = Save.sellPotion(qty, price);
+          if (!res.ok) msg = res.error;
+          else { msg = `Vendidos ${res.qty} por ${res.coins} monedas.`; sfx.coin(); }
+          const list = this._rpgInventoryItems();
+          const still = list.find((it) => it.kind === kind && it.id === b.dataset.id);
+          if (!still) selected = null;
+        } else if (action === 'assign') {
+          Save.assignHotbar(Number(b.dataset.hotslot), b.dataset.entry);
+          msg = `Asignado a la ranura rápida ${Number(b.dataset.hotslot) + 2}.`;
+          sfx.click();
+        } else if (action === 'clear-hotbar') {
+          Save.clearHotbarSlot(Number(b.dataset.hotslot));
+          msg = 'Ranura rápida vaciada.';
+          sfx.click();
+        }
+        this._refreshAdventureEquipment(scene);
+        if (msg) this.toast(msg, action.includes('sell') ? 'good' : 'info');
+        render();
+      }));
+      body.querySelectorAll('[data-close-inv]').forEach((b) => b.addEventListener('click', () => this.closeModal()));
+    };
+    render();
+  }
+
+  openRpgInventory(scene) {
+    return this.openEquipment(scene);
+  }
+
+  _rpgInventoryItems() {
+    const items = [];
+    for (const it of Save.bagGear()) {
+      const g = RPG_GEAR[it.id];
+      if (!g) continue;
+      items.push({
+        kind: 'gear', uid: it.uid, id: it.id, gear: g, name: g.name, icon: g.icon,
+        rarity: g.rarity, type: g.type, count: 1, value: gearValue(g, 0.5),
+      });
+    }
+    const foodDefs = this.app.assets.manifest.food || [];
+    for (const [id, n] of Object.entries(Save.data.inventory || {})) {
+      if (!n || !String(id).startsWith('food-')) continue;
+      const f = foodDefs.find((x) => x.id === id);
+      // Si el catálogo no conoce el id, se muestra igual para que el contador
+      // de la mochila nunca esconda objetos.
+      items.push({
+        kind: 'food', id,
+        name: f?.name || id.replace(/^food-/, '').replace(/-/g, ' '),
+        icon: f?.sprite || 'rpg/icons/heart.png',
+        count: n,
+        hearts: f?.hearts || 0,
+        value: Math.max(1, Math.round((f?.price || 10) * 0.4)),
+      });
+    }
+    const rpg = Save.rpg();
+    if ((rpg.potions || 0) > 0) {
+      items.push({ kind: 'potion', id: 'potion', name: 'Poción de curación', icon: 'rpg/icons/potion.png', count: rpg.potions, value: 12 });
+    }
+    const matValues = { hierro: 6, oro: 12, esencia: 16, hueso: 5, hielo: 14, abisal: 30 };
+    for (const [id, n] of Object.entries(rpg.materials || {})) {
+      if (!n) continue;
+      const m = MATERIALS[id];
+      items.push({
+        kind: 'material', id,
+        name: m?.name || id,
+        icon: m?.icon || 'rpg/icons/gem.png',
+        count: n,
+        value: matValues[id] || 5,
+      });
+    }
+    return items;
+  }
+
+  _refreshAdventureEquipment(scene) {
+    const stats = Save.rpgStats();
+    if (scene?.key === 'adventure') {
+      scene.stats = stats;
+      if (scene.hp != null) scene.hp = Math.min(scene.hp, stats.maxHp);
+      this.syncRpgHud(scene);
+    }
+    this.refreshStats();
   }
 
   openAdventureExit(scene) {
@@ -751,7 +1142,7 @@ export class UI {
       body: `<div class="adventure-split">
         <div><p class="shop-hint">Sal de la taberna con tu personaje y tu mascota. Los enemigos sueltan monedas, materiales, XP y equipo. Cada jefe guarda un cofre de nivel 2–4; el Bringer of Death garantiza un Cofre Mítico.</p>
         <ul class="adventure-zone-list">${bosses}</ul></div>
-        <div class="adventure-note"><strong>Controles</strong><p>Espacio / J: combo de 3 cortes.</p><p>Shift / K: esquive con invulnerabilidad.</p><p>F: habilidad del arma.</p><p>Q / 1: poción o comida.</p><p>M: mapa · I: equipo.</p></div>
+        <div class="adventure-note"><strong>Controles</strong><p>Espacio / J: combo de 3 cortes con auto-apuntado suave.</p><p>Shift / K: esquive que cancela la recuperación del ataque.</p><p>F: habilidad del arma.</p><p>Q: poción o comida · 1–5: barra rápida.</p><p>M: mapa · I: equipo, mochila de 40 y desequipar.</p></div>
       </div>`,
       actions: [
         { label: 'Aventura en solitario', kind: 'primary', close: true, onClick: () => this.app.startAdventure(false) },
@@ -1116,6 +1507,7 @@ export class UI {
   }
 
   openInventory(scene) {
+    if (scene?.key === 'adventure') return this.openEquipment(scene);
     const app = this.app;
     let tab = 'items';
     const render = () => {

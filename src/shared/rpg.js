@@ -238,6 +238,33 @@ export const RPG_GEAR = {
     effect: 'wind', effectText: '+25% velocidad y dash más rápido',
     blurb: 'Cada paso deja una hoja suspendida en el aire.',
   },
+  'capucha-viajera': {
+    id: 'capucha-viajera', name: 'Capucha Viajera', type: 'helmet', rarity: 'comun',
+    icon: 'rpg/icons/helmet-hood.png', def: 1, value: 16,
+    blurb: 'Tela remendada que huele a camino y a fogata.',
+  },
+  'casco-hierro': {
+    id: 'casco-hierro', name: 'Casco de Hierro', type: 'helmet', rarity: 'hierro',
+    icon: 'rpg/icons/helmet-iron.png', def: 3, hp: 5, value: 58,
+    blurb: 'Pesa, suena al caminar y te ha salvado más de una vez.',
+  },
+  'yelmo-dorado': {
+    id: 'yelmo-dorado', name: 'Yelmo Dorado', type: 'helmet', rarity: 'oro',
+    icon: 'rpg/icons/helmet-gold.png', def: 5, hp: 12, value: 175,
+    blurb: 'La visera refleja el sol y asusta a los cuervos.',
+  },
+  'corona-espinas': {
+    id: 'corona-espinas', name: 'Corona de Espinas', type: 'helmet', rarity: 'epico',
+    icon: 'rpg/icons/helmet-thorns.png', def: 6, crit: 0.04, value: 340,
+    effect: 'thornCrown', effectText: '+4% crítico',
+    blurb: 'Duele llevarla. Duele más quitársela a quien la perdió.',
+  },
+  'yelmo-abisal': {
+    id: 'yelmo-abisal', name: 'Yelmo Abisal', type: 'helmet', rarity: 'legendario',
+    icon: 'rpg/icons/helmet-abyss.png', def: 9, hp: 28, value: 720,
+    effect: 'abyss', effectText: 'Susurra antes de los golpes',
+    blurb: 'Forjado con sombra prensada. Nunca se empaña.',
+  },
   'anillo-hierro': {
     id: 'anillo-hierro', name: 'Anillo de Hierro', type: 'ring', rarity: 'hierro',
     icon: 'rpg/icons/ring.png', atk: 3, value: 55,
@@ -263,9 +290,14 @@ export const RPG_GEAR = {
 export const GEAR_BY_TYPE = {
   weapon: Object.values(RPG_GEAR).filter((g) => g.type === 'weapon'),
   armor: Object.values(RPG_GEAR).filter((g) => g.type === 'armor'),
+  helmet: Object.values(RPG_GEAR).filter((g) => g.type === 'helmet'),
   boots: Object.values(RPG_GEAR).filter((g) => g.type === 'boots'),
   ring: Object.values(RPG_GEAR).filter((g) => g.type === 'ring'),
 };
+
+export const RPG_GEAR_SLOTS = ['weapon', 'armor', 'helmet', 'boots', 'ring'];
+export const RPG_INVENTORY_SIZE = 40;
+export const RPG_HOTBAR_SLOTS = 4;
 
 export const DEFAULT_RPG = {
   level: 1,
@@ -275,9 +307,12 @@ export const DEFAULT_RPG = {
   gear: {
     weapon: 'espada-oxidada',
     armor: 'tunica-viajera',
+    helmet: 'capucha-viajera',
     boots: 'botas-cuero',
-    ring: null,
+    ring: 'anillo-hierro',
   },
+  bag: [],
+  hotbar: [null, null, null, null],
   forge: { weapon: 0, armor: 0 },
   trophies: { golem: false, nightborne: false, necromancer: false, frost: false, bringer: false },
   stats: { kills: 0, bosses: 0, chests: 0, damage: 0 },
@@ -298,20 +333,24 @@ export function playerStats(rpg) {
   let lifesteal = 0;
   let reflect = 0;
   let dashCd = 1.8;
-  const weapon = RPG_GEAR[r.gear?.weapon] || RPG_GEAR['espada-oxidada'];
-  const armor = RPG_GEAR[r.gear?.armor] || RPG_GEAR['tunica-viajera'];
-  const boots = RPG_GEAR[r.gear?.boots] || RPG_GEAR['botas-cuero'];
-  const ring = RPG_GEAR[r.gear?.ring] || null;
+  const gearMap = r.gear || DEFAULT_RPG.gear;
+  const weapon = gearMap.weapon ? RPG_GEAR[gearMap.weapon] || null : null;
+  const armor = gearMap.armor ? RPG_GEAR[gearMap.armor] || null : null;
+  const helmet = gearMap.helmet ? RPG_GEAR[gearMap.helmet] || null : null;
+  const boots = gearMap.boots ? RPG_GEAR[gearMap.boots] || null : null;
+  const ring = gearMap.ring ? RPG_GEAR[gearMap.ring] || null : null;
   const wForge = Math.max(0, Math.min(5, Number(r.forge?.weapon) || 0));
   const aForge = Math.max(0, Math.min(5, Number(r.forge?.armor) || 0));
-  atk += (weapon.atk || 0) * (1 + wForge * 0.1);
-  def += (armor.def || 0) * (1 + aForge * 0.1);
-  maxHp += armor.hp || 0;
-  speed += boots.speed || 0;
-  dashCd *= 1 - (boots.dashCd || 0);
-  if (weapon.effect === 'lifesteal') lifesteal += 0.12;
-  if (weapon.effect === 'drain') { lifesteal += 0.08; }
-  if (armor.effect === 'reflect') reflect += 0.2;
+  atk += (weapon?.atk || 0) * (1 + wForge * 0.1);
+  def += (armor?.def || 0) * (1 + aForge * 0.1);
+  def += helmet?.def || 0;
+  maxHp += (armor?.hp || 0) + (helmet?.hp || 0);
+  crit += helmet?.crit || 0;
+  speed += boots?.speed || 0;
+  dashCd *= 1 - (boots?.dashCd || 0);
+  if (weapon?.effect === 'lifesteal') lifesteal += 0.12;
+  if (weapon?.effect === 'drain') { lifesteal += 0.08; }
+  if (armor?.effect === 'reflect') reflect += 0.2;
   if (ring) {
     atk += ring.atk || 0;
     maxHp += ring.hp || 0;
@@ -321,8 +360,13 @@ export function playerStats(rpg) {
     level, maxHp: Math.round(maxHp), atk: Math.round(atk * 10) / 10,
     def: Math.round(def * 10) / 10, crit: Math.min(0.5, crit),
     speed: Math.round(speed * 100) / 100, lifesteal, reflect, dashCd,
-    weapon, armor, boots, ring,
+    weapon, armor, helmet, boots, ring,
   };
+}
+
+export function gearValue(gear, factor = 0.5) {
+  if (!gear) return 0;
+  return Math.max(1, Math.round((gear.value || 20) * factor));
 }
 
 export function gearScore(rpg) {
