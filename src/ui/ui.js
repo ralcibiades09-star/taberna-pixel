@@ -4,6 +4,7 @@ import { escapeHTML, formatCoins, cssUrl } from '../core/utils.js';
 import { drawCharacter, drawPet, drawEmote, EMOTES } from '../game/sprites.js';
 import { BUFF_DEFS, BAR_MENU, THROW_DEFS, JUKEBOX_TRACKS, buffForFood } from '../shared/social.js';
 import { RPG_GEAR, RPG_RARITIES, RPG_ZONES, CHEST_TIERS, playerStats, xpNeeded, RPG_BOSSES, forgeCost, MATERIALS, RPG_MAX_LEVEL, RPG_GEAR_SLOTS, RPG_INVENTORY_SIZE, gearValue } from '../shared/rpg.js';
+import { stepped } from '../core/pixelgrad.js';
 
 const PET_BLURB = {
   cat: 'Ronronea cuando le rascas la barbilla.',
@@ -331,9 +332,7 @@ export class UI {
         ctx.fillRect(x, h * 0.62, 30, h * 0.38);
       }
       // halo
-      const grd = ctx.createRadialGradient(w / 2, h * 0.55, 8, w / 2, h * 0.55, w * 0.45);
-      grd.addColorStop(0, 'rgba(255, 196, 99, 0.2)');
-      grd.addColorStop(1, 'rgba(255, 196, 99, 0)');
+      const grd = stepped(ctx.createRadialGradient(w / 2, h * 0.55, 8, w / 2, h * 0.55, w * 0.45), [[0, 'rgba(255, 196, 99, 0.2)'], [1, 'rgba(255, 196, 99, 0)']], 5);
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, w, h);
       // polvo
@@ -406,6 +405,19 @@ export class UI {
     this.el['zone-kicker'].textContent = kicker;
     this.el['zone-name'].textContent = name;
     this.el['zone-sub'].textContent = sub;
+    // En celular el panel se contrae solo a los 4 s para no tapar el mapa
+    const plaque = document.querySelector('.zone-plaque');
+    if (plaque) {
+      plaque.classList.remove('collapsed');
+      clearTimeout(this._zoneTimer);
+      if (window.matchMedia?.('(pointer: coarse)').matches) {
+        this._zoneTimer = setTimeout(() => plaque.classList.add('collapsed'), 4000);
+        plaque.onclick = () => {
+          plaque.classList.toggle('collapsed');
+          clearTimeout(this._zoneTimer);
+        };
+      }
+    }
   }
 
   setRoom({ code, count, max, hostId, public: isPublic, mode }) {

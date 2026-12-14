@@ -2,6 +2,7 @@ import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
 import { escapeHTML, cssUrl, clamp, lerp } from '../core/utils.js';
 import { drawCharacter, drawPet, drawSprite, animFrame } from '../game/sprites.js';
+import { stepped } from '../core/pixelgrad.js';
 
 const RACE_LABEL = {
   lobby: 'Sala de espera',
@@ -61,6 +62,29 @@ export class Minigames {
     const prefix = won ? '¡Ganaste' : 'Partida terminada';
     const coinText = net > 0 ? ` · +${net} monedas` : net < 0 ? ` · ${net} monedas` : '';
     this.app.ui.toast(`${prefix} en ${state.name || 'la mesa'}${coinText}.`, won ? 'good' : 'info');
+    if (won) this.celebrate();
+  }
+
+  /** Lluvia de monedas y confeti en píxel duro al ganar (se limpia sola). */
+  celebrate(big = false) {
+    if (typeof document === 'undefined') return;
+    const layer = document.createElement('div');
+    layer.className = 'px-celebrate';
+    const colors = ['#f2ce6b', '#e97d8c', '#7fbfb0', '#a8c48a', '#f3e9c6'];
+    const n = big ? 44 : 28;
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('i');
+      const coin = i % 3 === 0;
+      el.className = coin ? 'px-coin' : 'px-bit';
+      el.style.left = `${Math.round(Math.random() * 100)}%`;
+      el.style.animationDelay = `${(Math.random() * 0.9).toFixed(2)}s`;
+      el.style.animationDuration = `${(1.4 + Math.random() * 1.1).toFixed(2)}s`;
+      if (!coin) el.style.background = colors[i % colors.length];
+      layer.appendChild(el);
+    }
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 3200);
+    sfx.win?.();
   }
 
   closeBoard(notifyServer = true) {
@@ -103,6 +127,7 @@ export class Minigames {
       Save.addStat('races', 1);
       if (me.rank === 1) Save.addStat('wins', 1);
       this.app.ui.toast(`Carrera terminada: ${me.rank}.º puesto · +${reward} monedas.`, me.rank === 1 ? 'good' : 'info');
+      if (me.rank === 1) this.celebrate(true);
     }
   }
 
@@ -142,6 +167,7 @@ export class Minigames {
     Save.addStat('duels', 1);
     if (won) Save.addStat('wins', 1);
     this.app.ui.toast(won ? `Ganaste el duelo · +${reward} monedas.` : `Duelo perdido, pero te llevas ${reward} monedas.`, won ? 'good' : 'info');
+    if (won) this.celebrate();
   }
 
   closeDuel(notifyServer = true) {
@@ -421,9 +447,7 @@ class RaceOverlay {
     // cielo y bosque
     ctx.fillStyle = '#1d1526';
     ctx.fillRect(0, 0, w, h);
-    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.55);
-    sky.addColorStop(0, '#2b2033');
-    sky.addColorStop(1, '#5c3b31');
+    const sky = stepped(ctx.createLinearGradient(0, 0, 0, h * 0.55), [[0, '#2b2033'], [1, '#5c3b31']], 5);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h * 0.55);
     // luna y estrellas
@@ -807,9 +831,7 @@ class DuelOverlay {
     ctx.textAlign = 'center';
     ctx.fillText('MESA DE DUELO', w / 2, 39);
     // luz de velas
-    const glow = ctx.createRadialGradient(w / 2, ty + tableH * 0.35, 8, w / 2, ty + tableH * 0.35, w * 0.34);
-    glow.addColorStop(0, 'rgba(255,200,110,0.19)');
-    glow.addColorStop(1, 'rgba(255,200,110,0)');
+    const glow = stepped(ctx.createRadialGradient(w / 2, ty + tableH * 0.35, 8, w / 2, ty + tableH * 0.35, w * 0.34), [[0, 'rgba(255,200,110,0.19)'], [1, 'rgba(255,200,110,0)']], 5);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
     // personajes
@@ -846,9 +868,7 @@ class DuelOverlay {
       ctx.globalAlpha = 1;
     }
     // viñeta
-    const vig = ctx.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, Math.max(w, h) * 0.7);
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(12,8,16,0.66)');
+    const vig = stepped(ctx.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, Math.max(w, h) * 0.7), [[0, 'rgba(0,0,0,0)'], [1, 'rgba(12,8,16,0.66)']], 5);
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
@@ -1270,10 +1290,7 @@ class BoardOverlay {
     const w = this.cw, h = this.ch;
     if (!w || !h) return;
     ctx.clearRect(0, 0, w, h);
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#24182b');
-    sky.addColorStop(0.55, '#2f2136');
-    sky.addColorStop(1, '#3a231f');
+    const sky = stepped(ctx.createLinearGradient(0, 0, 0, h), [[0, '#24182b'], [0.55, '#2f2136'], [1, '#3a231f']], 5);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
     // vigas y pared
@@ -1346,9 +1363,7 @@ class BoardOverlay {
       ctx.restore();
     }
     // luz cálida
-    const glow = ctx.createRadialGradient(w / 2, ty + th * 0.4, 10, w / 2, ty + th * 0.4, Math.max(w, h) * 0.55);
-    glow.addColorStop(0, 'rgba(255,196,100,0.18)');
-    glow.addColorStop(1, 'rgba(255,196,100,0)');
+    const glow = stepped(ctx.createRadialGradient(w / 2, ty + th * 0.4, 10, w / 2, ty + th * 0.4, Math.max(w, h) * 0.55), [[0, 'rgba(255,196,100,0.18)'], [1, 'rgba(255,196,100,0)']], 5);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
     // polvo dorado
@@ -1365,9 +1380,7 @@ class BoardOverlay {
     }
     ctx.globalAlpha = 1;
     // viñeta
-    const vig = ctx.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, Math.max(w, h) * 0.7);
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(10,6,14,0.68)');
+    const vig = stepped(ctx.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, Math.max(w, h) * 0.7), [[0, 'rgba(0,0,0,0)'], [1, 'rgba(10,6,14,0.68)']], 5);
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
   }

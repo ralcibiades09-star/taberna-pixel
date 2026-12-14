@@ -38,8 +38,49 @@ function glowSprite(color) {
   grad.addColorStop(1, `rgba(${color},0)`);
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
+  // Posteriza el degradado en 5 bandas: el brillo pasa a ser píxel duro, sin blur.
+  const px = g.getImageData(0, 0, 64, 64);
+  for (let i = 3; i < px.data.length; i += 4) px.data[i] = Math.round((px.data[i] / 255) * 4) * 63.75;
+  g.putImageData(px, 0, 0);
   glowCache.set(color, c);
   return c;
+}
+
+const crispCache = new Map();
+/**
+ * Dibuja una forma vectorial como píxel duro (2 px por unidad de mundo, sin
+ * antialiasing). `box` = { w, h, ox, oy } en unidades; el origen local (0,0)
+ * cae en (ox, oy). `alpha` se aplica al compositar, no a la forma.
+ * Con `key` el resultado se cachea (formas estáticas).
+ */
+export function crisp(ctx, box, alpha, draw, key = null) {
+  const S = 2;
+  let c = key ? crispCache.get(key) : null;
+  if (!c) {
+    const sk = `scratch-${box.w}x${box.h}`;
+    c = key ? null : crispCache.get(sk);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = box.w * S;
+      c.height = box.h * S;
+      if (!key) crispCache.set(sk, c);
+    }
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, c.width, c.height);
+    g.setTransform(S, 0, 0, S, box.ox * S, box.oy * S);
+    draw(g);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] >= 110 ? 255 : 0;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.putImageData(d, 0, 0);
+    if (key) crispCache.set(key, c);
+  }
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(c, -box.ox, -box.oy, box.w, box.h);
+  ctx.restore();
 }
 
 export function drawGlow(ctx, x, y, radius, color = '255,196,100', alpha = 0.16, t = 0) {

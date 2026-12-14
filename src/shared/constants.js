@@ -6,8 +6,10 @@ export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
  * Cada tile se dibuja con una textura de TILE_SIZE píxeles y ocupa
  * TILE_UNITS unidades de mundo (la misma cuadrícula lógica de siempre).
  */
-export const TILE_SIZE = 64;
-export const TEX_SCALE = 4;
+export const TILE_SIZE = 32;
+export const TEX_SCALE = 2;
+/** Los sprites RPG (enemigos, jefes, cofres, props) conservan su resolución original: 4 px por unidad. */
+export const RPG_TEX_SCALE = 4;
 export const TILE_UNITS = TILE_SIZE / TEX_SCALE; // 16 unidades de mundo
 export const TAVERN = {
   w: 640,

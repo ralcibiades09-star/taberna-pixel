@@ -268,3 +268,15 @@ Consulta [`CREDITS.md`](CREDITS.md) para el detalle.
 ---
 
 Hecho para jugar con amigos, con calma y con una mascota al lado.
+
+## Estilo Pixel 32×32 (Cozy Pixel)
+
+`npm run build:pixel32` regenera el arte del mundo a 32 px por tile con **una paleta única de 64 colores** (`public/assets/palette.json`), Scale2x, contorno interno y agua/césped en píxel duro. Parte de la copia en `.asset-cache/hd64`. Los sprites RPG (enemigos, jefes, cofres) siguen a su resolución original (`RPG_TEX_SCALE = 4`).
+
+### RPG: sensación de combate
+
+Destello blanco escalonado al recibir un golpe (antes no se veía), rayos de impacto, astillas de píxel al morir un enemigo y temblor de pantalla en críticos, muertes y jefes (`screenShake` existía pero nunca se aplicaba en `render`). Enemigos con escala de múltiplos de 0.5 y suelo con ~85 % de variante base.
+
+### Minijuegos: look pixel
+
+Los degradados de fondo, luz de velas y viñetas de los minijuegos y del menú pasan por `src/core/pixelgrad.js` (`stepped`), que los convierte en 5 bandas duras. Al ganar una partida, duelo o carrera cae una lluvia de monedas y confeti de píxel (`Minigames.celebrate`).

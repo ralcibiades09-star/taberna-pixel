@@ -54,7 +54,11 @@ export class BaseScene {
   get assets() { return this.app.assets; }
 
   resize(cssW, cssH, dpr) {
-    const zoom = cssW >= 900 ? this.zoomDesktop : (this.mobileZoom ?? 2);
+    // Zoom según el ALTO de pantalla: así un celular en horizontal ve más mundo
+    const isTouch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    const targetViewH = isTouch ? 210 : 225; // píxeles de juego visibles en vertical
+    let zoom = Math.round((cssH / targetViewH) * 2) / 2; // pasos de 0.5 para mantener nitidez
+    zoom = Math.max(1.5, Math.min(zoom, this.zoomDesktop));
     this.view.cssW = cssW;
     this.view.cssH = cssH;
     this.view.dpr = dpr;
@@ -839,7 +843,14 @@ export class BaseScene {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.imageSmoothingEnabled = false;
-    ctx.setTransform(z, 0, 0, z, -camX * z, -camY * z);
+    // Temblor de pantalla en pasos de medio píxel de arte (nunca difumina).
+    let shX = 0, shY = 0;
+    if (this.screenShake > 0) {
+      const amp = Math.min(3, this.screenShake * 4);
+      shX = Math.round((Math.random() * 2 - 1) * amp * 2) / 2;
+      shY = Math.round((Math.random() * 2 - 1) * amp * 2) / 2;
+    }
+    ctx.setTransform(z, 0, 0, z, (-camX + shX) * z, (-camY + shY) * z);
 
     this.drawBackground();
 

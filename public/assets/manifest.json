@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "generatedAt": "2026-12-14T06:10:05.268Z",
+  "version": 6,
+  "generatedAt": "2026-12-14T14:52:37.061Z",
   "credits": [
     "Sprout Lands — Cup Nooble (sproutlands.carrd.co)",
     "Gatitos — pack de gatos de itch.io",
@@ -18,7 +18,7 @@
     "Shikashi's Fantasy Icons Pack — Shikashi",
     "Mecha-stone Golem, NightBorne, Necromancer, Frost Guardian y Bringer of Death — sus autores originales",
     "Props de taberna, recoloridos y mejoras HD — Taberna Pixel",
-    "Mejora HD 64×64 (bisel, sombreado y reempaquetado) — Taberna Pixel"
+    "Estilo Pixel 32×32 (paleta única, Scale2x y contorno interno) — Taberna Pixel"
   ],
   "palette": {
     "ink": "#2B2033",
@@ -47,7 +47,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "menta",
@@ -67,7 +67,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "lavanda",
@@ -87,7 +87,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "melocoton",
@@ -107,7 +107,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "cielo",
@@ -127,7 +127,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "rosa",
@@ -147,7 +147,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "oro",
@@ -167,7 +167,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "noche",
@@ -187,7 +187,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "soldier",
@@ -207,7 +207,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "orc",
@@ -227,7 +227,7 @@
         "right": 3,
         "up": 1
       },
-      "texScale": 4
+      "texScale": 2
     }
   ],
   "pets": [
@@ -593,7 +593,7 @@
       "h": 15,
       "scale": 1,
       "blurb": "Vive cerca de la cabaña y adora las migas.",
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "critter-bird",
@@ -605,7 +605,7 @@
       "h": 10,
       "scale": 2,
       "blurb": "Vive cerca de la cabaña y adora las migas.",
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "critter-boar",
@@ -617,7 +617,7 @@
       "h": 14,
       "scale": 1,
       "blurb": "Vive cerca de la cabaña y adora las migas.",
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "critter-bunny",
@@ -629,7 +629,7 @@
       "h": 12,
       "scale": 1,
       "blurb": "Vive cerca de la cabaña y adora las migas.",
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "critter-deer1",
@@ -641,7 +641,7 @@
       "h": 18,
       "scale": 1,
       "blurb": "Vive cerca de la cabaña y adora las migas.",
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "critter-deer2",
@@ -653,7 +653,7 @@
       "h": 21,
       "scale": 1,
       "blurb": "Vive cerca de la cabaña y adora las migas.",
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "critter-fox",
@@ -665,7 +665,7 @@
       "h": 15,
       "scale": 1,
       "blurb": "Vive cerca de la cabaña y adora las migas.",
-      "texScale": 4
+      "texScale": 2
     },
     {
       "id": "critter-wolf",
@@ -677,7 +677,7 @@
       "h": 14,
       "scale": 1,
       "blurb": "Vive cerca de la cabaña y adora las migas.",
-      "texScale": 4
+      "texScale": 2
     }
   ],
   "objects": {
@@ -2634,7 +2634,7 @@
   "files": [
     {
       "path": "characters/sprout.png",
-      "bytes": 227405
+      "bytes": 10627
     },
     {
       "path": "characters/portrait-sprout.png",
@@ -2642,7 +2642,7 @@
     },
     {
       "path": "characters/menta.png",
-      "bytes": 219050
+      "bytes": 14611
     },
     {
       "path": "characters/portrait-menta.png",
@@ -2650,7 +2650,7 @@
     },
     {
       "path": "characters/lavanda.png",
-      "bytes": 223670
+      "bytes": 10933
     },
     {
       "path": "characters/portrait-lavanda.png",
@@ -2658,7 +2658,7 @@
     },
     {
       "path": "characters/melocoton.png",
-      "bytes": 214635
+      "bytes": 14583
     },
     {
       "path": "characters/portrait-melocoton.png",
@@ -2666,7 +2666,7 @@
     },
     {
       "path": "characters/cielo.png",
-      "bytes": 222265
+      "bytes": 14129
     },
     {
       "path": "characters/portrait-cielo.png",
@@ -2674,7 +2674,7 @@
     },
     {
       "path": "characters/rosa.png",
-      "bytes": 222368
+      "bytes": 15129
     },
     {
       "path": "characters/portrait-rosa.png",
@@ -2682,7 +2682,7 @@
     },
     {
       "path": "characters/oro.png",
-      "bytes": 220274
+      "bytes": 13796
     },
     {
       "path": "characters/portrait-oro.png",
@@ -2690,7 +2690,7 @@
     },
     {
       "path": "characters/noche.png",
-      "bytes": 206286
+      "bytes": 11445
     },
     {
       "path": "characters/portrait-noche.png",
@@ -2698,7 +2698,7 @@
     },
     {
       "path": "pets/cat-orange-0.png",
-      "bytes": 52645
+      "bytes": 21671
     },
     {
       "path": "pets/portrait-cat-orange-0.png",
@@ -2706,7 +2706,7 @@
     },
     {
       "path": "pets/cat-black-0.png",
-      "bytes": 39711
+      "bytes": 13292
     },
     {
       "path": "pets/portrait-cat-black-0.png",
@@ -2714,7 +2714,7 @@
     },
     {
       "path": "pets/cat-white-0.png",
-      "bytes": 54545
+      "bytes": 20523
     },
     {
       "path": "pets/portrait-cat-white-0.png",
@@ -2722,7 +2722,7 @@
     },
     {
       "path": "pets/cat-grey-0.png",
-      "bytes": 54455
+      "bytes": 19887
     },
     {
       "path": "pets/portrait-cat-grey-0.png",
@@ -2730,7 +2730,7 @@
     },
     {
       "path": "pets/cat-calico-0.png",
-      "bytes": 54826
+      "bytes": 23101
     },
     {
       "path": "pets/portrait-cat-calico-0.png",
@@ -2738,7 +2738,7 @@
     },
     {
       "path": "pets/cat-creme-0.png",
-      "bytes": 58740
+      "bytes": 25555
     },
     {
       "path": "pets/portrait-cat-creme-0.png",
@@ -2746,7 +2746,7 @@
     },
     {
       "path": "pets/cat-brown-0.png",
-      "bytes": 46159
+      "bytes": 14593
     },
     {
       "path": "pets/portrait-cat-brown-0.png",
@@ -2754,7 +2754,7 @@
     },
     {
       "path": "pets/cat-gold-0.png",
-      "bytes": 49020
+      "bytes": 25748
     },
     {
       "path": "pets/portrait-cat-gold-0.png",
@@ -2762,7 +2762,7 @@
     },
     {
       "path": "pets/chicken.png",
-      "bytes": 32010
+      "bytes": 13400
     },
     {
       "path": "pets/portrait-chicken.png",
@@ -2770,7 +2770,7 @@
     },
     {
       "path": "pets/cow.png",
-      "bytes": 91750
+      "bytes": 36071
     },
     {
       "path": "pets/portrait-cow.png",
@@ -2778,7 +2778,7 @@
     },
     {
       "path": "critters/bear.png",
-      "bytes": 4200
+      "bytes": 744
     },
     {
       "path": "critters/portrait-bear.png",
@@ -2786,7 +2786,7 @@
     },
     {
       "path": "critters/bird.png",
-      "bytes": 1008
+      "bytes": 316
     },
     {
       "path": "critters/portrait-bird.png",
@@ -2794,7 +2794,7 @@
     },
     {
       "path": "critters/boar.png",
-      "bytes": 3014
+      "bytes": 706
     },
     {
       "path": "critters/portrait-boar.png",
@@ -2802,7 +2802,7 @@
     },
     {
       "path": "critters/bunny.png",
-      "bytes": 1899
+      "bytes": 379
     },
     {
       "path": "critters/portrait-bunny.png",
@@ -2810,7 +2810,7 @@
     },
     {
       "path": "critters/deer1.png",
-      "bytes": 3228
+      "bytes": 650
     },
     {
       "path": "critters/portrait-deer1.png",
@@ -2818,7 +2818,7 @@
     },
     {
       "path": "critters/deer2.png",
-      "bytes": 3815
+      "bytes": 845
     },
     {
       "path": "critters/portrait-deer2.png",
@@ -2826,7 +2826,7 @@
     },
     {
       "path": "critters/fox.png",
-      "bytes": 2735
+      "bytes": 642
     },
     {
       "path": "critters/portrait-fox.png",
@@ -2834,7 +2834,7 @@
     },
     {
       "path": "critters/wolf.png",
-      "bytes": 3048
+      "bytes": 673
     },
     {
       "path": "critters/portrait-wolf.png",
@@ -2842,507 +2842,507 @@
     },
     {
       "path": "objects/furniture/furn-rug-long.png",
-      "bytes": 17222
+      "bytes": 1211
     },
     {
       "path": "objects/furniture/furn-rug-rose.png",
-      "bytes": 8902
+      "bytes": 465
     },
     {
       "path": "objects/furniture/furn-rug-teal.png",
-      "bytes": 8982
+      "bytes": 458
     },
     {
       "path": "objects/furniture/furn-rug-blue.png",
-      "bytes": 8904
+      "bytes": 755
     },
     {
       "path": "objects/furniture/furn-rug-small-sun.png",
-      "bytes": 3173
+      "bytes": 372
     },
     {
       "path": "objects/furniture/furn-rug-small-mint.png",
-      "bytes": 2336
+      "bytes": 288
     },
     {
       "path": "objects/furniture/furn-rug-small-night.png",
-      "bytes": 2740
+      "bytes": 315
     },
     {
       "path": "objects/furniture/furn-plant-tall.png",
-      "bytes": 5783
+      "bytes": 1179
     },
     {
       "path": "objects/furniture/furn-plant-leaf.png",
-      "bytes": 1725
+      "bytes": 510
     },
     {
       "path": "objects/furniture/furn-plant-bud.png",
-      "bytes": 2051
+      "bytes": 592
     },
     {
       "path": "objects/furniture/furn-bed-gold.png",
-      "bytes": 8473
+      "bytes": 720
     },
     {
       "path": "objects/furniture/furn-bed-mint.png",
-      "bytes": 8545
+      "bytes": 787
     },
     {
       "path": "objects/furniture/furn-bed-rose.png",
-      "bytes": 8395
+      "bytes": 719
     },
     {
       "path": "objects/furniture/furn-chair-a.png",
-      "bytes": 2424
+      "bytes": 547
     },
     {
       "path": "objects/furniture/furn-chair-b.png",
-      "bytes": 2365
+      "bytes": 525
     },
     {
       "path": "objects/furniture/furn-cabinet.png",
-      "bytes": 11269
+      "bytes": 650
     },
     {
       "path": "objects/furniture/furn-chair-cushion.png",
-      "bytes": 3019
+      "bytes": 407
     },
     {
       "path": "objects/furniture/furn-chair-wood.png",
-      "bytes": 3005
+      "bytes": 404
     },
     {
       "path": "objects/furniture/furn-chair-high.png",
-      "bytes": 3608
+      "bytes": 445
     },
     {
       "path": "objects/furniture/furn-stool.png",
-      "bytes": 2715
+      "bytes": 407
     },
     {
       "path": "objects/furniture/furn-side-table.png",
-      "bytes": 2536
+      "bytes": 319
     },
     {
       "path": "objects/furniture/furn-clock-tall.png",
-      "bytes": 5341
+      "bytes": 609
     },
     {
       "path": "objects/furniture/furn-clock-round.png",
-      "bytes": 4507
+      "bytes": 533
     },
     {
       "path": "objects/furniture/furn-clock-pocket.png",
-      "bytes": 2348
+      "bytes": 389
     },
     {
       "path": "objects/biome/tree-small.png",
-      "bytes": 10974
+      "bytes": 1157
     },
     {
       "path": "objects/biome/tree-large.png",
-      "bytes": 21886
+      "bytes": 2103
     },
     {
       "path": "objects/biome/tree-hearts.png",
-      "bytes": 20422
+      "bytes": 2121
     },
     {
       "path": "objects/biome/mushroom-cluster.png",
-      "bytes": 3527
+      "bytes": 641
     },
     {
       "path": "objects/biome/mushroom-red.png",
-      "bytes": 2604
+      "bytes": 534
     },
     {
       "path": "objects/biome/mushroom-purple.png",
-      "bytes": 1394
+      "bytes": 284
     },
     {
       "path": "objects/biome/mushroom-lilac.png",
-      "bytes": 2612
+      "bytes": 468
     },
     {
       "path": "objects/biome/leaf-sprig.png",
-      "bytes": 1104
+      "bytes": 313
     },
     {
       "path": "objects/biome/leaf-pair.png",
-      "bytes": 2112
+      "bytes": 515
     },
     {
       "path": "objects/biome/rock-tiny.png",
-      "bytes": 1731
+      "bytes": 356
     },
     {
       "path": "objects/biome/rock-moss.png",
-      "bytes": 4156
+      "bytes": 608
     },
     {
       "path": "objects/biome/heart.png",
-      "bytes": 1021
+      "bytes": 322
     },
     {
       "path": "objects/biome/cherry.png",
-      "bytes": 1407
+      "bytes": 428
     },
     {
       "path": "objects/biome/apple.png",
-      "bytes": 4187
+      "bytes": 672
     },
     {
       "path": "objects/biome/acorn.png",
-      "bytes": 1753
+      "bytes": 418
     },
     {
       "path": "objects/biome/acorn-dark.png",
-      "bytes": 2315
+      "bytes": 426
     },
     {
       "path": "objects/biome/log.png",
-      "bytes": 3730
+      "bytes": 462
     },
     {
       "path": "objects/biome/flower-butter.png",
-      "bytes": 1411
+      "bytes": 382
     },
     {
       "path": "objects/biome/daisy.png",
-      "bytes": 2446
+      "bytes": 557
     },
     {
       "path": "objects/biome/sunflower.png",
-      "bytes": 4157
+      "bytes": 918
     },
     {
       "path": "objects/biome/berry-bush.png",
-      "bytes": 6591
+      "bytes": 911
     },
     {
       "path": "objects/biome/bush.png",
-      "bytes": 6597
+      "bytes": 699
     },
     {
       "path": "objects/biome/berry.png",
-      "bytes": 585
+      "bytes": 205
     },
     {
       "path": "objects/biome/berry-pair.png",
-      "bytes": 940
+      "bytes": 299
     },
     {
       "path": "objects/biome/berry-cluster.png",
-      "bytes": 4930
+      "bytes": 884
     },
     {
       "path": "objects/biome/lantern-flower.png",
-      "bytes": 3055
+      "bytes": 577
     },
     {
       "path": "objects/biome/pink-flower.png",
-      "bytes": 1422
+      "bytes": 404
     },
     {
       "path": "objects/biome/rose.png",
-      "bytes": 2466
+      "bytes": 542
     },
     {
       "path": "objects/biome/sunflower-tall.png",
-      "bytes": 11357
+      "bytes": 2089
     },
     {
       "path": "objects/biome/log-pile.png",
-      "bytes": 8637
+      "bytes": 732
     },
     {
       "path": "objects/biome/log-stack.png",
-      "bytes": 10938
+      "bytes": 812
     },
     {
       "path": "objects/biome/stone-pile.png",
-      "bytes": 1060
+      "bytes": 261
     },
     {
       "path": "objects/biome/pebble.png",
-      "bytes": 4125
+      "bytes": 708
     },
     {
       "path": "objects/biome/leaf-pile.png",
-      "bytes": 1709
+      "bytes": 438
     },
     {
       "path": "objects/biome/lilypad.png",
-      "bytes": 2636
+      "bytes": 489
     },
     {
       "path": "objects/biome/lilypad-small.png",
-      "bytes": 4047
+      "bytes": 816
     },
     {
       "path": "objects/crops/wheat-0.png",
-      "bytes": 4668
+      "bytes": 617
     },
     {
       "path": "objects/crops/wheat-1.png",
-      "bytes": 2350
+      "bytes": 630
     },
     {
       "path": "objects/crops/wheat-2.png",
-      "bytes": 3706
+      "bytes": 744
     },
     {
       "path": "objects/crops/wheat-3.png",
-      "bytes": 5162
+      "bytes": 1015
     },
     {
       "path": "objects/crops/wheat-4.png",
-      "bytes": 5344
+      "bytes": 1162
     },
     {
       "path": "objects/crops/wheat-item.png",
-      "bytes": 3155
+      "bytes": 671
     },
     {
       "path": "objects/crops/tomato-0.png",
-      "bytes": 4638
+      "bytes": 635
     },
     {
       "path": "objects/crops/tomato-1.png",
-      "bytes": 814
+      "bytes": 278
     },
     {
       "path": "objects/crops/tomato-2.png",
-      "bytes": 1841
+      "bytes": 516
     },
     {
       "path": "objects/crops/tomato-3.png",
-      "bytes": 2995
+      "bytes": 860
     },
     {
       "path": "objects/crops/tomato-4.png",
-      "bytes": 4608
+      "bytes": 950
     },
     {
       "path": "objects/crops/tomato-item.png",
-      "bytes": 3555
+      "bytes": 662
     },
     {
       "path": "objects/chest-closed.png",
-      "bytes": 6061
+      "bytes": 637
     },
     {
       "path": "objects/chest-open.png",
-      "bytes": 5907
+      "bytes": 968
     },
     {
       "path": "objects/chest-tall.png",
-      "bytes": 5855
+      "bytes": 676
     },
     {
       "path": "objects/cabin.png",
-      "bytes": 152691
+      "bytes": 4438
     },
     {
       "path": "objects/coop.png",
-      "bytes": 39640
+      "bytes": 3000
     },
     {
       "path": "objects/door.png",
-      "bytes": 6096
+      "bytes": 476
     },
     {
       "path": "objects/fence-h.png",
-      "bytes": 8571
+      "bytes": 938
     },
     {
       "path": "objects/fence-v.png",
-      "bytes": 6656
+      "bytes": 926
     },
     {
       "path": "objects/fence-post.png",
-      "bytes": 2332
+      "bytes": 409
     },
     {
       "path": "objects/bridge.png",
-      "bytes": 22243
+      "bytes": 2918
     },
     {
       "path": "tiles/path-0.png",
-      "bytes": 7170
+      "bytes": 228
     },
     {
       "path": "tiles/path-1.png",
-      "bytes": 7187
+      "bytes": 224
     },
     {
       "path": "tiles/soil.png",
-      "bytes": 5480
+      "bytes": 346
     },
     {
       "path": "props/race-board.png",
-      "bytes": 21498
+      "bytes": 686
     },
     {
       "path": "objects/egg.png",
-      "bytes": 4975
+      "bytes": 694
     },
     {
       "path": "objects/milk.png",
-      "bytes": 4892
+      "bytes": 681
     },
     {
       "path": "objects/grass-food.png",
-      "bytes": 5589
+      "bytes": 941
     },
     {
       "path": "objects/tool-hoe.png",
-      "bytes": 7828
+      "bytes": 1292
     },
     {
       "path": "objects/tool-axe.png",
-      "bytes": 2986
+      "bytes": 793
     },
     {
       "path": "objects/tool-pick.png",
-      "bytes": 3961
+      "bytes": 649
     },
     {
       "path": "tiles/grass.png",
-      "bytes": 50321
+      "bytes": 1778
     },
     {
       "path": "tiles/grass-detail.png",
-      "bytes": 22431
+      "bytes": 1204
     },
     {
       "path": "tiles/water.png",
-      "bytes": 22540
+      "bytes": 296
     },
     {
       "path": "tiles/dirt.png",
-      "bytes": 62853
+      "bytes": 1564
     },
     {
       "path": "tiles/wall-panel.png",
-      "bytes": 31736
+      "bytes": 797
     },
     {
       "path": "tiles/wall-door.png",
-      "bytes": 30576
+      "bytes": 658
     },
     {
       "path": "tiles/roof.png",
-      "bytes": 141139
+      "bytes": 11726
     },
     {
       "path": "tiles/planks.png",
-      "bytes": 22497
+      "bytes": 1927
     },
     {
       "path": "tiles/wood-0.png",
-      "bytes": 6608
+      "bytes": 276
     },
     {
       "path": "tiles/wood-1.png",
-      "bytes": 6583
+      "bytes": 325
     },
     {
       "path": "tiles/wood-2.png",
-      "bytes": 6589
+      "bytes": 291
     },
     {
       "path": "tiles/stone-0.png",
-      "bytes": 6085
+      "bytes": 292
     },
     {
       "path": "tiles/stone-1.png",
-      "bytes": 6088
+      "bytes": 291
     },
     {
       "path": "props/table.png",
-      "bytes": 19886
+      "bytes": 1536
     },
     {
       "path": "props/table-cards.png",
-      "bytes": 30878
+      "bytes": 1808
     },
     {
       "path": "props/bar.png",
-      "bytes": 183624
+      "bytes": 3552
     },
     {
       "path": "props/fireplace.png",
-      "bytes": 66854
+      "bytes": 2338
     },
     {
       "path": "props/chandelier.png",
-      "bytes": 9665
+      "bytes": 774
     },
     {
       "path": "props/barrel.png",
-      "bytes": 6125
+      "bytes": 331
     },
     {
       "path": "props/crate.png",
-      "bytes": 5125
+      "bytes": 335
     },
     {
       "path": "props/shop-stall.png",
-      "bytes": 42136
+      "bytes": 1166
     },
     {
       "path": "props/signpost.png",
-      "bytes": 6924
+      "bytes": 511
     },
     {
       "path": "props/pet-bowl.png",
-      "bytes": 2152
+      "bytes": 446
     },
     {
       "path": "props/dancefloor.png",
-      "bytes": 149146
+      "bytes": 1869
     },
     {
       "path": "props/rug-red.png",
-      "bytes": 56207
+      "bytes": 926
     },
     {
       "path": "props/rug-green.png",
-      "bytes": 57798
+      "bytes": 921
     },
     {
       "path": "props/coin.png",
-      "bytes": 3494
+      "bytes": 645
     },
     {
       "path": "props/fire-0.png",
-      "bytes": 8881
+      "bytes": 995
     },
     {
       "path": "props/fire-1.png",
-      "bytes": 8729
+      "bytes": 1009
     },
     {
       "path": "props/fire-2.png",
-      "bytes": 8881
+      "bytes": 995
     },
     {
       "path": "props/fire-3.png",
-      "bytes": 8628
+      "bytes": 1032
     },
     {
       "path": "props/fire-4.png",
-      "bytes": 8730
+      "bytes": 1007
     },
     {
       "path": "props/fire-5.png",
-      "bytes": 8880
+      "bytes": 998
     },
     {
       "path": "characters/soldier.png",
-      "bytes": 190816
+      "bytes": 22374
     },
     {
       "path": "characters/portrait-soldier.png",
@@ -3350,7 +3350,7 @@
     },
     {
       "path": "characters/orc.png",
-      "bytes": 211518
+      "bytes": 25536
     },
     {
       "path": "characters/portrait-orc.png",
@@ -3358,123 +3358,123 @@
     },
     {
       "path": "tiles/wood-border.png",
-      "bytes": 6225
+      "bytes": 160
     },
     {
       "path": "tiles/stone-border.png",
-      "bytes": 5819
+      "bytes": 187
     },
     {
       "path": "props/new/cauldron.png",
-      "bytes": 2901
+      "bytes": 717
     },
     {
       "path": "props/new/cauldron-big.png",
-      "bytes": 13837
+      "bytes": 2985
     },
     {
       "path": "props/new/potion-red.png",
-      "bytes": 2812
+      "bytes": 686
     },
     {
       "path": "props/new/potion-green.png",
-      "bytes": 2702
+      "bytes": 645
     },
     {
       "path": "props/new/potion-blue.png",
-      "bytes": 2740
+      "bytes": 565
     },
     {
       "path": "props/new/potion-purple.png",
-      "bytes": 2949
+      "bytes": 663
     },
     {
       "path": "props/new/crystal-blue.png",
-      "bytes": 7130
+      "bytes": 1254
     },
     {
       "path": "props/new/crystal-red.png",
-      "bytes": 6931
+      "bytes": 1334
     },
     {
       "path": "props/new/crystal-green.png",
-      "bytes": 6610
+      "bytes": 829
     },
     {
       "path": "props/new/crystal-purple.png",
-      "bytes": 7576
+      "bytes": 907
     },
     {
       "path": "props/new/crystal-orb.png",
-      "bytes": 12798
+      "bytes": 2588
     },
     {
       "path": "props/new/bookshelf.png",
-      "bytes": 7557
+      "bytes": 1308
     },
     {
       "path": "props/new/bookshelf-tall.png",
-      "bytes": 7508
+      "bytes": 1287
     },
     {
       "path": "props/new/potion-shelf.png",
-      "bytes": 7497
+      "bytes": 1342
     },
     {
       "path": "props/new/table-tavern.png",
-      "bytes": 7972
+      "bytes": 1393
     },
     {
       "path": "props/new/table-candle.png",
-      "bytes": 6190
+      "bytes": 1202
     },
     {
       "path": "props/new/table-map.png",
-      "bytes": 8349
+      "bytes": 1421
     },
     {
       "path": "props/new/torch-stand.png",
-      "bytes": 5754
+      "bytes": 1474
     },
     {
       "path": "props/new/lantern-stand.png",
-      "bytes": 5270
+      "bytes": 1224
     },
     {
       "path": "props/new/fireplace-stone.png",
-      "bytes": 9038
+      "bytes": 1302
     },
     {
       "path": "props/new/chest-open.png",
-      "bytes": 3421
+      "bytes": 536
     },
     {
       "path": "props/new/tree-oak.png",
-      "bytes": 95535
+      "bytes": 11858
     },
     {
       "path": "props/new/tree-elm.png",
-      "bytes": 82831
+      "bytes": 10219
     },
     {
       "path": "props/new/tree-birch.png",
-      "bytes": 60583
+      "bytes": 8165
     },
     {
       "path": "props/new/bush-0.png",
-      "bytes": 32290
+      "bytes": 3709
     },
     {
       "path": "props/new/bush-1.png",
-      "bytes": 23284
+      "bytes": 3039
     },
     {
       "path": "props/new/bush-2.png",
-      "bytes": 20116
+      "bytes": 2262
     },
     {
       "path": "props/new/bush-3.png",
-      "bytes": 24410
+      "bytes": 2696
     },
     {
       "path": "props/food/food-apple.png",
@@ -4294,155 +4294,155 @@
     },
     {
       "path": "rpg/tiles/abyss-0.png",
-      "bytes": 2507
+      "bytes": 171
     },
     {
       "path": "rpg/tiles/abyss-1.png",
-      "bytes": 2572
+      "bytes": 187
     },
     {
       "path": "rpg/tiles/abyss-2.png",
-      "bytes": 2536
+      "bytes": 149
     },
     {
       "path": "rpg/tiles/abyss-3.png",
-      "bytes": 2635
+      "bytes": 172
     },
     {
       "path": "rpg/tiles/abyss-4.png",
-      "bytes": 2578
+      "bytes": 175
     },
     {
       "path": "rpg/tiles/abyss-5.png",
-      "bytes": 2623
+      "bytes": 171
     },
     {
       "path": "rpg/tiles/abyss-6.png",
-      "bytes": 670
+      "bytes": 335
     },
     {
       "path": "rpg/tiles/abyss-7.png",
-      "bytes": 673
+      "bytes": 318
     },
     {
       "path": "rpg/tiles/autumn-0.png",
-      "bytes": 720
+      "bytes": 245
     },
     {
       "path": "rpg/tiles/autumn-1.png",
-      "bytes": 1089
+      "bytes": 271
     },
     {
       "path": "rpg/tiles/autumn-2.png",
-      "bytes": 1068
+      "bytes": 214
     },
     {
       "path": "rpg/tiles/autumn-3.png",
-      "bytes": 702
+      "bytes": 270
     },
     {
       "path": "rpg/tiles/autumn-4.png",
-      "bytes": 1097
+      "bytes": 315
     },
     {
       "path": "rpg/tiles/autumn-5.png",
-      "bytes": 1072
+      "bytes": 365
     },
     {
       "path": "rpg/tiles/grass-0.png",
-      "bytes": 702
+      "bytes": 204
     },
     {
       "path": "rpg/tiles/grass-1.png",
-      "bytes": 705
+      "bytes": 207
     },
     {
       "path": "rpg/tiles/grass-2.png",
-      "bytes": 713
+      "bytes": 165
     },
     {
       "path": "rpg/tiles/grass-3.png",
-      "bytes": 725
+      "bytes": 182
     },
     {
       "path": "rpg/tiles/grass-4.png",
-      "bytes": 567
+      "bytes": 287
     },
     {
       "path": "rpg/tiles/ice-0.png",
-      "bytes": 547
+      "bytes": 160
     },
     {
       "path": "rpg/tiles/ice-1.png",
-      "bytes": 553
+      "bytes": 175
     },
     {
       "path": "rpg/tiles/ice-2.png",
-      "bytes": 550
+      "bytes": 129
     },
     {
       "path": "rpg/tiles/ice-3.png",
-      "bytes": 545
+      "bytes": 201
     },
     {
       "path": "rpg/tiles/ice-4.png",
-      "bytes": 573
+      "bytes": 196
     },
     {
       "path": "rpg/tiles/ice-5.png",
-      "bytes": 551
+      "bytes": 230
     },
     {
       "path": "rpg/tiles/ice-6.png",
-      "bytes": 540
+      "bytes": 129
     },
     {
       "path": "rpg/tiles/ice-7.png",
-      "bytes": 575
+      "bytes": 204
     },
     {
       "path": "rpg/tiles/path-0.png",
-      "bytes": 1018
+      "bytes": 173
     },
     {
       "path": "rpg/tiles/path-1.png",
-      "bytes": 1040
+      "bytes": 180
     },
     {
       "path": "rpg/tiles/path-2.png",
-      "bytes": 995
+      "bytes": 148
     },
     {
       "path": "rpg/tiles/ruin-0.png",
-      "bytes": 2492
+      "bytes": 159
     },
     {
       "path": "rpg/tiles/ruin-1.png",
-      "bytes": 2534
+      "bytes": 164
     },
     {
       "path": "rpg/tiles/ruin-2.png",
-      "bytes": 2461
+      "bytes": 164
     },
     {
       "path": "rpg/tiles/ruin-3.png",
-      "bytes": 2519
+      "bytes": 164
     },
     {
       "path": "rpg/tiles/ruin-4.png",
-      "bytes": 2605
+      "bytes": 164
     },
     {
       "path": "rpg/tiles/ruin-5.png",
-      "bytes": 2627
+      "bytes": 152
     },
     {
       "path": "rpg/tiles/ruin-6.png",
-      "bytes": 416
+      "bytes": 465
     },
     {
       "path": "rpg/tiles/ruin-7.png",
-      "bytes": 406
+      "bytes": 412
     }
   ],
   "rpg": {
@@ -5238,6 +5238,72 @@
       "bomb": "rpg/fx/bomb.png"
     }
   },
-  "tileSize": 64,
-  "texScale": 4
+  "tileSize": 32,
+  "texScale": 2,
+  "palette32": [
+    "#242221",
+    "#2b2033",
+    "#491b1b",
+    "#512c18",
+    "#42354f",
+    "#2c4865",
+    "#503f7c",
+    "#7e3317",
+    "#624821",
+    "#4a5212",
+    "#51514f",
+    "#6f4553",
+    "#206335",
+    "#50567b",
+    "#983947",
+    "#87511e",
+    "#686218",
+    "#93520f",
+    "#2c65b5",
+    "#1e7177",
+    "#5f6d1f",
+    "#885c52",
+    "#60717b",
+    "#964dc9",
+    "#d0344b",
+    "#7e6eaa",
+    "#7e7c25",
+    "#62877a",
+    "#6285a6",
+    "#81837b",
+    "#ac785b",
+    "#ba7183",
+    "#709055",
+    "#c77129",
+    "#a18656",
+    "#cb7a57",
+    "#c48a23",
+    "#aa8fe3",
+    "#c19769",
+    "#70a6d9",
+    "#b5a34c",
+    "#a3a4a5",
+    "#cc9b81",
+    "#ed9132",
+    "#90bb5c",
+    "#edab38",
+    "#e8aea8",
+    "#faad78",
+    "#97c8d8",
+    "#dfbb8c",
+    "#aecd8e",
+    "#9ad5be",
+    "#7edbd2",
+    "#cdcdcb",
+    "#c4d771",
+    "#d5d1ef",
+    "#edd4a5",
+    "#e8de7a",
+    "#fcd5e5",
+    "#f8e0e3",
+    "#d3f0cd",
+    "#f3e9c6",
+    "#d5edf7",
+    "#f5f5f0"
+  ]
 }

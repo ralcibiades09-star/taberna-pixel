@@ -3,7 +3,7 @@ import { Save } from '../../core/save.js';
 import { sfx } from '../../core/audio.js';
 import { clamp, dist, hashInt, rand, seeded } from '../../core/utils.js';
 import { buildRoomGround, drawWallPanels, drawBeams, makeCanvas } from '../terrain.js';
-import { drawCharacter, drawSprite, drawPet, drawCritter, nameTag, pixelShadow, animFrame, speechBubble, drawGlow } from '../sprites.js';
+import { drawCharacter, drawSprite, drawPet, drawCritter, nameTag, pixelShadow, animFrame, speechBubble, drawGlow, crisp } from '../sprites.js';
 import { Particles } from '../particles.js';
 import { TILE_UNITS, TILE_SIZE, TEX_SCALE } from '../../shared/constants.js';
 
@@ -615,30 +615,22 @@ export class HomeScene extends BaseScene {
 
   drawAdventurePortal(ctx, x, y) {
     const t = this.time;
+    const BOX = { w: 80, h: 90, ox: 40, oy: 60 };
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     // círculo de piedra
-    ctx.globalAlpha = 0.9;
-    ctx.fillStyle = '#5d4b38';
-    ctx.beginPath(); ctx.ellipse(0, 0, 34, 22, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#8b7a60';
-    ctx.beginPath(); ctx.ellipse(0, -3, 27, 16, 0, 0, Math.PI * 2); ctx.fill();
+    crisp(ctx, BOX, 0.9, (g) => { g.fillStyle = '#5d4b38'; g.beginPath(); g.ellipse(0, 0, 34, 22, 0, 0, Math.PI * 2); g.fill(); }, 'iportal-base');
+    crisp(ctx, BOX, 0.9, (g) => { g.fillStyle = '#8b7a60'; g.beginPath(); g.ellipse(0, -3, 27, 16, 0, 0, Math.PI * 2); g.fill(); }, 'iportal-rim');
     // portal
-    ctx.globalAlpha = 0.32 + 0.14 * Math.sin(t * 2.4);
-    ctx.fillStyle = '#66d8e8';
-    ctx.beginPath(); ctx.ellipse(0, -24, 19, 28, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = '#a8f0ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(0, -24, 13, 22, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(230,255,255,.7)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 4; i++) {
-      const a = t * 1.3 + (i / 4) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.ellipse(0, -24, 6 + i * 2, 14 + i * 3, a, 0, Math.PI * 1.2);
-      ctx.stroke();
-    }
+    crisp(ctx, BOX, 0.32 + 0.14 * Math.sin(t * 2.4), (g) => { g.fillStyle = '#66d8e8'; g.beginPath(); g.ellipse(0, -24, 19, 28, 0, 0, Math.PI * 2); g.fill(); }, 'iportal-glow');
+    crisp(ctx, BOX, 0.9, (g) => { g.strokeStyle = '#a8f0ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, -24, 13, 22, 0, 0, Math.PI * 2); g.stroke(); }, 'iportal-ring');
+    crisp(ctx, BOX, 0.7, (g) => {
+      g.strokeStyle = '#e6ffff'; g.lineWidth = 1;
+      for (let i = 0; i < 4; i++) {
+        const a = t * 1.3 + (i / 4) * Math.PI * 2;
+        g.beginPath(); g.ellipse(0, -24, 6 + i * 2, 14 + i * 3, a, 0, Math.PI * 1.2); g.stroke();
+      }
+    });
     // runas
     for (let i = 0; i < 8; i++) {
       const a = t * 0.3 + (i / 8) * Math.PI * 2;

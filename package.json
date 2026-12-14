@@ -9,11 +9,13 @@
     "build:assets": "node scripts/build-assets.mjs",
     "build:hd": "node scripts/build-hd-assets.mjs",
     "assets:inspect": "node scripts/build-assets.mjs --keep-raw",
-    "build": "npm run build:assets && npm run build:hd && vite build",
+    "build": "npm run build:pixel32 && vite build",
     "start": "node server.js",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "build:pixel32": "node scripts/build-pixel32-assets.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/pixelify-sans": "^5.3.1",
     "express": "^4.21.2",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.4"

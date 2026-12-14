@@ -85,6 +85,31 @@ export class Particles {
     }
   }
 
+  /** Astillas de píxel que caen con gravedad (muerte de enemigos). */
+  shards(x, y, colors, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, Math.PI * 2);
+      const speed = rand(28, 80);
+      this.list.push({
+        kind: 'shard', x: x + rand(-3, 3), y: y + rand(-3, 3),
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - rand(24, 54),
+        life: 0, ttl: rand(0.45, 0.85), gravity: 230, color: pick(colors), size: randInt(1, 2),
+      });
+    }
+  }
+
+  /** Rayos cortos de impacto en píxel duro. */
+  impact(x, y, color = '#fff3c9', crit = false) {
+    const n = crit ? 8 : 4;
+    const base = rand(0, Math.PI);
+    for (let i = 0; i < n; i++) {
+      this.list.push({
+        kind: 'ray', x, y, vx: 0, vy: 0, life: 0, ttl: crit ? 0.17 : 0.11, gravity: 0,
+        color, angle: base + (i / n) * Math.PI * 2, len: crit ? 10 : 6,
+      });
+    }
+  }
+
   float(x, y, text, color = '#f2ce6b') {
     this.floaters.push({ x, y, text, color, life: 0, ttl: 1.1, vy: -18 });
   }
@@ -131,6 +156,17 @@ export class Particles {
         ctx.fillStyle = p.color;
         ctx.fillRect(x, y, 1, 1);
         if (p.life < 0.2) { ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); }
+      } else if (p.kind === 'shard') {
+        if (p.life / p.ttl > 0.7 && Math.floor(p.life * 28) % 2) { ctx.restore(); continue; }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(x, y, p.size, p.size);
+      } else if (p.kind === 'ray') {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = p.color;
+        const r0 = 2 + (p.life / p.ttl) * p.len;
+        const cx = Math.cos(p.angle), cy = Math.sin(p.angle);
+        for (let k = 0; k < 3; k++) ctx.fillRect(Math.round(p.x + cx * (r0 + k)), Math.round(p.y + cy * (r0 + k)), 1, 1);
       } else if (p.kind === 'confetti') {
         ctx.fillStyle = p.color;
         ctx.fillRect(x, y, p.size + 1, p.size);

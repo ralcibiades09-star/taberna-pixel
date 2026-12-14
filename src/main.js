@@ -389,7 +389,18 @@ class App {
   /* ------------------------------------------------------------------ */
   /* Mundo de aventura                                                  */
   /* ------------------------------------------------------------------ */
+  async goFullscreen() {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen({ navigationUI: 'hide' });
+      }
+      if (screen.orientation?.lock) await screen.orientation.lock('landscape').catch(() => {});
+    } catch (e) { /* el navegador puede bloquearlo; no pasa nada */ }
+  }
+
   startAdventure(coop = true) {
+    this.goFullscreen(); // se llama dentro del toque del jugador, así el navegador lo permite
     if (coop && this.net?.connected) {
       this.minigames?.forceCloseAll();
       this.ui.closeModal();
@@ -401,6 +412,7 @@ class App {
   }
 
   enterAdventureSolo() {
+    this.goFullscreen();
     if (this._leaving) return;
     this._leaving = false;
     if (this.net?.joined) this.net.leaveRoom();
@@ -427,6 +439,7 @@ class App {
   }
 
   enterAdventureRoom(data) {
+    this.goFullscreen();
     this.ui.setChatUI(false);
     this.ui.showGame();
     const room = (this.net.room && this.net.room.mode === 'adventure')

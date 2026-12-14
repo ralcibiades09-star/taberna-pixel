@@ -78,7 +78,8 @@ Creado para este proyecto con la paleta de Sprout Lands:
 ## Tipografías
 
 - **Jersey 10** — Google Fonts, SIL Open Font License.
-- **Karla** — Google Fonts, SIL Open Font License.
+- **Pixelify Sans** — Stefie Justprince, SIL Open Font License (texto de interfaz).
+- **Karla** — Google Fonts, SIL Open Font License (respaldo).
 - Archivos self-hosted en `public/fonts/`.
 
 ## Código

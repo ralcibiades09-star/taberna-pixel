@@ -2,16 +2,41 @@ import { BaseScene } from '../base-scene.js';
 import { Save } from '../../core/save.js';
 import { sfx } from '../../core/audio.js';
 import { clamp, dist, lerp, rand, seeded, hashInt } from '../../core/utils.js';
-import { TILE_UNITS, TEX_SCALE } from '../../shared/constants.js';
+import { TILE_UNITS, RPG_TEX_SCALE as TEX_SCALE } from '../../shared/constants.js';
 import {
   RPG_WORLD, RPG_ZONES, ZONE_BY_ID, zoneAt, RPG_ENEMIES, RPG_BOSSES,
   RPG_GEAR, CHEST_TIERS, playerStats, chestRewards, enemyDrop,
   bossChestTier, materialName, RPG_RARITIES,
 } from '../../shared/rpg.js';
-import { drawCharacter, drawGlow, nameTag, pixelShadow, animFrame } from '../sprites.js';
+import { drawCharacter, drawGlow, nameTag, pixelShadow, animFrame, crisp } from '../sprites.js';
 import { buffForFood } from '../../shared/social.js';
 
 const T = TILE_UNITS;
+
+/**
+ * Los enemigos se dibujaban con escalas como 1.45 o 1.9: cada píxel de arte
+ * caía en 5.8 o 7.6 px de pantalla (irregular y más grueso que el mundo).
+ * Se ajusta a múltiplos de 0.5 para que el píxel sea siempre entero y se acerque
+ * a la densidad del resto del juego.
+ */
+function snapEnemyScale(v) { return Math.max(1, Math.round(v * 0.75 * 2) / 2); }
+
+/** Silueta blanca de una hoja de sprites (para el destello al recibir un golpe). */
+const _whiteCache = new WeakMap();
+function whiteSheet(img) {
+  let c = _whiteCache.get(img);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, c.width, c.height);
+    _whiteCache.set(img, c);
+  }
+  return c;
+}
 const WORLD_W = RPG_WORLD.w;
 const WORLD_H = RPG_WORLD.h;
 const DIR_VEC = {
@@ -286,25 +311,17 @@ export class AdventureScene extends BaseScene {
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     ctx.imageSmoothingEnabled = false;
-    // plataforma de piedra oscura
-    ctx.globalAlpha = 0.9;
-    ctx.fillStyle = zone.id === 'pradera' ? '#5d4b38' : zone.id === 'bosque' ? '#4f3428' : zone.id === 'tundra' ? '#5a6f80' : '#2c2038';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 76, 52, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = zone.id === 'tundra' ? '#9bcbe2' : zone.id === 'abismo' ? '#7a3a92' : '#8b7a60';
-    ctx.beginPath();
-    ctx.ellipse(0, -5, 64, 43, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
+    // plataforma de piedra oscura (píxel duro, cacheada por zona)
+    const BOX = { w: 168, h: 120, ox: 84, oy: 60 };
+    const baseCol = zone.id === 'pradera' ? '#5d4b38' : zone.id === 'bosque' ? '#4f3428' : zone.id === 'tundra' ? '#5a6f80' : '#2c2038';
+    const rimCol = zone.id === 'tundra' ? '#9bcbe2' : zone.id === 'abismo' ? '#7a3a92' : '#8b7a60';
+    crisp(ctx, BOX, 0.9, (g) => { g.fillStyle = baseCol; g.beginPath(); g.ellipse(0, 0, 76, 52, 0, 0, Math.PI * 2); g.fill(); }, `arena-base-${zone.id}`);
+    crisp(ctx, BOX, 0.5, (g) => { g.fillStyle = rimCol; g.beginPath(); g.ellipse(0, -5, 64, 43, 0, 0, Math.PI * 2); g.fill(); }, `arena-rim-${zone.id}`);
     // runas giratorias
+    crisp(ctx, BOX, 0.34 + 0.16 * Math.sin(t * 2.4), (g) => {
+      g.strokeStyle = zone.accent; g.lineWidth = 2; g.beginPath(); g.ellipse(0, -4, 52, 34, 0, 0, Math.PI * 2); g.stroke();
+    }, `arena-ring-${zone.id}`);
     ctx.globalAlpha = 0.34 + 0.16 * Math.sin(t * 2.4);
-    ctx.strokeStyle = zone.accent;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, -4, 52, 34, 0, 0, Math.PI * 2);
-    ctx.stroke();
     for (let i = 0; i < 8; i++) {
       const a = t * 0.25 + (i / 8) * Math.PI * 2;
       const rx = Math.cos(a) * 44;
@@ -421,23 +438,18 @@ export class AdventureScene extends BaseScene {
 
   drawPortal(ctx, x, y) {
     const t = this.time;
+    const BOX = { w: 60, h: 66, ox: 30, oy: 54 };
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
-    ctx.globalAlpha = 0.3 + 0.14 * Math.sin(t * 2.5);
-    ctx.fillStyle = '#66d8e8';
-    ctx.beginPath(); ctx.ellipse(0, -18, 22, 30, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = '#a8f0ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(0, -18, 15, 23, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(230,255,255,.75)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 4; i++) {
-      const a = t * 1.4 + (i / 4) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.ellipse(0, -18, 7 + i * 2, 15 + i * 3, a, 0, Math.PI * 1.2);
-      ctx.stroke();
-    }
+    crisp(ctx, BOX, 0.3 + 0.14 * Math.sin(t * 2.5), (g) => { g.fillStyle = '#66d8e8'; g.beginPath(); g.ellipse(0, -18, 22, 30, 0, 0, Math.PI * 2); g.fill(); }, 'portal-glow');
+    crisp(ctx, BOX, 0.9, (g) => { g.strokeStyle = '#a8f0ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, -18, 15, 23, 0, 0, Math.PI * 2); g.stroke(); }, 'portal-ring');
+    crisp(ctx, BOX, 0.75, (g) => {
+      g.strokeStyle = '#e6ffff'; g.lineWidth = 1;
+      for (let i = 0; i < 4; i++) {
+        const a = t * 1.4 + (i / 4) * Math.PI * 2;
+        g.beginPath(); g.ellipse(0, -18, 7 + i * 2, 15 + i * 3, a, 0, Math.PI * 1.2); g.stroke();
+      }
+    });
     ctx.fillStyle = '#2b1d3a';
     ctx.fillRect(-18, 0, 36, 6);
     ctx.fillStyle = '#4b3560';
@@ -682,6 +694,7 @@ export class AdventureScene extends BaseScene {
       this.app.ui.toast(data.text, data.kind || 'info');
     } else if (data.type === 'hitFx') {
       this.particles.float(data.x, data.y, data.text, data.color, { size: data.crit ? 11 : 8 });
+      this.particles.impact(data.x, data.y - 4, data.crit ? '#fff3c9' : '#ffffff', !!data.crit);
       if (data.slash) this.spawnSlash(data.x, data.y, data.angle || 0, data.crit);
     }
   }
@@ -722,6 +735,8 @@ export class AdventureScene extends BaseScene {
     }
     super.updateMovement(dt);
   }
+
+  shake(v) { this.screenShake = Math.max(this.screenShake || 0, v); }
 
   updateCamera(dt) {
     if (this.screenShake > 0) {
@@ -1143,7 +1158,9 @@ export class AdventureScene extends BaseScene {
     } else {
       this.particles.float(e.x, e.y - 30, text, color, { size: opts.crit ? 11 : 8 });
       this.particles.sparkle(e.x, e.y - 12, color, opts.crit ? 7 : 3);
+      this.particles.impact(e.x, e.y - 14, opts.crit ? '#fff3c9' : '#ffffff', !!opts.crit);
     }
+    if (opts.crit && !opts.silent) this.shake(0.16);
     if (opts.crit) this.spawnSlash(e.x, e.y - 10, rand(-1.6, 1.6), true);
     if (e.hp <= 0) this.killEnemy(e, sourceId);
     if (this.isHost) this.snapshotTimer = 0;
@@ -1157,8 +1174,9 @@ export class AdventureScene extends BaseScene {
     e.state = 'dead';
     const def = RPG_ENEMIES[e.type];
     const drop = enemyDrop(e.type);
-    this.particles.confetti(e.x, e.y - 12, 16);
+    this.particles.shards(e.x, e.y - 10, [def.color || '#c94a5a', '#f3e9c6', '#2b2033', '#2b2033'], 14);
     this.particles.coins(e.x, e.y - 16, 5);
+    this.shake(0.18);
     sfx.coin?.();
     if (sourceId === this.ownId) {
       Save.addRpgXp(def.xp);
@@ -1224,7 +1242,9 @@ export class AdventureScene extends BaseScene {
     } else {
       this.particles.float(b.x, b.y - 78, crit ? `¡${amount}!` : String(amount), color, { size: crit ? 12 : 9 });
       this.particles.sparkle(b.x, b.y - 40, color, crit ? 9 : 4);
+      this.particles.impact(b.x, b.y - 44, crit ? '#fff3c9' : '#ffffff', crit);
     }
+    if (crit && !opts.silent) this.shake(0.2);
     if (b.hp <= 0) this.killBoss(b, sourceId);
     return amount;
   }
@@ -2022,7 +2042,12 @@ export class AdventureScene extends BaseScene {
         const isPath = this.isPathTile(tx, ty);
         let img;
         if (isPath && paths.length) img = this.assets.img(paths[h % paths.length]);
-        else img = this.assets.img(list[h % list.length]);
+        else {
+          // Suelo más calmado: ~85% usa la variante base y el resto reparte las demás.
+          const r = (h >>> 3) % 20;
+          const k = r < 17 || list.length < 2 ? 0 : 1 + (h % (list.length - 1));
+          img = this.assets.img(list[k]);
+        }
         if (img) ctx.drawImage(img, 0, 0, img.width, img.height, tx * T - camX, ty * T - camY, T, T);
       }
     }
@@ -2087,7 +2112,7 @@ export class AdventureScene extends BaseScene {
     if (!img) return;
     const idx = Math.floor(e.animT * (meta.fps || 6)) % meta.frames;
     const sx = idx * meta.frameW;
-    const scale = def.renderScale || 1.5;
+    const scale = snapEnemyScale(def.renderScale || 1.5);
     const dw = (meta.frameW / TEX_SCALE) * scale;
     const dh = (meta.frameH / TEX_SCALE) * scale;
     const dx = Math.round(e.x - dw / 2);
@@ -2096,15 +2121,17 @@ export class AdventureScene extends BaseScene {
     pixelShadow(ctx, e.x, e.y + 1, Math.max(8, dw * 0.5), 0.24);
     ctx.save();
     ctx.globalAlpha = alpha;
-    if (e.hitFlash > 0) {
-      ctx.globalCompositeOperation = 'source-atop';
-    }
+    // destello blanco escalonado (sin degradado): 2 pasos al recibir un golpe
+    const flash = e.dead ? 0 : e.hitFlash > 0.13 ? 0.95 : e.hitFlash > 0.07 ? 0.5 : 0;
+    const white = flash ? whiteSheet(img) : null;
     if (e.dir === 'left') {
       ctx.translate(Math.round(e.x), 0);
       ctx.scale(-1, 1);
       ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh);
+      if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh); }
     } else {
       ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh);
+      if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh); }
     }
     ctx.restore();
     if (e.dead) return;
@@ -2195,12 +2222,16 @@ export class AdventureScene extends BaseScene {
     if (b.enraged && !b.dead) drawGlow(ctx, b.x, b.y - dh * 0.5, dw * 0.55, '224,90,239', 0.18, this.time);
     ctx.save();
     ctx.globalAlpha = alpha;
+    const flash = b.dead ? 0 : b.hitFlash > 0.12 ? 0.75 : b.hitFlash > 0.06 ? 0.35 : 0;
+    const white = flash ? whiteSheet(img) : null;
     if (b.dir === 'left') {
       ctx.translate(Math.round(b.x), 0);
       ctx.scale(-1, 1);
       ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh);
+      if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh); }
     } else {
       ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh);
+      if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh); }
     }
     ctx.restore();
     if (b.dead) return;

@@ -1,4 +1,5 @@
 import { drawCharacter, drawPet, drawSprite } from '../game/sprites.js';
+import { stepped } from '../core/pixelgrad.js';
 
 /** Diorama animado de fondo para el menú, dibujado a 480x270 y estirado con pixelado. */
 export class MenuBackdrop {
@@ -103,9 +104,7 @@ export class MenuBackdrop {
     const fire = A.img(`props/fire-${Math.floor(t * 9) % 6}.png`);
     if (fire) {
       ctx.drawImage(fire, 64, 168, 56, 52);
-      const glow = ctx.createRadialGradient(88, 196, 4, 88, 196, 90);
-      glow.addColorStop(0, 'rgba(255, 190, 90, 0.18)');
-      glow.addColorStop(1, 'rgba(255, 190, 90, 0)');
+      const glow = stepped(ctx.createRadialGradient(88, 196, 4, 88, 196, 90), [[0, 'rgba(255, 190, 90, 0.18)'], [1, 'rgba(255, 190, 90, 0)']], 5);
       ctx.fillStyle = glow;
       ctx.fillRect(0, 110, 260, 160);
     }
@@ -138,9 +137,7 @@ export class MenuBackdrop {
     }
     ctx.globalAlpha = 1;
     // viñeta cálida
-    const vign = ctx.createRadialGradient(240, 140, 60, 240, 140, 300);
-    vign.addColorStop(0, 'rgba(0,0,0,0)');
-    vign.addColorStop(1, 'rgba(15,10,18,0.62)');
+    const vign = stepped(ctx.createRadialGradient(240, 140, 60, 240, 140, 300), [[0, 'rgba(0,0,0,0)'], [1, 'rgba(15,10,18,0.62)']], 5);
     ctx.fillStyle = vign;
     ctx.fillRect(0, 0, 480, 270);
   }
