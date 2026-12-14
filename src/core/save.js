@@ -1,4 +1,5 @@
 import { clamp, hashInt, petXpNeeded } from './utils.js';
+import { PROFILE_ID_PREFIX, PROFILE_ID_ALPHABET, BUFF_DEFS } from '../shared/social.js';
 
 const KEY = 'taberna-pixel-save-v1';
 
@@ -81,6 +82,7 @@ function freshData() {
   return {
     v: 1,
     profile: null,
+    profileId: null,
     coins: 90,
     pet: { xp: 0, level: 1, lastPetAt: 0, lastFeedAt: 0 },
     clean: { xp: 0, level: 1, total: 0 },
@@ -89,8 +91,9 @@ function freshData() {
     placed: { island: [], cabin: [] },
     plots: null,
     chestReadyAt: 0,
-    stats: { harvests: 0, races: 0, duels: 0, wins: 0, petLevels: 0, litter: 0 },
+    stats: { harvests: 0, races: 0, duels: 0, wins: 0, petLevels: 0, litter: 0, boardGames: 0, games: 0 },
     missions: freshMissions(),
+    buff: null,
     lastRoom: null,
     muted: false,
     createdAt: Date.now(),
@@ -113,11 +116,16 @@ function migrate(raw) {
       cabin: Array.isArray(raw.placed?.cabin) ? raw.placed.cabin : [],
     },
     stats: { ...base.stats, ...(raw.stats || {}) },
+    buff: raw.buff && typeof raw.buff === 'object' ? raw.buff : null,
     missions: raw.missions && typeof raw.missions === 'object'
       ? { date: raw.missions.date || null, list: Array.isArray(raw.missions.list) ? raw.missions.list : [] }
       : base.missions,
   };
   if (!data.profile || !data.profile.char || !data.profile.pet) data.profile = null;
+  if (data.profile) {
+    data.profile.bio = String(data.profile.bio || '').slice(0, 90);
+    data.profile.title = String(data.profile.title || 'Habitual de la taberna').slice(0, 28);
+  }
   return data;
 }
 
@@ -162,7 +170,87 @@ class SaveStore {
       name: String(profile.name || 'Tabernero').slice(0, 18),
       char: profile.char || 'sprout',
       pet: profile.pet || 'cat-orange-0',
+      bio: String(profile.bio || '').slice(0, 90),
+      title: String(profile.title || 'Habitual de la taberna').slice(0, 28),
     };
+    this.ensureProfileId();
+    this.persist();
+  }
+
+  ensureProfileId() {
+    if (this.data.profileId && /^#TP-[A-Z0-9]{4}$/.test(this.data.profileId)) return this.data.profileId;
+    let body = '';
+    for (let i = 0; i < 4; i++) body += PROFILE_ID_ALPHABET[Math.floor(Math.random() * PROFILE_ID_ALPHABET.length)];
+    this.data.profileId = `${PROFILE_ID_PREFIX}${body}`;
+    this.persist();
+    return this.data.profileId;
+  }
+
+  profileId() {
+    return this.ensureProfileId();
+  }
+
+  gamesPlayed() {
+    return (this.data.stats.games || 0) + (this.data.stats.races || 0) + (this.data.stats.duels || 0) + (this.data.stats.boardGames || 0);
+  }
+
+  /** Instantánea que viaja al servidor para perfiles, ranking y amigos. */
+  profileSnapshot() {
+    const p = this.data.profile || {};
+    return {
+      id: this.ensureProfileId(),
+      name: p.name || 'Tabernero',
+      char: p.char || 'sprout',
+      pet: p.pet || 'cat-orange-0',
+      bio: p.bio || '',
+      title: p.title || 'Habitual de la taberna',
+      petLevel: this.petLevel(),
+      coins: this.data.coins,
+      wins: this.data.stats.wins || 0,
+      games: this.gamesPlayed(),
+    };
+  }
+
+  /* Buffs de comida -------------------------------------------------- */
+  setBuff(id, until, source = '') {
+    const def = BUFF_DEFS[id];
+    if (!def) return null;
+    this.data.buff = { id, until: until || Date.now() + def.duration * 1000, source };
+    this.persist();
+    return this.data.buff;
+  }
+
+  activeBuff(at = Date.now()) {
+    const b = this.data.buff;
+    if (!b || !BUFF_DEFS[b.id]) return null;
+    if (b.until <= at) return null;
+    return b;
+  }
+
+  buffLabel(at = Date.now()) {
+    const b = this.activeBuff(at);
+    if (!b) return '';
+    return BUFF_DEFS[b.id]?.label || '';
+  }
+
+  buffMult() {
+    const def = BUFF_DEFS[this.activeBuff()?.id];
+    return def?.speed || 1;
+  }
+
+  buffScale() {
+    const def = BUFF_DEFS[this.activeBuff()?.id];
+    return def?.scale || 1;
+  }
+
+  buffCoinMult() {
+    const def = BUFF_DEFS[this.activeBuff()?.id];
+    return def?.coinMult || 1;
+  }
+
+  clearBuff() {
+    if (!this.data.buff) return;
+    this.data.buff = null;
     this.persist();
   }
 

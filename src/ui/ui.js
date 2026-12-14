@@ -2,6 +2,7 @@ import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
 import { escapeHTML, formatCoins, cssUrl } from '../core/utils.js';
 import { drawCharacter, drawPet, drawEmote, EMOTES } from '../game/sprites.js';
+import { BUFF_DEFS, BAR_MENU, THROW_DEFS, JUKEBOX_TRACKS, buffForFood } from '../shared/social.js';
 
 const PET_BLURB = {
   cat: 'Ronronea cuando le rascas la barbilla.',
@@ -26,16 +27,18 @@ export class UI {
   _bindEls() {
     const ids = [
       'boot', 'boot-status', 'boot-error', 'creator', 'menu', 'game', 'menu-canvas', 'preview-canvas',
-      'char-grid', 'pet-grid', 'name-input', 'creator-enter', 'creator-back', 'preview-char', 'preview-pet', 'creator-note',
-      'profile-char-portrait', 'profile-pet-portrait', 'profile-name', 'profile-sub', 'profile-edit',
-      'enter-island', 'open-tavern', 'join-tavern', 'how-to-btn', 'credits-btn', 'server-pill',
+      'char-grid', 'pet-grid', 'name-input', 'title-input', 'bio-input', 'creator-enter', 'creator-back', 'preview-char', 'preview-pet', 'creator-note',
+      'profile-char-portrait', 'profile-pet-portrait', 'profile-name', 'profile-sub', 'profile-edit', 'profile-card-open',
+      'enter-island', 'open-tavern', 'public-tavern', 'join-tavern', 'how-to-btn', 'credits-btn', 'server-pill',
+      'friends-btn', 'friends-badge', 'ranking-btn',
       'zone-kicker', 'zone-name', 'zone-sub', 'room-plaque', 'room-code', 'room-count', 'copy-room', 'room-leave',
       'coin-chip', 'coins', 'pet-chip', 'pet-level', 'pet-xp-fill', 'hud-pet-portrait', 'players-btn', 'players-count', 'menu-btn',
       'act-btn', 'act-icon', 'act-label', 'pet-btn', 'bag-btn', 'chat-btn', 'context-prompt',
       'joystick', 'joystick-knob', 'key-hint', 'chat-bar', 'chat-log', 'chat-input', 'chat-form', 'chat-close',
       'toast-layer', 'invite-layer', 'modal-layer', 'minigame-layer', 'zone-banner', 'zone-banner-kicker',
       'zone-banner-title', 'zone-banner-sub', 'room-banner', 'game-canvas',
-      'missions-btn', 'missions-count', 'missions-link', 'sound-btn', 'emote-bar', 'cycle-chip', 'clean-chip',
+      'missions-btn', 'missions-count', 'missions-link', 'sound-btn', 'emote-bar', 'cycle-chip', 'clean-chip', 'buff-chip',
+      'room-label',
     ];
     for (const id of ids) this.el[id] = document.getElementById(id);
     this.el.zoneBannerTimer = null;
@@ -77,6 +80,10 @@ export class UI {
     });
     el['missions-btn']?.addEventListener('click', () => { sfx.open(); this.openMissions(); });
     el['missions-link']?.addEventListener('click', () => { sfx.open(); this.openMissions(); });
+    el['friends-btn']?.addEventListener('click', () => { sfx.open(); this.openFriends(); });
+    el['ranking-btn']?.addEventListener('click', () => { sfx.open(); this.openRanking(); });
+    el['profile-card-open']?.addEventListener('click', () => { sfx.open(); this.openProfileCard(this.app.net?.friends?.me || Save.profileSnapshot()); });
+    el['public-tavern']?.addEventListener('click', () => { sfx.join(); this.app.publicTavern(); });
     el['sound-btn']?.addEventListener('click', () => {
       const muted = Save.toggleMute();
       this.app.setMuted(muted);
@@ -175,6 +182,8 @@ export class UI {
     if (!state.char) state.char = data.profile?.char || 'sprout';
     if (!state.pet) state.pet = data.profile?.pet || 'cat-orange-0';
     if (state.name == null) state.name = data.profile?.name || '';
+    if (state.bio == null) state.bio = data.profile?.bio || '';
+    if (state.title == null) state.title = data.profile?.title || 'Habitual de la taberna';
     app.creator = state;
     this.el['creator-back'].classList.toggle('hidden', !Save.hasProfile());
 
@@ -211,11 +220,15 @@ export class UI {
     this.el['preview-pet'].textContent = petDef.name;
     this.el['name-input'].value = state.name || '';
     this.el['name-input'].placeholder = this._randomName();
+    if (this.el['bio-input']) this.el['bio-input'].value = state.bio || '';
+    if (this.el['title-input']) this.el['title-input'].value = state.title || '';
     this.el['creator-note'].textContent = `${petDef.blurb || PET_BLURB[petDef.kind] || 'Una compañía inseparable.'}`;
     this.el['creator-enter'].innerHTML = Save.hasProfile() ? 'Guardar y volver a la taberna <span class="arr" aria-hidden="true">→</span>' : 'Abrir mi carta y entrar <span class="arr" aria-hidden="true">→</span>';
     if (!this._creatorBound) {
       this._creatorBound = true;
       this.el['name-input'].addEventListener('input', (e) => { app.creator.name = e.target.value.slice(0, 18); });
+      this.el['bio-input']?.addEventListener('input', (e) => { app.creator.bio = e.target.value.slice(0, 90); });
+      this.el['title-input']?.addEventListener('input', (e) => { app.creator.title = e.target.value.slice(0, 28); });
       this.el['creator-enter'].addEventListener('click', () => this.submitCreator());
       this.el['creator-back'].addEventListener('click', () => { sfx.close(); this.app.backFromCreator(); });
       document.querySelectorAll('.choice-tab').forEach((tab) => tab.addEventListener('click', () => {
@@ -239,11 +252,14 @@ export class UI {
     const app = this.app;
     const state = app.creator;
     const name = (this.el['name-input'].value || '').trim() || this._randomName();
-    Save.setProfile({ name, char: state.char, pet: state.pet });
+    const bio = (this.el['bio-input']?.value || '').trim();
+    const title = (this.el['title-input']?.value || '').trim() || 'Habitual de la taberna';
+    Save.setProfile({ name, char: state.char, pet: state.pet, bio, title });
     Save.initializeWorld();
     sfx.join();
     this.stopPreview();
     app.afterCreator();
+    app.net?.registerProfile?.();
   }
 
   startPreview() {
@@ -320,10 +336,12 @@ export class UI {
     this.el['profile-char-portrait'].src = cssUrl(charDef.portrait);
     this.el['profile-pet-portrait'].src = cssUrl(petDef.portrait);
     this.el['profile-name'].textContent = Save.data.profile?.name || 'Tabernero';
-    this.el['profile-sub'].textContent = `Con ${petDef.name} · Nivel ${Save.petLevel()}`;
+    this.el['profile-sub'].textContent = `${Save.profileId()} · ${Save.data.profile?.title || 'Habitual de la taberna'}`;
     this.refreshStats();
+    this.refreshFriendsBadge();
     this.el['enter-island'].onclick = () => { sfx.join(); app.enterIsland(); };
     this.el['open-tavern'].onclick = () => { sfx.open(); this.openTavernDialog(); };
+    this.el['public-tavern'].onclick = () => { sfx.join(); app.publicTavern(); };
     this.el['join-tavern'].onclick = () => { sfx.open(); this.openJoinDialog(); };
     this.el['profile-edit'].onclick = () => { sfx.open(); app.editProfile(); };
     this.el['how-to-btn'].onclick = () => { sfx.open(); this.openHowTo(); };
@@ -347,10 +365,11 @@ export class UI {
     this.el['zone-sub'].textContent = sub;
   }
 
-  setRoom({ code, count, max, hostId }) {
+  setRoom({ code, count, max, hostId, public: isPublic }) {
     this.el['room-plaque'].classList.remove('hidden');
     this.el['room-code'].textContent = code;
     this.el['room-count'].textContent = `${count} / ${max}`;
+    this.el['room-label'].textContent = isPublic ? 'Taberna pública' : 'Sala privada';
     this.el['players-btn'].classList.remove('hidden');
     this.el['players-count'].textContent = count;
     this.el['players-btn'].title = `${count} jugadores`;
@@ -399,6 +418,32 @@ export class UI {
       cleanChip.title = `Limpieza nivel ${lvl} · ${Math.round(Save.cleanProgress() * 100)}% para el siguiente`;
     }
     this.syncSound();
+    this.syncBuffChip();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Buffs de comida                                                    */
+  /* ------------------------------------------------------------------ */
+  buffDef(id) { return BUFF_DEFS[id] || null; }
+
+  buffDuration(id) { return (BUFF_DEFS[id]?.duration || 30) * 1000; }
+
+  syncBuffChip() {
+    const chip = this.el['buff-chip'];
+    if (!chip) return;
+    const buff = Save.activeBuff();
+    if (!buff) {
+      chip.classList.add('hidden');
+      chip.textContent = '';
+      return;
+    }
+    const def = BUFF_DEFS[buff.id];
+    if (!def) { chip.classList.add('hidden'); return; }
+    const left = Math.max(0, Math.ceil((buff.until - Date.now()) / 1000));
+    chip.classList.remove('hidden');
+    chip.textContent = `${def.icon} ${def.short} · ${left}s`;
+    chip.style.setProperty('--buff-color', def.color);
+    chip.title = `${def.label}: ${def.desc}`;
   }
 
   setPrompt({ label, sub, key = this.app.isTouch ? 'TOCA' : 'E', icon = '✦', onAct }) {
@@ -545,6 +590,10 @@ export class UI {
   /* ------------------------------------------------------------------ */
   openModal(opts = {}) {
     this.closeModal();
+    this._profileCardRender = null;
+    this._friendsOpen = false;
+    this._friendsRender = null;
+    this._rankingRender = null;
     this.modalOpen = true;
     this.app.onModalOpen?.(true);
     const layer = this.el['modal-layer'];
@@ -940,6 +989,426 @@ export class UI {
     render();
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Carta de perfil, amigos, ranking, barra y rockola                  */
+  /* ------------------------------------------------------------------ */
+  openProfileCard(base, opts = {}) {
+    const app = this.app;
+    if (!base) return;
+    let current = { ...base };
+    let bodyEl = null;
+    const render = (p) => {
+      current = p || current;
+      const charDef = app.assets.character(current.char || 'sprout');
+      const petDef = app.assets.pet(current.pet || 'cat-orange-0');
+      const isMe = !current.id || current.id === Save.profileId();
+      const friends = app.net?.friends || { friends: [], incoming: [], outgoing: [] };
+      const relation = isMe ? 'me'
+        : friends.friends.some((f) => f.id === current.id) ? 'friend'
+        : friends.outgoing.some((f) => f.id === current.id) ? 'outgoing'
+        : friends.incoming.some((f) => f.id === current.id) ? 'incoming' : 'none';
+      const sameRoom = current.roomCode && current.roomCode === app.net?.roomCode;
+      const remote = app.scene?.remotes?.get?.(current.remoteId)
+        || [...(app.scene?.remotes?.values?.() || [])].find((r) => r.profileId === current.id);
+      const actions = [];
+      if (isMe) {
+        actions.push(`<button class="btn btn-primary" type="button" data-pc-edit>Editar mi carta</button>`);
+      } else {
+        if (relation === 'none') actions.push(`<button class="btn btn-primary" type="button" data-pc-friend>＋ Agregar amigo</button>`);
+        if (relation === 'incoming') actions.push(`<button class="btn btn-primary" type="button" data-pc-accept>✓ Aceptar amistad</button>`);
+        if (relation === 'friend') actions.push(`<span class="pc-friend-tag">✓ Amigos</span>`);
+        if (current.roomCode && !sameRoom) actions.push(`<button class="btn btn-secondary" type="button" data-pc-join>Unirse a su sala</button>`);
+        if (sameRoom && remote) actions.push(`<button class="btn btn-secondary" type="button" data-pc-duel>⚔ Invitar a duelo</button>`);
+        if (relation === 'friend') actions.push(`<button class="btn btn-secondary" type="button" data-pc-gift>🎁 Visitar su isla · regalo diario</button>`);
+        actions.push(`<button class="btn btn-ghost" type="button" data-pc-cake>🎂 Pastelazo</button>`);
+        actions.push(`<button class="btn btn-ghost" type="button" data-pc-tomato>🍅 Tomatazo</button>`);
+      }
+      const html = `
+        <div class="profile-card" data-profile-card>
+          <div class="pc-banner">
+            <span class="pc-status ${current.online ? 'online' : ''}">${current.online ? '● en línea' : isMe ? '● tú' : '○ desconectado'}</span>
+            <span class="pc-title">${escapeHTML(current.title || 'Habitual de la taberna')}</span>
+          </div>
+          <div class="pc-main">
+            <div class="pc-avatar">
+              <img src="${cssUrl(charDef.portrait)}" alt="" />
+              <span class="pc-pet"><img src="${cssUrl(petDef.portrait)}" alt="" /></span>
+            </div>
+            <div class="pc-copy">
+              <h3>${escapeHTML(current.name || 'Tabernero')}${isMe ? ' <span class="you-tag">TÚ</span>' : ''}</h3>
+              <p class="pc-id" data-pc-id>${escapeHTML(current.id || Save.profileId())}</p>
+              <p class="pc-bio">${escapeHTML(current.bio || 'Sin bio todavía. Un tabernero de pocas palabras.')}</p>
+            </div>
+          </div>
+          <div class="pc-stats">
+            <div><span>Victorias</span><b>${Number(current.wins) || 0}</b></div>
+            <div><span>Partidas</span><b>${Number(current.games) || 0}</b></div>
+            <div><span>Mascota</span><b>Nv. ${Number(current.petLevel) || 1}</b></div>
+            <div><span>Monedas</span><b>${formatCoins(Number(current.coins) || 0)}</b></div>
+          </div>
+          <div class="pc-actions">${actions.join('')}</div>
+        </div>`;
+      bodyEl.innerHTML = html;
+      bodyEl.querySelector('[data-pc-edit]')?.addEventListener('click', () => { this.closeModal(); app.editProfile(); });
+      bodyEl.querySelector('[data-pc-friend]')?.addEventListener('click', async () => {
+        const res = await app.net.friendRequest(current.id);
+        if (res?.ok) this.toast(res.accepted ? `¡Ahora ${current.name} es tu amigo!` : 'Solicitud enviada.', 'good');
+        else this.toast(res?.error || 'No pude enviar la solicitud.', 'bad');
+        if (res?.accepted) app.net.getProfile(current.id);
+        render(current);
+      });
+      bodyEl.querySelector('[data-pc-accept]')?.addEventListener('click', async () => {
+        const res = await app.net.friendRespond(current.id, true);
+        this.toast(res?.ok ? '¡Amistad aceptada!' : res?.error || 'No pude aceptar.', res?.ok ? 'good' : 'bad');
+        render(current);
+      });
+      bodyEl.querySelector('[data-pc-join]')?.addEventListener('click', () => {
+        this.closeModal();
+        app.net.joinRoom(current.roomCode);
+      });
+      bodyEl.querySelector('[data-pc-duel]')?.addEventListener('click', () => {
+        if (remote) { this.closeModal(); app.invitePlayer(remote.id, 'duel'); }
+        else this.toast('Toca su personaje en la taberna para retarlo.', 'info');
+      });
+      bodyEl.querySelector('[data-pc-gift]')?.addEventListener('click', () => {
+        this.visitFriendIsland(current);
+      });
+      bodyEl.querySelector('[data-pc-cake]')?.addEventListener('click', () => {
+        if (!remote) return this.toast('Solo puedes lanzar cosas a quien esté en tu taberna.', 'info');
+        app.net.throwAt(remote.id, 'cake');
+        this.toast(`Pastelazo en camino a ${current.name}.`, 'info');
+      });
+      bodyEl.querySelector('[data-pc-tomato]')?.addEventListener('click', () => {
+        if (!remote) return this.toast('Solo puedes lanzar cosas a quien esté en tu taberna.', 'info');
+        app.net.throwAt(remote.id, 'tomato');
+      });
+    };
+    const { body } = this.openModal({
+      kicker: 'Carta de la taberna',
+      title: 'Perfil público',
+      sub: 'Nombre, título, bio y estadísticas reales de esta taberna.',
+      narrow: true,
+      body: '<div class="profile-card-loading">Abriendo la carta…</div>',
+      actions: (base.id && base.id !== Save.profileId())
+        ? [
+            { label: 'Invitar a jugar', kind: 'secondary', close: true, onClick: () => { const r = [...(this.app.scene?.remotes?.values?.() || [])].find((x) => x.profileId === current.id); if (r) this.app.ui.openPlayerActions(this.app.scene, r); } },
+            { label: 'Cerrar', kind: 'ghost', close: true },
+          ]
+        : [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+    bodyEl = body;
+    render(current);
+    this._profileCardRender = render;
+    if (current.id && !current.statsLoaded) {
+      app.net?.getProfile?.(current.id).then((p) => { if (p && this.modalOpen) render(p); });
+    }
+  }
+
+  updateProfileCard(profile) {
+    if (!this.modalOpen || !this._profileCardRender || !profile) return;
+    this._profileCardRender(profile);
+  }
+
+  visitFriendIsland(friend) {
+    if (!friend) return;
+    const app = this.app;
+    const charDef = app.assets.character(friend.char || 'sprout');
+    const petDef = app.assets.pet(friend.pet || 'cat-orange-0');
+    this.openModal({
+      kicker: 'Visita entre islas',
+      title: `La isla de ${friend.name}`,
+      sub: 'Solo puedes dejar un regalo diario a cada amigo.',
+      body: `<div class="profile-card">
+        <div class="pc-banner"><span class="pc-status ${friend.online ? 'online' : ''}">${friend.online ? '● en línea' : '○ desconectado'}</span><span class="pc-title">${escapeHTML(friend.title || 'Habitual de la taberna')}</span></div>
+        <div class="pc-main">
+          <div class="pc-avatar"><img src="${cssUrl(charDef.portrait)}" alt="" /><span class="pc-pet"><img src="${cssUrl(petDef.portrait)}" alt="" /></span></div>
+          <div class="pc-copy"><h3>${escapeHTML(friend.name)}</h3><p class="pc-id">${escapeHTML(friend.id)}</p><p class="pc-bio">${escapeHTML(friend.bio || 'Su isla huele a pan recién hecho y a hierba mojada.')}</p></div>
+        </div>
+        <p class="shop-hint">Deja una bolsita de 20 monedas junto a su puerta. Se la encontrará la próxima vez que entre.</p>
+      </div>`,
+      actions: [
+        { label: '🎁 Dejar regalo diario', kind: 'primary', onClick: async () => {
+          const res = await app.net.friendGift(friend.id);
+          this.toast(res?.ok ? `Dejaste 20 monedas en la isla de ${friend.name}.` : res?.error || 'No pude dejar el regalo.', res?.ok ? 'good' : 'bad');
+          if (res?.ok) sfx.coin();
+        } },
+        { label: 'Cerrar', kind: 'ghost', close: true },
+      ],
+    });
+  }
+
+  openFriends(tab = 'friends') {
+    const app = this.app;
+    let bodyEl = null;
+    this._friendsTab = tab;
+    this._friendsOpen = true;
+    const render = () => {
+      if (!this._friendsOpen) return;
+      const state = app.net?.friends || { friends: [], incoming: [], outgoing: [] };
+      const tabNow = this._friendsTab || 'friends';
+      let bodyHTML = `<div class="tabs friends-tabs">
+        <button class="tab ${tabNow === 'friends' ? 'active' : ''}" data-ftab="friends" type="button">Amigos (${state.friends.length})</button>
+        <button class="tab ${tabNow === 'requests' ? 'active' : ''}" data-ftab="requests" type="button">Solicitudes (${state.incoming.length})</button>
+        <button class="tab ${tabNow === 'search' ? 'active' : ''}" data-ftab="search" type="button">Buscar</button>
+      </div>`;
+      if (tabNow === 'friends') {
+        bodyHTML += `<p class="shop-hint">Tus amigos en línea. Puedes unirte a su sala, invitarlos a un duelo o visitar su isla para dejarles un regalo diario.</p>`;
+        bodyHTML += `<div class="friends-list">`;
+        if (!state.friends.length) bodyHTML += `<div class="inv-empty">Aún no tienes amigos. Busca a alguien por su #TP-XXXX y envía una solicitud.</div>`;
+        for (const f of state.friends) {
+          bodyHTML += `<div class="friend-row">
+            <img src="${cssUrl(app.assets.character(f.char).portrait)}" alt="" />
+            <div class="friend-copy"><strong>${escapeHTML(f.name)} <span class="friend-id">${escapeHTML(f.id)}</span></strong><span>${escapeHTML(f.title || '')} · ${f.online ? '<b class="online-dot">● en línea</b>' : 'desconectado'}${f.roomCode ? ` · sala ${escapeHTML(f.roomCode)}` : ''}</span></div>
+            <div class="friend-actions">
+              ${f.online && f.roomCode && f.roomCode !== app.net?.roomCode ? `<button class="btn btn-secondary btn-small" type="button" data-fjoin="${escapeHTML(f.id)}">Unirse</button>` : ''}
+              ${f.online && f.roomCode && f.roomCode === app.net?.roomCode ? `<button class="btn btn-primary btn-small" type="button" data-fduel="${escapeHTML(f.id)}">Invitar</button>` : ''}
+              <button class="btn btn-ghost btn-small" type="button" data-fgift="${escapeHTML(f.id)}">🎁 Isla</button>
+              <button class="btn btn-ghost btn-small" type="button" data-fprofile="${escapeHTML(f.id)}">Carta</button>
+            </div>
+          </div>`;
+        }
+        bodyHTML += `</div>`;
+      } else if (tabNow === 'requests') {
+        bodyHTML += `<div class="friends-list">`;
+        if (!state.incoming.length) bodyHTML += `<div class="inv-empty">No tienes solicitudes pendientes.</div>`;
+        for (const f of state.incoming) {
+          bodyHTML += `<div class="friend-row">
+            <img src="${cssUrl(app.assets.character(f.char).portrait)}" alt="" />
+            <div class="friend-copy"><strong>${escapeHTML(f.name)} <span class="friend-id">${escapeHTML(f.id)}</span></strong><span>quiere ser tu amigo</span></div>
+            <div class="friend-actions">
+              <button class="btn btn-primary btn-small" type="button" data-faccept="${escapeHTML(f.id)}">Aceptar</button>
+              <button class="btn btn-ghost btn-small" type="button" data-freject="${escapeHTML(f.id)}">Rechazar</button>
+            </div>
+          </div>`;
+        }
+        if (state.outgoing.length) {
+          bodyHTML += `<p class="shop-hint">Solicitudes enviadas</p>`;
+          for (const f of state.outgoing) {
+            bodyHTML += `<div class="friend-row muted"><img src="${cssUrl(app.assets.character(f.char).portrait)}" alt="" /><div class="friend-copy"><strong>${escapeHTML(f.name)} <span class="friend-id">${escapeHTML(f.id)}</span></strong><span>esperando respuesta…</span></div></div>`;
+          }
+        }
+        bodyHTML += `</div>`;
+      } else {
+        bodyHTML += `<form class="friend-search" data-fsearch-form>
+          <input class="join-input" data-fsearch-input maxlength="12" placeholder="#TP-XXXX o nombre" autocomplete="off" />
+          <button class="btn btn-primary" type="submit">Buscar</button>
+        </form>
+        <div class="friends-list" data-fsearch-results><div class="inv-empty">Escribe el #TP de tu amigo o su nombre.</div></div>`;
+      }
+      bodyEl.innerHTML = bodyHTML;
+      bodyEl.querySelectorAll('[data-ftab]').forEach((b) => b.addEventListener('click', () => { this._friendsTab = b.dataset.ftab; render(); }));
+      bodyEl.querySelectorAll('[data-fjoin]').forEach((b) => b.addEventListener('click', () => { this.closeModal(); app.net.joinRoom(app.net.friends.friends.find((f) => f.id === b.dataset.fjoin)?.roomCode); }));
+      bodyEl.querySelectorAll('[data-fduel]').forEach((b) => b.addEventListener('click', () => {
+        const f = app.net.friends.friends.find((x) => x.id === b.dataset.fduel);
+        const remote = [...(app.scene?.remotes?.values?.() || [])].find((r) => r.profileId === f?.id);
+        if (remote) { this.closeModal(); app.invitePlayer(remote.id, 'duel'); }
+        else this.toast('Ese amigo no está en tu sala ahora mismo.', 'info');
+      }));
+      bodyEl.querySelectorAll('[data-fgift]').forEach((b) => b.addEventListener('click', () => {
+        const f = app.net.friends.friends.find((x) => x.id === b.dataset.fgift);
+        if (f) this.visitFriendIsland(f);
+      }));
+      bodyEl.querySelectorAll('[data-fprofile]').forEach((b) => b.addEventListener('click', () => {
+        const f = app.net.friends.friends.find((x) => x.id === b.dataset.fprofile);
+        if (f) this.openProfileCard(f);
+      }));
+      bodyEl.querySelectorAll('[data-faccept]').forEach((b) => b.addEventListener('click', async () => {
+        const res = await app.net.friendRespond(b.dataset.faccept, true);
+        this.toast(res?.ok ? '¡Amistad aceptada!' : res?.error || 'No pude aceptar.', res?.ok ? 'good' : 'bad');
+        render();
+      }));
+      bodyEl.querySelectorAll('[data-freject]').forEach((b) => b.addEventListener('click', async () => {
+        await app.net.friendRespond(b.dataset.freject, false);
+        this.toast('Solicitud rechazada.', 'info');
+        render();
+      }));
+      const form = bodyEl.querySelector('[data-fsearch-form]');
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = form.querySelector('[data-fsearch-input]');
+        const q = input.value.trim();
+        if (!q) return;
+        const res = await app.net.friendSearch(q);
+        const results = res?.results || [];
+        const box = bodyEl.querySelector('[data-fsearch-results]');
+        if (!box) return;
+        if (!results.length) { box.innerHTML = `<div class="inv-empty">No encontré a nadie con «${escapeHTML(q)}».</div>`; return; }
+        box.innerHTML = results.map((f) => `<div class="friend-row">
+          <img src="${cssUrl(app.assets.character(f.char).portrait)}" alt="" />
+          <div class="friend-copy"><strong>${escapeHTML(f.name)} <span class="friend-id">${escapeHTML(f.id)}</span></strong><span>${escapeHTML(f.title || '')} · ${f.online ? 'en línea' : 'desconectado'}</span></div>
+          <div class="friend-actions">${f.relation === 'friend' ? '<span class="pc-friend-tag">✓ Amigos</span>' : f.relation === 'outgoing' ? '<span class="shop-hint">Enviada</span>' : f.relation === 'incoming' ? `<button class="btn btn-primary btn-small" type="button" data-faccept="${escapeHTML(f.id)}">Aceptar</button>` : `<button class="btn btn-primary btn-small" type="button" data-freq="${escapeHTML(f.id)}">Agregar</button>`}</div>
+        </div>`).join('');
+        box.querySelectorAll('[data-freq]').forEach((b) => b.addEventListener('click', async () => {
+          const r = await app.net.friendRequest(b.dataset.freq);
+          this.toast(r?.ok ? (r.accepted ? '¡Ahora sois amigos!' : 'Solicitud enviada.') : r?.error || 'No pude enviar la solicitud.', r?.ok ? 'good' : 'bad');
+          render();
+        }));
+        box.querySelectorAll('[data-faccept]').forEach((b) => b.addEventListener('click', async () => {
+          const r = await app.net.friendRespond(b.dataset.faccept, true);
+          this.toast(r?.ok ? '¡Amistad aceptada!' : r?.error || 'No pude aceptar.', r?.ok ? 'good' : 'bad');
+          render();
+        }));
+      });
+    };
+    const { body } = this.openModal({
+      kicker: 'Vida social',
+      title: 'Amigos de la taberna',
+      sub: `Tu ID es ${Save.profileId()}. Compártelo para que te encuentren.`,
+      wide: true,
+      body: '<div class="friends-loading">Buscando amigos…</div>',
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+      onClose: () => { this._friendsOpen = false; },
+    });
+    bodyEl = body;
+    this._friendsRender = render;
+    this._friendsOpen = true;
+    render();
+    app.net?.getRanking?.();
+  }
+
+  renderFriends() {
+    if (this._friendsOpen && this._friendsRender) this._friendsRender();
+  }
+
+  refreshFriendsBadge() {
+    const badge = this.el['friends-badge'];
+    if (!badge) return;
+    const n = this.app.net?.friends?.incoming?.length || 0;
+    badge.textContent = n;
+    badge.classList.toggle('hidden', n <= 0);
+  }
+
+  openRanking() {
+    const app = this.app;
+    let bodyEl = null;
+    const render = (data) => {
+      if (!bodyEl) return;
+      const top = data?.top || [];
+      const rows = top.map((p) => `
+        <button class="rank-row ${p.id === Save.profileId() ? 'me' : ''}" type="button" data-rank-profile="${escapeHTML(p.id)}">
+          <span class="rank-pos">${p.position}</span>
+          <img src="${cssUrl(app.assets.character(p.char).portrait)}" alt="" />
+          <span class="rank-copy"><strong>${escapeHTML(p.name)}</strong><small>${escapeHTML(p.title || '')}</small></span>
+          <span class="rank-stats"><b>${p.wins}</b> victorias<span>${p.games} partidas</span></span>
+        </button>`).join('');
+      bodyEl.innerHTML = `
+        <div class="ranking-board">
+          <div class="ranking-head"><span>#</span><span>Tabernero</span><span>Victorias</span></div>
+          ${rows || '<div class="inv-empty">Aún no hay campeones. ¡Gana una partida para estrenar el tablón!</div>'}
+        </div>
+        <p class="shop-hint">${data?.myPosition ? `Estás en el puesto ${data.myPosition} de ${data.total}.` : 'Juega una partida para entrar en el ranking.'} Toca a cualquiera para ver su carta.</p>`;
+      bodyEl.querySelectorAll('[data-rank-profile]').forEach((b) => b.addEventListener('click', () => {
+        const row = top.find((x) => x.id === b.dataset.rankProfile);
+        const cached = app.net?.profileCache?.get(b.dataset.rankProfile);
+        this.openProfileCard(cached || row);
+      }));
+    };
+    const { body } = this.openModal({
+      kicker: 'Tablón de la taberna',
+      title: 'Ranking Global · Top 10',
+      sub: 'Victorias reales de todos los taberneros que han jugado en vivo.',
+      wide: true,
+      body: '<div class="friends-loading">Consultando el tablón…</div>',
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+    bodyEl = body;
+    this._rankingRender = render;
+    app.net.getRanking().then((data) => render(data));
+  }
+
+  renderRanking(data) {
+    if (this._rankingRender) this._rankingRender(data);
+  }
+
+  openBarMenu(scene) {
+    const app = this.app;
+    const render = () => {
+      const bodyHTML = `<p class="shop-hint">Rufián invita la casa. Cada bocado activa un poder visible para toda la taberna durante 20–45 segundos.</p>
+        <div class="bar-grid">
+          ${BAR_MENU.map((item) => {
+            const def = BUFF_DEFS[item.buff];
+            const active = Save.activeBuff()?.id === item.buff;
+            return `<button class="bar-item ${active ? 'active' : ''}" type="button" data-bar="${item.id}">
+              <span class="bar-icon" style="color:${def.color}">${def.icon}</span>
+              <span class="bar-copy"><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(item.blurb)}</small><em>${def.label} · ${def.duration}s</em></span>
+            </button>`;
+          }).join('')}
+        </div>`;
+      const { body } = this.openModal({
+        kicker: 'La barra de Rufián',
+        title: 'Comida con poderes',
+        sub: 'Los efectos se comparten con todos los jugadores de la taberna.',
+        wide: true,
+        body: bodyHTML,
+        actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+      });
+      body.querySelectorAll('[data-bar]').forEach((b) => b.addEventListener('click', () => {
+        const item = BAR_MENU.find((x) => x.id === b.dataset.bar);
+        if (!item) return;
+        app.useBuff(item.buff, item.name);
+        const sc = app.scene;
+        if (sc?.particles) {
+          sc.particles.confetti(sc.player.x, sc.player.y - 18, 18);
+          sc.particles.sparkle(sc.player.x, sc.player.y - 24, BUFF_DEFS[item.buff].color, 14);
+        }
+        sfx.feed();
+        this.closeModal();
+      }));
+    };
+    render();
+  }
+
+  openJukebox() {
+    const app = this.app;
+    const render = () => {
+      const current = app.net?.room?.jukebox || 'tavern';
+      const bodyHTML = `<div class="bar-grid jukebox-grid">
+        ${JUKEBOX_TRACKS.map((t) => `<button class="bar-item ${t.id === current ? 'active' : ''}" type="button" data-track="${t.id}">
+          <span class="bar-icon">${t.id === current ? '▶' : '♫'}</span>
+          <span class="bar-copy"><strong>${escapeHTML(t.name)}</strong><small>${escapeHTML(t.blurb)}</small><em>${t.id === current ? 'Sonando ahora' : 'Poner en la rockola'}</em></span>
+        </button>`).join('')}
+      </div>`;
+      const { body } = this.openModal({
+        kicker: 'Rockola de la taberna',
+        title: 'Música para todos',
+        sub: 'La canción cambia para toda la sala al instante.',
+        body: bodyHTML,
+        actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+      });
+      body.querySelectorAll('[data-track]').forEach((b) => b.addEventListener('click', () => {
+        app.net.setJukebox(b.dataset.track);
+        sfx.music();
+        this.closeModal();
+      }));
+    };
+    render();
+  }
+
+  jukeboxName(id) {
+    return JUKEBOX_TRACKS.find((t) => t.id === id)?.name || 'Taberna de pueblo';
+  }
+
+  showPublicWaiting(code) {
+    if (this.app.net?.joined) return;
+    this.openModal({
+      kicker: 'Matchmaking',
+      title: 'Buscando una mesa pública',
+      sub: 'La taberna pública siempre tiene las puertas abiertas.',
+      narrow: true,
+      body: `<div style="text-align:center">
+        <p style="font-family:var(--display);font-size:52px;letter-spacing:0.2em;margin:6px 0 2px;color:var(--wine)">${escapeHTML(code || '···')}</p>
+        <p class="shop-hint" style="justify-content:center">Sala pública ${escapeHTML(code || '')}. Entrarás en cuanto el servidor confirme.</p>
+      </div>`,
+      actions: [{ label: 'Entrar', kind: 'primary', onClick: () => this.closeModal() }],
+    });
+  }
+
+  setOwnProfile(profile) {
+    if (!profile) return;
+    this._ownProfile = profile;
+    if (this.el['profile-name']) this.el['profile-name'].textContent = profile.name || 'Tabernero';
+  }
+
   openPlayers(scene) {
     const app = this.app;
     if (!scene || scene.key !== 'tavern') {
@@ -951,7 +1420,7 @@ export class UI {
       let html = `<p class="shop-hint">Toca a cualquiera para invitarlo a un duelo o a una carrera. Sala <b>${escapeHTML(scene.room?.code || '—')}</b>.</p><div class="player-list">`;
       html += `<div class="player-row"><img src="${cssUrl(app.assets.character(Save.data.profile?.char).portrait)}" alt="" /><div class="pcopy"><strong>${escapeHTML(me)} <span class="you-tag">TÚ</span></strong><span>${escapeHTML(app.assets.pet(Save.data.profile?.pet).name)} · Nivel ${Save.petLevel()}</span></div></div>`;
       for (const r of scene.remotes.values()) {
-        html += `<div class="player-row"><img src="${cssUrl(app.assets.character(r.char).portrait)}" alt="" /><div class="pcopy"><strong>${escapeHTML(r.name)} ${scene.room?.hostId === r.id ? '<span class="host-star">✦ anfitrión</span>' : ''}</strong><span>${escapeHTML(app.assets.pet(r.petId).name)} · Nivel ${r.petLevel}</span></div><button class="btn btn-secondary" type="button" data-duel="${r.id}">Duelo</button><button class="btn btn-primary" type="button" data-race="${r.id}">Carrera</button></div>`;
+        html += `<div class="player-row"><img src="${cssUrl(app.assets.character(r.char).portrait)}" alt="" /><div class="pcopy"><strong>${escapeHTML(r.name)} ${scene.room?.hostId === r.id ? '<span class="host-star">✦ anfitrión</span>' : ''}</strong><span>${escapeHTML(app.assets.pet(r.petId).name)} · Nivel ${r.petLevel}</span></div><button class="btn btn-secondary" type="button" data-card="${r.id}">Carta</button><button class="btn btn-secondary" type="button" data-duel="${r.id}">Duelo</button><button class="btn btn-primary" type="button" data-race="${r.id}">Carrera</button></div>`;
       }
       html += `</div>`;
       if (!scene.remotes.size) html += `<div class="shop-hint">Aún no hay nadie más. Comparte el código de 4 letras para que entren.</div>`;
@@ -967,6 +1436,10 @@ export class UI {
       }));
       body.querySelectorAll('[data-race]').forEach((b) => b.addEventListener('click', () => {
         this.app.invitePlayer(b.dataset.race, 'race');
+      }));
+      body.querySelectorAll('[data-card]').forEach((b) => b.addEventListener('click', () => {
+        const r = scene.remotes.get(b.dataset.card);
+        if (r) this.openProfileCard({ id: r.profileId, name: r.name, char: r.char, pet: r.petId, petLevel: r.petLevel, remoteId: r.id, online: true });
       }));
     };
     render();
@@ -984,8 +1457,10 @@ export class UI {
       title: 'Invitar a jugar',
       body,
       actions: [
+        { label: '🪪 Ver su carta', kind: 'secondary', onClick: () => { this.closeModal(); this.openProfileCard({ id: remote.profileId, name: remote.name, char: remote.char, pet: remote.petId, petLevel: remote.petLevel, remoteId: remote.id, online: true }); } },
         { label: '⚔ Duelo de reflejos', kind: 'primary', onClick: () => { this.closeModal(); app.invitePlayer(remote.id, 'duel'); } },
         { label: '➜ Carrera de mascotas', kind: 'secondary', onClick: () => { this.closeModal(); app.invitePlayer(remote.id, 'race'); } },
+        { label: '🎂 Pastelazo', kind: 'ghost', onClick: () => { this.closeModal(); app.net.throwAt(remote.id, 'cake'); } },
         { label: 'Cerrar', kind: 'ghost', close: true },
       ],
     });
@@ -1025,10 +1500,11 @@ export class UI {
           <div class="bet-row">
             ${[0, 10, 20, 50].map((n) => `<button class="bet-chip ${bet === n ? 'active' : ''}" type="button" data-bet="${n}">${n === 0 ? 'Sin apuesta' : `${n} monedas`}</button>`).join('')}
           </div>
-          <div class="inv-empty" style="margin-top:8px">Sala <b>${escapeHTML(this.app.net.roomCode || '—')}</b>. Comparte el código para llenar la mesa.</div>
+          <div class="inv-empty" style="margin-top:8px">Sala <b>${escapeHTML(this.app.net.roomCode || '—')}</b> · cola abierta. Si nadie entra en 10 s, Rufián sienta a un bot.</div>
         </div>`,
         actions: [
           { label: 'Sentarme', kind: 'primary', onClick: () => this.app.joinBoard(game, bet) },
+          { label: 'Sentarme con bot', kind: 'secondary', onClick: () => { this.app.joinBoard(game, bet); setTimeout(() => this.app.net.boardBot(), 700); } },
           { label: 'Cancelar', kind: 'ghost', close: true },
         ],
       });
@@ -1043,11 +1519,12 @@ export class UI {
       this.openModal({
         kicker: 'Mesa de duelos',
         title: 'Falta un rival',
-        sub: 'El duelo de reflejos es para 2 jugadores. Comparte el código de la sala.',
-        body: `<div class="inv-empty">Sala actual: <b>${escapeHTML(scene?.room?.code || '—')}</b><br>Cuando entre alguien, toca su personaje o abre la lista de jugadores para retarlo.</div>`,
+        sub: 'Busca rival en la cola abierta o comparte el código de la sala.',
+        body: `<div class="inv-empty">Sala actual: <b>${escapeHTML(scene?.room?.code || '—')}</b><br>Si nadie entra en 10 segundos, Rufián te buscará un bot con reflejos.</div>`,
         actions: [
-          { label: 'Copiar código', kind: 'primary', onClick: () => this.copyRoomCode() },
-          { label: 'Cerrar', kind: 'ghost', close: true },
+          { label: 'Buscar rival · 10 s', kind: 'primary', onClick: () => { app.net.duelQueue(); } },
+          { label: 'Jugar con bot', kind: 'secondary', onClick: () => { app.net.duelBot(); } },
+          { label: 'Copiar código', kind: 'ghost', onClick: () => this.copyRoomCode() },
         ],
       });
       return;
@@ -1058,7 +1535,11 @@ export class UI {
       title: 'Elige rival',
       sub: 'El primero que pulse cuando suene la señal gana la ronda. Mejor de 3.',
       body: `<div class="player-list">${rows}</div>`,
-      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+      actions: [
+        { label: 'Buscar rival en cola', kind: 'primary', onClick: () => app.net.duelQueue() },
+        { label: 'Jugar con bot', kind: 'secondary', onClick: () => app.net.duelBot() },
+        { label: 'Cerrar', kind: 'ghost', close: true },
+      ],
     });
     body.querySelectorAll('[data-duel]').forEach((b) => b.addEventListener('click', () => { this.closeModal(); app.invitePlayer(b.dataset.duel, 'duel'); }));
   }
@@ -1076,25 +1557,35 @@ export class UI {
       this.openModal({
         kicker: 'La Taberna Central',
         title: 'Estás dentro',
-        sub: 'Tu sala privada está abierta. Comparte el código o vuelve a la barra.',
-        body: `<div class="inv-empty">Sala <b>${escapeHTML(app.net.roomCode || '—')}</b>.<br>Puedes invitar a otros jugadores tocándolos en la taberna.</div>`,
+        sub: 'Comparte el código, cambia la música o llama a la piñata.',
+        body: `<div class="inv-empty">Sala <b>${escapeHTML(app.net.roomCode || '—')}</b>${app.net.room?.public ? ' · <b>pública</b>' : ' · privada'}.<br>Toca a otros jugadores para abrir su carta de perfil.</div>
+          <div class="room-lobby" style="margin-top:10px">
+            <button class="room-choice" type="button" id="tavern-call-pinata"><img src="/assets/props/coin.png" alt="" /><div><strong>Llamar a la piñata</strong><span>Una piñata cooperativa para todos. Una vez por minuto.</span></div><em>★</em></button>
+            <button class="room-choice" type="button" id="tavern-jukebox"><img src="/assets/props/chandelier.png" alt="" /><div><strong>Cambiar la música</strong><span>La rockola suena para toda la sala.</span></div><em>♫</em></button>
+            <button class="room-choice" type="button" id="tavern-ranking"><img src="/assets/props/race-board.png" alt="" /><div><strong>Ranking Global</strong><span>Top 10 de taberneros con victorias reales.</span></div><em>★</em></button>
+          </div>`,
         actions: [
           { label: 'Volver a la taberna', kind: 'primary', close: true },
           { label: 'Salir de la sala', kind: 'secondary', onClick: () => this.confirmLeaveRoom() },
         ],
       });
+      document.getElementById('tavern-call-pinata')?.addEventListener('click', () => { sfx.click(); app.net.pinataCall(); this.closeModal(); });
+      document.getElementById('tavern-jukebox')?.addEventListener('click', () => { sfx.click(); this.openJukebox(); });
+      document.getElementById('tavern-ranking')?.addEventListener('click', () => { sfx.click(); this.openRanking(); });
       return;
     }
     this.openModal({
-      kicker: 'Zona 2 · Sala privada',
-      title: 'La Taberna Central',
-      sub: 'Abre una sala de 4 letras y comparte el código. Hasta 8 jugadores con sus mascotas.',
+      kicker: 'Zona 2 · La Taberna Central',
+      title: 'Elige tu mesa',
+      sub: 'Taberna Pública con matchmaking automático, o sala privada de 4 letras para tus amigos.',
       body: `<div class="room-lobby">
-        <button class="room-choice" type="button" id="create-room"><img src="/assets/props/bar.png" alt="" /><div><strong>Abrir una sala nueva</strong><span>Recibirás un código de 4 letras para invitar a quien quieras.</span></div><em>→</em></button>
+        <button class="room-choice room-choice-public" type="button" id="public-room"><img src="/assets/props/bar.png" alt="" /><div><strong>Taberna Pública · matchmaking</strong><span>Entra en la mesa con más gente. Colas abiertas, bots de reserva y fiesta constante.</span></div><em>→</em></button>
+        <button class="room-choice" type="button" id="create-room"><img src="/assets/props/table.png" alt="" /><div><strong>Abrir una sala privada</strong><span>Recibirás un código de 4 letras para invitar a quien quieras.</span></div><em>→</em></button>
         <button class="room-choice" type="button" id="join-code"><img src="/assets/props/signpost.png" alt="" /><div><strong>Entrar con un código</strong><span>¿Te han pasado una sala? Escribe sus 4 letras.</span></div><em>→</em></button>
       </div>`,
       actions: [{ label: 'Ahora no', kind: 'ghost', close: true }],
     });
+    document.getElementById('public-room')?.addEventListener('click', () => { sfx.join(); this.closeModal(); this.app.publicTavern(); });
     document.getElementById('create-room')?.addEventListener('click', () => { sfx.click(); this.createRoom(); });
     document.getElementById('join-code')?.addEventListener('click', () => { sfx.click(); this.openJoinDialog(); });
   }
@@ -1233,7 +1724,11 @@ export class UI {
         <li><span class="help-key">♥</span><span><b>Cuida a tu mascota:</b> acaríciala y dale de comer para subir de nivel. El nivel da un pequeño impulso en las carreras.</span></li>
         <li><span class="help-key">✿</span><span><b>Cosecha:</b> planta en tus parcelas, espera unos segundos y recoge monedas. Compra muebles y mejoras en el puesto de la isla.</span></li>
         <li><span class="help-key">⌂</span><span><b>Decora:</b> abre la mochila, pulsa «Colocar» y toca el suelo. Acércate a un mueble para recogerlo.</span></li>
-        <li><span class="help-key">ABCD</span><span><b>La taberna</b> usa salas privadas de 4 letras. Comparte el código; hasta 8 jugadores con sus mascotas.</span></li>
+        <li><span class="help-key">ABCD</span><span><b>La taberna</b> usa salas privadas de 4 letras o la <b>Taberna Pública</b> con matchmaking automático. Hasta 8 jugadores con sus mascotas.</span></li>
+        <li><span class="help-key">👥</span><span><b>Perfiles y amigos:</b> toca a cualquier jugador para ver su carta con #TP-XXXX. Busca amigos por su ID, acepta solicitudes y visita su isla para dejarle un regalo diario.</span></li>
+        <li><span class="help-key">★</span><span><b>Ranking Global:</b> el tablón del fondo muestra el Top 10 con victorias reales. Toca una fila para abrir la carta.</span></li>
+        <li><span class="help-key">🍰</span><span><b>Comida con poderes:</b> café/picante te da turbo con estela de fuego, pastel/carne te hace gigante, fruta/leche mini, la bebida de taberna te marea y la comida dorada da suerte x2. La barra y la despensa comparten los buffs con toda la sala.</span></li>
+        <li><span class="help-key">★</span><span><b>Eventos:</b> lanza pastelazos y tomatazos, golpea la piñata cooperativa y cambia la música en la rockola. Todo se sincroniza en la sala.</span></li>
         <li><span class="help-key">⚔</span><span><b>Duelo de reflejos:</b> toca a un jugador o la mesa de cartas para retarlo. Pulsa cuando aparezca «¡DESENVaina!»; si pulsas antes, pierdes la ronda.</span></li>
         <li><span class="help-key">➜</span><span><b>Carrera de mascotas:</b> apúntate en el cartel de la derecha. Todos a la vez, toca el botón (o Espacio) para correr.</span></li>
         <li><span class="help-key">Enter</span><span><b>Chatea</b> en la taberna. Tus mensajes aparecen en burbujas sobre tu cabeza.</span></li>
@@ -1272,6 +1767,8 @@ export class UI {
       ${inTavern ? `<button class="pause-btn" type="button" id="pause-island"><span class="pause-icon">⌂</span><div><strong>Ir a mi mundito</strong><span>Sal de la sala y vuelve a tu isla.</span></div></button>` : `<button class="pause-btn" type="button" id="pause-tavern"><span class="pause-icon">♪</span><div><strong>Ir a la taberna</strong><span>Abrir o unirte a una sala privada.</span></div></button>`}
       <button class="pause-btn" type="button" id="pause-bag"><span class="pause-icon">▣</span><div><strong>Mochila y mejoras</strong><span>Muebles, niveles de mejora y objetos guardados.</span></div></button>
       <button class="pause-btn" type="button" id="pause-missions"><span class="pause-icon">▤</span><div><strong>Misiones diarias</strong><span>Tres encargos y monedas extra.</span></div></button>
+      <button class="pause-btn" type="button" id="pause-friends"><span class="pause-icon">👥</span><div><strong>Amigos y perfiles</strong><span>Solicitudes, buscar por #TP y regalos diarios.</span></div></button>
+      <button class="pause-btn" type="button" id="pause-ranking"><span class="pause-icon">★</span><div><strong>Ranking Global</strong><span>Top 10 de la taberna en vivo.</span></div></button>
       <button class="pause-btn" type="button" id="pause-pet"><span class="pause-icon">♥</span><div><strong>Tu mascota</strong><span>Nivel, cariño y comida.</span></div></button>
       <button class="pause-btn" type="button" id="pause-how"><span class="pause-icon">?</span><div><strong>Cómo se juega</strong><span>Controles, oficios y minijuegos.</span></div></button>
       <button class="pause-btn" type="button" id="pause-sound"><span class="pause-icon">${mute ? '♪' : '♫'}</span><div><strong>Sonido: ${mute ? 'apagado' : 'encendido'}</strong><span>Efectos sintetizados, sin descargas.</span></div></button>
@@ -1290,6 +1787,8 @@ export class UI {
     document.getElementById('pause-tavern')?.addEventListener('click', () => closeFirst(() => this.openTavernDialog()));
     document.getElementById('pause-bag')?.addEventListener('click', () => closeFirst(() => this.openInventory(scene)));
     document.getElementById('pause-missions')?.addEventListener('click', () => closeFirst(() => this.openMissions()));
+    document.getElementById('pause-friends')?.addEventListener('click', () => closeFirst(() => this.openFriends()));
+    document.getElementById('pause-ranking')?.addEventListener('click', () => closeFirst(() => this.openRanking()));
     document.getElementById('pause-pet')?.addEventListener('click', () => closeFirst(() => this.openPetPanel(scene)));
     document.getElementById('pause-how')?.addEventListener('click', () => closeFirst(() => this.openHowTo()));
     document.getElementById('pause-sound')?.addEventListener('click', () => {

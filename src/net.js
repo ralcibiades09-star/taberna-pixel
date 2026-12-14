@@ -18,6 +18,10 @@ export class Net {
     this.spawn = null;
     this.hasMoved = false;
     this.pendingRoom = null;
+    this.profileId = Save.ensureProfileId();
+    this.friends = { me: null, friends: [], incoming: [], outgoing: [] };
+    this.rankings = { top: [], total: 0, myPosition: null };
+    this.profileCache = new Map();
     this._connect();
   }
 
@@ -34,6 +38,7 @@ export class Net {
     s.on('connect', () => {
       this.connected = true;
       this.app.ui?.setServerPill?.(`Servidor conectado · ${s.id.slice(0, 4)}`);
+      this.registerProfile();
       if (this.pendingRoom) {
         const code = this.pendingRoom;
         this.pendingRoom = null;
@@ -57,6 +62,7 @@ export class Net {
       this.spawn = null;
       this.hasMoved = false;
       Save.rememberRoom(data.code);
+      this.syncProfile();
       this.app.onRoomEntered?.(data);
     });
     s.on('room:state', (room) => {
@@ -87,15 +93,73 @@ export class Net {
     s.on('race:state', (state) => this.app.onRaceState?.(state));
     s.on('duel:state', (state) => this.app.onDuelState?.(state));
     s.on('board:state', (state) => this.app.onBoardState?.(state));
+
+    /* Capa social */
+    s.on('profile:me', (profile) => {
+      if (!profile?.id) return;
+      this.profileId = profile.id;
+      if (Save.data.profileId !== profile.id) {
+        Save.data.profileId = profile.id;
+        Save.persist();
+      }
+      this.profileCache.set(profile.id, profile);
+      this.app.onProfileMe?.(profile);
+    });
+    s.on('friend:state', (state) => {
+      this.friends = state || { me: null, friends: [], incoming: [], outgoing: [] };
+      this.app.onFriendState?.(this.friends);
+    });
+    s.on('friend:request', (data) => this.app.onFriendRequest?.(data));
+    s.on('friend:accepted', (data) => this.app.onFriendAccepted?.(data));
+    s.on('gift:received', (data) => this.app.onGiftReceived?.(data));
+    s.on('ranking:update', (data) => {
+      this.rankings = { ...this.rankings, ...data };
+      this.app.onRanking?.(this.rankings);
+    });
+    s.on('buff:set', (data) => this.app.onBuff?.(data));
+    s.on('throw:land', (data) => this.app.onThrowLanded?.(data));
+    s.on('pinata:spawn', (data) => this.app.onPinataSpawn?.(data));
+    s.on('pinata:hit', (data) => this.app.onPinataHit?.(data));
+    s.on('pinata:break', (data) => this.app.onPinataBreak?.(data));
+    s.on('jukebox:set', (data) => this.app.onJukebox?.(data));
   }
 
   profile() {
-    return {
-      name: Save.data.profile?.name || 'Tabernero',
-      char: Save.data.profile?.char || 'sprout',
-      pet: Save.data.profile?.pet || 'cat-orange-0',
-      petLevel: Save.petLevel(),
-    };
+    return Save.profileSnapshot();
+  }
+
+  registerProfile() {
+    if (!this.socket?.connected) return;
+    this.socket.emit('profile:register', { profile: this.profile() }, (res) => {
+      if (res?.ok && res.profile?.id) {
+        this.profileId = res.profile.id;
+        if (Save.data.profileId !== res.profile.id) {
+          Save.data.profileId = res.profile.id;
+          Save.persist();
+        }
+        this.profileCache.set(res.profile.id, res.profile);
+      }
+    });
+  }
+
+  syncProfile() {
+    if (!this.socket?.connected) return;
+    this.socket.emit('profile:sync', { profile: this.profile() });
+  }
+
+  publicTavern() {
+    if (!this.connected) {
+      this.app.ui?.toast('El servidor no responde. Intenta de nuevo en un momento.', 'bad');
+      return;
+    }
+    this.socket.emit('room:public', { profile: this.profile() }, (res) => {
+      if (!res?.ok) {
+        this.app.ui?.toast(res?.error || 'No pude entrar a la taberna pública.', 'bad');
+        return;
+      }
+      this.pendingRoom = res.code;
+      this.app.ui?.showPublicWaiting?.(res.code);
+    });
   }
 
   createRoom() {
@@ -275,5 +339,131 @@ export class Net {
   playerProfile(id) {
     if (id === this.youId) return this.profile();
     return this.app.scene?.remotes?.get(id) || null;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Capa social                                                        */
+  /* ------------------------------------------------------------------ */
+  buffUse(buff, source = 'despensa') {
+    if (!this.socket?.connected) return;
+    this.socket.emit('buff:use', { buff, source }, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude activar ese poder.', 'bad');
+    });
+  }
+
+  throwAt(to, kind = 'cake') {
+    if (!this.joined) return;
+    this.socket.emit('throw:send', { to, kind }, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude lanzar eso.', 'bad');
+    });
+  }
+
+  pinataHit() {
+    if (!this.joined) return;
+    this.socket.emit('pinata:hit', {}, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'La piñata se ha escapado.', 'bad');
+    });
+  }
+
+  pinataCall() {
+    if (!this.joined) return;
+    this.socket.emit('pinata:call', {}, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'La piñata no puede venir ahora.', 'bad');
+      else this.app.ui?.toast('¡Llamaste a la piñata! Que empiece la fiesta.', 'good');
+    });
+  }
+
+  setJukebox(track) {
+    if (!this.joined) return;
+    this.socket.emit('jukebox:set', { track }, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'La rockola se atasca.', 'bad');
+    });
+  }
+
+  duelQueue() {
+    if (!this.joined) return;
+    this.socket.emit('duel:queue', {}, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude buscar rival.', 'bad');
+      else if (res.matched) this.app.ui?.toast('¡Rival encontrado! A la mesa.', 'good');
+      else this.app.ui?.toast('Buscando rival… si nadie entra en 10 s, jugarás contra un bot.', 'info');
+    });
+  }
+
+  duelBot() {
+    if (!this.joined) return;
+    this.socket.emit('duel:bot', {}, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'El bot no está disponible.', 'bad');
+    });
+  }
+
+  raceBot() {
+    if (!this.joined) return;
+    this.socket.emit('race:bot', {}, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude llamar a un rival.', 'bad');
+    });
+  }
+
+  boardBot() {
+    if (!this.joined) return;
+    this.socket.emit('board:bot', {}, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude sentar a un bot.', 'bad');
+    });
+  }
+
+  friendRequest(id) {
+    return new Promise((resolve) => {
+      if (!this.socket?.connected) return resolve({ ok: false, error: 'Sin conexión.' });
+      this.socket.emit('friend:request', { id }, (res) => resolve(res || { ok: false }));
+    });
+  }
+
+  friendRespond(id, accept) {
+    return new Promise((resolve) => {
+      if (!this.socket?.connected) return resolve({ ok: false, error: 'Sin conexión.' });
+      this.socket.emit('friend:respond', { id, accept }, (res) => resolve(res || { ok: false }));
+    });
+  }
+
+  friendSearch(id) {
+    return new Promise((resolve) => {
+      if (!this.socket?.connected) return resolve({ ok: false, results: [] });
+      this.socket.emit('friend:search', { id }, (res) => resolve(res || { ok: false, results: [] }));
+    });
+  }
+
+  friendGift(id) {
+    return new Promise((resolve) => {
+      if (!this.socket?.connected) return resolve({ ok: false, error: 'Sin conexión.' });
+      this.socket.emit('friend:gift', { id }, (res) => resolve(res || { ok: false }));
+    });
+  }
+
+  getProfile(id) {
+    return new Promise((resolve) => {
+      const cached = this.profileCache.get(id);
+      if (!this.socket?.connected) return resolve(cached || null);
+      this.socket.emit('profile:get', { id }, (res) => {
+        if (res?.ok && res.profile) {
+          this.profileCache.set(id, res.profile);
+          this.app.ui?.updateProfileCard?.(res.profile);
+          resolve(res.profile);
+        } else {
+          resolve(cached || null);
+        }
+      });
+    });
+  }
+
+  getRanking() {
+    return new Promise((resolve) => {
+      if (!this.socket?.connected) return resolve(this.rankings);
+      this.socket.emit('ranking:get', {}, (res) => {
+        if (res?.ok) {
+          this.rankings = { top: res.top || [], total: res.total || 0, myPosition: res.myPosition || null };
+          this.app.ui?.renderRanking?.(this.rankings);
+          resolve(this.rankings);
+        } else resolve(this.rankings);
+      });
+    });
   }
 }

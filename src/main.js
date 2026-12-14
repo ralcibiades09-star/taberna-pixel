@@ -229,19 +229,24 @@ class App {
     this.ui.setChatUI(true);
     this.ui.showGame();
     this.scene?.destroy?.();
-    this.scene = new TavernScene(this, this.net.room || { code: data.code, players: [], hostId: data.hostId });
+    this.scene = new TavernScene(this, this.net.room || { code: data.code, players: [], hostId: data.hostId, public: data.public });
     this.resize();
     this.ui.refreshStats();
-    this.ui.setZone({ kicker: 'Zona 2', name: 'La Taberna Central', sub: 'Chimenea, mesas de juego y amigos' });
+    this.ui.setZone({ kicker: 'Zona 2', name: 'La Taberna Central', sub: data.public ? 'Taberna pública · gente de todas partes' : 'Sala privada · chimenea y juego' });
     this.ui.setRoom({
       code: this.net.room?.code || data.code,
       count: this.net.room?.players?.length || 1,
       max: this.net.room?.max || 8,
       hostId: data.hostId,
+      public: !!data.public,
     });
-    this.ui.addChatSystem(`Entraste en la sala ${data.code}. Comparte el código para invitar.`);
-    this.ui.showZoneBanner('Zona 2', `Sala ${data.code}`, 'La taberna está abierta. Comparte el código de 4 letras.', 3600);
+    this.ui.addChatSystem(data.public
+      ? `Entraste en la Taberna Pública ${data.code}. Aquí siempre hay alguien dispuesto a jugar.`
+      : `Entraste en la sala ${data.code}. Comparte el código para invitar.`);
+    this.ui.showZoneBanner('Zona 2', data.public ? 'Taberna Pública' : `Sala ${data.code}`, data.public ? 'Matchmaking abierto. Busca mesa, amistad y caos.' : 'La taberna está abierta. Comparte el código de 4 letras.', 3600);
     setAmbient('tavern');
+    this._roomMusic = 'tavern';
+    this.ui.syncBuffChip?.();
     this.syncInputState();
     this.refreshServerStatus();
   }
@@ -250,16 +255,134 @@ class App {
     if (this.scene?.key !== 'tavern') return;
     this.scene.syncRoom(room);
     if (this.ui) {
-      this.ui.setRoom({ code: room.code, count: room.players?.length || 1, max: room.max || 8, hostId: room.hostId });
+      this.ui.setRoom({ code: room.code, count: room.players?.length || 1, max: room.max || 8, hostId: room.hostId, public: !!room.public });
       if (this.net && !this.net.spawn) {
         const me = room.players?.find((p) => p.id === this.net.youId);
         if (me) this.net.spawn = { x: me.x, y: me.y };
       }
+      if (room.jukebox) this.setRoomMusic(room.jukebox, true);
     }
     if (room.race) this.onRaceState(room.race);
     else if (this.minigames?.race?.open) this.minigames.onRaceState(null);
     if (room.duel) this.onDuelState(room.duel);
     else if (this.minigames?.duel?.open) this.minigames.onDuelState(null);
+  }
+
+  setRoomMusic(track, silent = false) {
+    if (this.scene?.key !== 'tavern') return;
+    const id = track === 'fiesta' ? 'tavern-fiesta' : track === 'noche' ? 'tavern-noche' : track === 'folk' ? 'tavern-folk' : 'tavern';
+    if (this._roomMusic === id) return;
+    this._roomMusic = id;
+    setAmbient(id);
+    if (!silent) this.ui.toast(`La rockola suena: ${track === 'fiesta' ? 'Noche de fiesta' : track === 'noche' ? 'Brasas y estrellas' : track === 'folk' ? 'Cuento de caminantes' : 'Taberna de pueblo'}.`, 'info');
+  }
+
+  onBuff(data) {
+    if (!data?.buff) return;
+    const isMe = !this.net?.youId || data.playerId === this.net.youId;
+    if (isMe) {
+      Save.setBuff(data.buff, data.until, data.source);
+      this.ui.syncBuffChip?.();
+    }
+    this.scene?.applyBuff?.(data.playerId, data.buff, data.until);
+    if (isMe && Date.now() - (this._buffToastAt || 0) > 1400) {
+      const def = this.ui?.buffDef?.(data.buff);
+      this.ui?.toast(`¡${def?.label || 'Poder'} activado! ${def?.desc || ''}`, 'good', 4200);
+      sfx.level?.();
+    }
+  }
+
+  onThrowLanded(data) {
+    if (!data || this.scene?.key !== 'tavern') return;
+    this.scene.onThrowLanded?.(data);
+    if (data.toId === this.net.youId) {
+      this.ui.toast(`${data.fromName} te lanzó un ${data.kind === 'tomato' ? 'tomatazo' : 'pastelazo'}.`, 'warn');
+    }
+  }
+
+  onPinataSpawn(data) {
+    if (!data || this.scene?.key !== 'tavern') return;
+    this.scene.onPinataSpawn?.(data);
+    this.ui.toast('¡Ha aparecido una piñata de monedas en el centro!', 'good', 4200);
+    sfx.invite?.();
+  }
+
+  onPinataHit(data) {
+    this.scene?.onPinataHit?.(data);
+  }
+
+  onPinataBreak(data) {
+    if (!data) return;
+    this.scene?.onPinataBreak?.(data);
+    const mine = data.rewards?.[this.net?.youId] || 0;
+    if (mine > 0) {
+      Save.addCoins(mine);
+      this.ui.refreshStats();
+      this.ui.toast(`¡Piñata rota! +${mine} monedas para ti.`, 'good', 4200);
+      sfx.coin();
+      this.net?.syncProfile?.();
+    } else {
+      this.ui.toast('¡La piñata ha reventado!', 'good');
+    }
+  }
+
+  onJukebox(data) {
+    if (!data?.track) return;
+    this._roomMusic = null;
+    this.setRoomMusic(data.track, !!data.silent);
+    if (!data.silent) sfx.music?.();
+  }
+
+  onFriendState(state) {
+    this.ui?.renderFriends?.();
+    this.ui?.refreshFriendsBadge?.();
+  }
+
+  onFriendRequest(data) {
+    this.ui.toast(`${data.profile?.name || 'Alguien'} quiere ser tu amigo. Abre Amigos para responder.`, 'info', 4600);
+    this.ui.refreshFriendsBadge?.();
+    sfx.invite?.();
+  }
+
+  onFriendAccepted(data) {
+    this.ui.toast(`¡Ahora ${data.profile?.name || 'alguien'} es tu amigo!`, 'good');
+    this.ui.renderFriends?.();
+  }
+
+  onGiftReceived(data) {
+    if (!data?.coins) return;
+    Save.addCoins(data.coins);
+    this.ui.refreshStats();
+    this.ui.toast(`${data.fromName} te dejó un regalo: +${data.coins} monedas.`, 'good');
+    sfx.coin();
+  }
+
+  onProfileMe(profile) {
+    this.ui?.setOwnProfile?.(profile);
+  }
+
+  onRanking(rankings) {
+    this.ui?.renderRanking?.(rankings);
+  }
+
+  publicTavern() {
+    if (this.net?.joined) {
+      this.ui.toast('Ya estás dentro de una taberna.', 'info');
+      return;
+    }
+    this.net?.publicTavern();
+  }
+
+  useBuff(buff, source = 'despensa') {
+    if (!buff) return;
+    const until = Date.now() + (this.ui?.buffDuration?.(buff) || 30000);
+    Save.setBuff(buff, until, source);
+    this._buffToastAt = Date.now();
+    this.ui.syncBuffChip?.();
+    this.net?.buffUse?.(buff, source);
+    const def = this.ui?.buffDef?.(buff);
+    this.ui.toast(`¡${def?.label || 'Poder'}! ${def?.desc || ''}`, 'good');
+    sfx.level?.();
   }
 
   onRoomChat(msg) {
@@ -365,6 +488,7 @@ class App {
     this.ui.setMinigameOpen(false);
     this.syncInputState();
     this.ui.refreshStats();
+    this.net?.syncProfile?.();
   }
 
   invitePlayer(to, game) {
@@ -494,6 +618,11 @@ class App {
       this._frames = 0;
       this._fpsStarted = now;
     }
+    this._uiTick = (this._uiTick || 0) + dt;
+    if (this._uiTick > 0.4) {
+      this._uiTick = 0;
+      this.ui?.syncBuffChip?.();
+    }
     if (this.screen === 'game' && this.scene && !this.overlayOpen) {
       try {
         this.scene.update(dt);
@@ -520,19 +649,32 @@ class App {
       get cleanXp() { return Save.cleanXp(); },
       get litter() { return this.app.scene?.litterSystem?.items?.filter((l) => !l.dead) || []; },
       get profile() { return Save.data.profile; },
+      get profileId() { return Save.profileId(); },
+      get buff() { return Save.activeBuff(); },
+      get friends() { return this.app.net?.friends || null; },
+      get rankings() { return this.app.net?.rankings || null; },
       get roomCode() { return this.app.net?.roomCode; },
+      get roomPublic() { return !!this.app.net?.room?.public; },
       get youId() { return this.app.net?.youId; },
       get room() { return this.app.net?.room; },
       get players() { return this.app.scene?.remotes ? [...this.app.scene.remotes.values()] : []; },
       get champion() { return this.app.scene?.champion || this.app.net?.room?.champion || null; },
       get cycle() { return this.app.scene?.cycle?.norm ?? 0; },
+      get pinata() { return this.app.net?.room?.pinata || null; },
+      get music() { return this.app._roomMusic || null; },
       enterIsland: () => this.enterIsland(),
       leaveToMenu: () => this.leaveToMenu(),
       setCycle: (n) => this.scene?.setCycle?.(n),
       sendEmote: (id) => this.sendEmote(id),
       openMissions: () => this.ui.openMissions(),
       openTavernDialog: () => this.ui.openTavernDialog(),
+      openFriends: () => this.ui.openFriends(),
+      openRanking: () => this.ui.openRanking(),
+      openProfileCard: () => this.ui.openProfileCard(this.net?.friends?.me || Save.profileSnapshot()),
+      openBar: () => this.ui.openBarMenu(this.scene),
+      openJukebox: () => this.ui.openJukebox(),
       createRoom: () => this.net.createRoom(),
+      publicTavern: () => this.publicTavern(),
       joinRoom: (code) => this.net.joinRoom(code),
       openShop: () => this.ui.openShop(this.scene),
       openInventory: () => this.ui.openInventory(this.scene),
@@ -545,12 +687,28 @@ class App {
       },
       joinBoard: (game, bet = 0) => this.joinBoard(game, bet),
       boardStart: () => this.net.boardStart(),
+      boardBot: () => this.net.boardBot(),
+      raceBot: () => this.net.raceBot(),
+      duelQueue: () => this.net.duelQueue(),
+      duelBot: () => this.net.duelBot(),
       c4Drop: (col) => this.net.c4Drop(col),
       rpsChoose: (choice) => this.net.rpsChoose(choice),
       bjHit: () => this.net.bjHit(),
       bjStand: () => this.net.bjStand(),
       impostorClue: (text) => this.net.impostorClue(text),
       impostorVote: (id) => this.net.impostorVote(id),
+      useBuff: (id) => this.useBuff(id),
+      throwAt: (id, kind) => this.net.throwAt(id, kind),
+      pinataHit: () => this.net.pinataHit(),
+      pinataCall: () => this.net.pinataCall(),
+      setJukebox: (track) => this.net.setJukebox(track),
+      friendRequest: (id) => this.net.friendRequest(id),
+      friendRespond: (id, accept) => this.net.friendRespond(id, accept),
+      friendSearch: (id) => this.net.friendSearch(id),
+      friendGift: (id) => this.net.friendGift(id),
+      getProfile: (id) => this.net.getProfile(id),
+      getRanking: () => this.net.getRanking(),
+      syncProfile: () => this.net.syncProfile(),
     };
   }
 }

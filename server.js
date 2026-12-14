@@ -8,6 +8,10 @@ import {
   MAX_PLAYERS, ROOM_CODE_ALPHABET, TAVERN, RACE, DUEL, BOARD, EMOTE_IDS,
   clamp, sanitizeText,
 } from './src/shared/constants.js';
+import {
+  PROFILE_ID_PREFIX, PROFILE_ID_ALPHABET, BUFF_DEFS, BUFF_IDS,
+  THROW_DEFS, JUKEBOX_TRACKS,
+} from './src/shared/social.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEV = process.argv.includes('--dev');
@@ -25,9 +29,252 @@ const io = new Server(server, {
 /** @type {Map<string, Room>} */
 const rooms = new Map();
 const socketRoom = new Map();
+/** @type {Map<string, object>} id #TP-XXXX -> perfil persistente */
+const profiles = new Map();
+const socketProfile = new Map();
+/** @type {Map<string, Set<string>>} profileId -> sockets conectados */
+const profileSockets = new Map();
 
 const now = () => Date.now();
 const uid = () => Math.random().toString(36).slice(2, 10);
+const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+/* ------------------------------------------------------------------ *
+ * Perfiles persistentes, amigos y ranking
+ * ------------------------------------------------------------------ */
+const DATA_DIR = process.env.TP_DATA_DIR || path.join(__dirname, 'data');
+const PROFILE_FILE = path.join(DATA_DIR, 'profiles.json');
+try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (err) { console.warn('No pude crear el directorio de datos:', err.message); }
+
+function normalizeStoredProfile(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  return {
+    id: cleanProfileId(p.id) || makeProfileId(),
+    name: sanitizeText(p.name, 18) || 'Tabernero',
+    bio: sanitizeText(p.bio, 90) || '',
+    title: sanitizeText(p.title, 28) || 'Habitual de la taberna',
+    char: sanitizeText(p.char, 24) || 'sprout',
+    pet: sanitizeText(p.pet, 24) || 'cat-orange-0',
+    petLevel: clamp(Math.floor(Number(p.petLevel) || 1), 1, 30),
+    coins: Math.max(0, Math.floor(Number(p.coins) || 0)),
+    wins: Math.max(0, Math.floor(Number(p.wins) || 0)),
+    games: Math.max(0, Math.floor(Number(p.games) || 0)),
+    friends: Array.isArray(p.friends) ? [...new Set(p.friends.filter((id) => cleanProfileId(id)))] : [],
+    incoming: Array.isArray(p.incoming) ? [...new Set(p.incoming.filter((id) => cleanProfileId(id)))] : [],
+    outgoing: Array.isArray(p.outgoing) ? [...new Set(p.outgoing.filter((id) => cleanProfileId(id)))] : [],
+    pendingGifts: Math.max(0, Math.floor(Number(p.pendingGifts) || 0)),
+    lastGiftAt: typeof p.lastGiftAt === 'object' && p.lastGiftAt ? p.lastGiftAt : {},
+    createdAt: Number(p.createdAt) || now(),
+    updatedAt: Number(p.updatedAt) || now(),
+    lastSeen: Number(p.lastSeen) || 0,
+  };
+}
+
+try {
+  const raw = fs.readFileSync(PROFILE_FILE, 'utf8');
+  const list = JSON.parse(raw);
+  for (const entry of Array.isArray(list) ? list : []) {
+    const p = normalizeStoredProfile(entry);
+    profiles.set(p.id, p);
+  }
+} catch { /* primer arranque */ }
+
+let profileSaveTimer = null;
+function persistProfiles() {
+  clearTimeout(profileSaveTimer);
+  profileSaveTimer = setTimeout(() => {
+    try {
+      fs.writeFileSync(PROFILE_FILE, JSON.stringify([...profiles.values()], null, 2));
+    } catch (err) {
+      console.warn('No pude guardar los perfiles:', err.message);
+    }
+  }, 320);
+}
+
+function cleanProfileId(raw) {
+  const body = String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (body.length === 4) return `${PROFILE_ID_PREFIX}${body}`;
+  if (body.startsWith('TP') && body.length === 6) return `${PROFILE_ID_PREFIX}${body.slice(2)}`;
+  return null;
+}
+
+function makeProfileId() {
+  for (let attempt = 0; attempt < 80; attempt++) {
+    let body = '';
+    for (let i = 0; i < 4; i++) body += PROFILE_ID_ALPHABET[Math.floor(Math.random() * PROFILE_ID_ALPHABET.length)];
+    const id = `${PROFILE_ID_PREFIX}${body}`;
+    if (!profiles.has(id)) return id;
+  }
+  return `${PROFILE_ID_PREFIX}${String(now()).slice(-4)}`;
+}
+
+function publicProfile(p, full = false) {
+  if (!p) return null;
+  const out = {
+    id: p.id, name: p.name, title: p.title, bio: p.bio,
+    char: p.char, pet: p.pet, petLevel: p.petLevel,
+    coins: p.coins, wins: p.wins, games: p.games,
+    online: profileOnline(p.id),
+    roomCode: getProfileRoomCode(p.id),
+    createdAt: p.createdAt,
+  };
+  if (full) {
+    out.friends = [...p.friends];
+    out.incoming = [...p.incoming];
+    out.outgoing = [...p.outgoing];
+  }
+  return out;
+}
+
+function profileOnline(profileId) {
+  const set = profileSockets.get(profileId);
+  return !!set && [...set].some((sid) => io.sockets.sockets.has(sid));
+}
+
+function getProfileRoomCode(profileId) {
+  const set = profileSockets.get(profileId);
+  if (!set) return null;
+  for (const sid of set) {
+    const code = socketRoom.get(sid);
+    if (code && rooms.has(code)) return code;
+  }
+  return null;
+}
+
+function upsertProfile(raw, socket = null) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  let id = cleanProfileId(input.id);
+  if (!id) id = makeProfileId();
+  let p = profiles.get(id);
+  const fresh = !p;
+  if (!p) {
+    p = normalizeStoredProfile({ id, createdAt: now() });
+    profiles.set(id, p);
+  }
+  p.name = sanitizeText(input.name, 18) || p.name;
+  p.bio = sanitizeText(input.bio, 90);
+  p.title = sanitizeText(input.title, 28) || p.title;
+  p.char = sanitizeText(input.char, 24) || p.char;
+  p.pet = sanitizeText(input.pet, 24) || p.pet;
+  p.petLevel = clamp(Math.floor(Number(input.petLevel) || p.petLevel || 1), 1, 30);
+  p.coins = Math.max(0, Math.floor(Number(input.coins) || p.coins || 0));
+  // Las victorias del servidor son autoritativas y nunca bajan.
+  p.wins = Math.max(p.wins, Math.floor(Number(input.wins) || 0));
+  p.games = Math.max(p.games, Math.floor(Number(input.games) || 0));
+  p.lastSeen = now();
+  p.updatedAt = now();
+  profiles.set(id, p);
+  if (socket) {
+    const previous = socketProfile.get(socket.id);
+    if (previous && previous !== id) {
+      const set = profileSockets.get(previous);
+      set?.delete(socket.id);
+      if (set && !set.size) profileSockets.delete(previous);
+    }
+    socketProfile.set(socket.id, id);
+    if (!profileSockets.has(id)) profileSockets.set(id, new Set());
+    profileSockets.get(id).add(socket.id);
+    const player = findPlayerBySocket(socket.id);
+    if (player) {
+      player.profileId = id;
+      player.name = p.name;
+      player.title = p.title;
+      player.bio = p.bio;
+      player.char = p.char;
+      player.pet = p.pet;
+      player.petLevel = p.petLevel;
+      player.wins = p.wins;
+      player.games = p.games;
+    }
+  }
+  persistProfiles();
+  return { profile: p, fresh };
+}
+
+function findPlayerBySocket(socketId) {
+  const code = socketRoom.get(socketId);
+  return code ? rooms.get(code)?.players.get(socketId) || null : null;
+}
+
+function friendState(p) {
+  if (!p) return { me: null, friends: [], incoming: [], outgoing: [] };
+  const map = (id) => {
+    const f = profiles.get(id);
+    if (!f) return null;
+    return { ...publicProfile(f), online: profileOnline(f.id), roomCode: getProfileRoomCode(f.id) };
+  };
+  return {
+    me: publicProfile(p, true),
+    friends: p.friends.map(map).filter(Boolean),
+    incoming: p.incoming.map(map).filter(Boolean),
+    outgoing: p.outgoing.map(map).filter(Boolean),
+  };
+}
+
+function emitFriendState(profileId) {
+  const p = profiles.get(profileId);
+  if (!p) return;
+  const state = friendState(p);
+  for (const sid of profileSockets.get(profileId) || []) {
+    io.to(sid).emit('friend:state', state);
+  }
+}
+
+function rankingList(limit = 10) {
+  return [...profiles.values()]
+    .filter((p) => p.games > 0 || p.wins > 0)
+    .sort((a, b) => (b.wins - a.wins) || (b.games - a.games) || (b.petLevel - a.petLevel) || a.name.localeCompare(b.name))
+    .slice(0, limit)
+    .map((p, i) => ({ ...publicProfile(p), position: i + 1 }));
+}
+
+function broadcastRanking() {
+  io.emit('ranking:update', { top: rankingList(10), ts: now() });
+}
+
+function recordGame(room, game, winnerIds = [], participantIds = null) {
+  const participants = participantIds ? new Set(participantIds) : null;
+  for (const player of room.players.values()) {
+    if (participants && !participants.has(player.id)) continue;
+    const p = profiles.get(player.profileId);
+    if (!p) continue;
+    p.games++;
+    if (winnerIds.includes(player.id)) p.wins++;
+    p.lastSeen = now();
+    p.updatedAt = now();
+  }
+  persistProfiles();
+  broadcastRanking();
+}
+
+function botProfile(index = 0, game = '') {
+  const names = game === 'impostor'
+    ? ['Bardo Pip', 'Doña Cebolla', 'Gato Tuerto', 'Sir Tarta']
+    : ['Rufián el Bot', 'Bardo Pip', 'Doña Cebolla', 'Gato Tuerto', 'Maga Lupa', 'Sir Tarta'];
+  const pets = ['cat-gold-0', 'cat-black-0', 'cat-white-0', 'cat-orange-0', 'cat-grey-0'];
+  return {
+    id: `bot-${uid()}`,
+    name: names[index % names.length],
+    char: ['oro', 'soldier', 'noche', 'menta'][index % 4],
+    pet: pets[index % pets.length],
+    petLevel: 3 + (index % 5),
+    bot: true,
+    title: 'Rival de la casa',
+    bio: 'Siempre hay sitio para un rival servido por Rufián.',
+    wins: 0,
+    games: 0,
+    coins: 0,
+  };
+}
+
+function isBot(id) {
+  return String(id || '').startsWith('bot-');
+}
+
+function nameOf(room, id) {
+  return room.players.get(id)?.name || [...(room.players.values())].find((p) => p.id === id)?.name || (isBot(id) ? 'el bot' : 'Alguien');
+}
+
 
 function makeCode() {
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -38,13 +285,38 @@ function makeCode() {
   return Math.random().toString(36).slice(2, 6).toUpperCase();
 }
 
+function newRoom(hostId, isPublic) {
+  return {
+    code: makeCode(),
+    hostId,
+    public: !!isPublic,
+    players: new Map(),
+    invites: new Map(),
+    race: null,
+    duel: null,
+    board: null,
+    duelQueue: null,
+    champion: null,
+    pinata: null,
+    pinataTimer: null,
+    jukebox: 'tavern',
+    createdAt: now(),
+  };
+}
+
 function safeProfile(raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
   return {
+    id: cleanProfileId(p.id),
     name: sanitizeText(p.name, 18) || 'Tabernero',
+    bio: sanitizeText(p.bio, 90),
+    title: sanitizeText(p.title, 28) || 'Habitual de la taberna',
     char: sanitizeText(p.char, 24) || 'sprout',
     pet: sanitizeText(p.pet, 24) || 'cat-orange-0',
     petLevel: clamp(Number(p.petLevel) || 1, 1, 30),
+    wins: Math.max(0, Math.floor(Number(p.wins) || 0)),
+    games: Math.max(0, Math.floor(Number(p.games) || 0)),
+    coins: Math.max(0, Math.floor(Number(p.coins) || 0)),
   };
 }
 
@@ -52,10 +324,15 @@ function makePlayer(socket, profile, spawnIndex) {
   const spawn = TAVERN.spawns[spawnIndex % TAVERN.spawns.length];
   return {
     id: socket.id,
+    profileId: profile.id || null,
     name: profile.name,
+    title: profile.title,
+    bio: profile.bio,
     char: profile.char,
     pet: profile.pet,
     petLevel: profile.petLevel,
+    wins: profile.wins || 0,
+    games: profile.games || 0,
     x: spawn.x,
     y: spawn.y,
     dir: 'down',
@@ -64,16 +341,30 @@ function makePlayer(socket, profile, spawnIndex) {
     lastMoveAt: 0,
     lastChatAt: 0,
     lastTapAt: 0,
+    lastBuffAt: 0,
+    lastThrowAt: 0,
+    lastPinataAt: 0,
     bubble: null,
+    emote: null,
+    buff: null,
+    splat: null,
     busy: false,
   };
 }
 
 function publicPlayer(p) {
+  const buff = p.buff && p.buff.until > now() ? { id: p.buff.id, until: p.buff.until } : null;
+  if (!buff) p.buff = null;
+  const splat = p.splat && now() - p.splat.ts < 4200 ? p.splat : null;
+  if (!splat) p.splat = null;
   return {
-    id: p.id, name: p.name, char: p.char, pet: p.pet, petLevel: p.petLevel,
+    id: p.id, profileId: p.profileId || null,
+    name: p.name, title: p.title || '', char: p.char, pet: p.pet, petLevel: p.petLevel,
+    wins: p.wins || 0, games: p.games || 0,
     x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
     dir: p.dir, moving: p.moving,
+    buff,
+    splat,
     bubble: p.bubble && now() - p.bubble.ts < 7000 ? p.bubble : null,
   };
 }
@@ -81,14 +372,28 @@ function publicPlayer(p) {
 function roomPayload(room) {
   return {
     code: room.code,
+    public: !!room.public,
     hostId: room.hostId,
     max: MAX_PLAYERS,
     players: [...room.players.values()].map(publicPlayer),
     champion: room.champion || null,
     race: room.race ? racePayload(room.race) : null,
     duel: room.duel ? duelPayload(room.duel) : null,
+    tables: tableSummary(room),
+    duelQueue: room.duelQueue?.players?.length || 0,
+    pinata: pinataPayload(room),
+    jukebox: room.jukebox || 'tavern',
   };
 }
+
+function tableSummary(room) {
+  return {
+    race: room.race ? { state: room.race.state, count: room.race.players.size, queue: raceQueueLeft(room) } : { state: 'idle', count: 0, queue: 0 },
+    duel: room.duel ? { state: room.duel.finished ? 'finished' : room.duel.phase, count: room.duel.players.length } : { state: 'idle', count: room.duelQueue?.players?.length || 0 },
+    board: room.board ? { game: room.board.game, phase: room.board.phase, count: room.board.players.size, queue: boardQueueLeft(room) } : { state: 'idle', count: 0 },
+  };
+}
+
 
 function setChampion(room, winnerId, game) {
   const p = room.players.get(winnerId);
@@ -110,6 +415,109 @@ function broadcastRoom(room) {
 function notice(room, text) {
   io.to(room.code).emit('room:notice', { text, ts: now() });
 }
+
+/* ------------------------------------------------------------------ *
+ * Piñata cooperativa, rockola y colas visibles
+ * ------------------------------------------------------------------ */
+const PINATA_MAX_HP = 14;
+const PINATA_FIRST_DELAY = 42000;
+
+function pinataPayload(room) {
+  if (!room.pinata) return null;
+  return {
+    id: room.pinata.id,
+    hp: room.pinata.hp,
+    maxHp: room.pinata.maxHp,
+    spawnedAt: room.pinata.spawnedAt,
+  };
+}
+
+function schedulePinata(room, delay) {
+  clearTimeout(room.pinataTimer);
+  const wait = delay ?? (140000 + Math.floor(Math.random() * 80000));
+  room.pinataTimer = setTimeout(() => {
+    if (!rooms.has(room.code)) return;
+    if (room.players.size === 0) return schedulePinata(room, 30000);
+    spawnPinata(room);
+  }, wait);
+}
+
+function spawnPinata(room) {
+  if (!rooms.has(room.code)) return;
+  if (room.pinata) return;
+  room.pinata = { id: uid(), hp: PINATA_MAX_HP, maxHp: PINATA_MAX_HP, spawnedAt: now(), hits: new Map() };
+  io.to(room.code).emit('pinata:spawn', { ...pinataPayload(room), ts: now() });
+  notice(room, '¡Una piñata de monedas ha caído en el centro de la taberna! Golpeadla entre todos.');
+  broadcastRoom(room);
+  schedulePinata(room);
+}
+
+function hitPinata(room, playerId) {
+  const pinata = room.pinata;
+  const player = room.players.get(playerId);
+  if (!pinata || !player) return { error: 'La piñata ya no está aquí.' };
+  const t = now();
+  if (t - (player.lastPinataAt || 0) < 190) return { error: 'Espera un instante para volver a golpear.' };
+  player.lastPinataAt = t;
+  pinata.hp = Math.max(0, pinata.hp - 1);
+  pinata.hits.set(playerId, (pinata.hits.get(playerId) || 0) + 1);
+  io.to(room.code).emit('pinata:hit', {
+    byId: playerId, byName: player.name, hp: pinata.hp, maxHp: pinata.maxHp, ts: t,
+  });
+  if (pinata.hp <= 0) {
+    const rewards = {};
+    for (const [id, hits] of pinata.hits) {
+      if (room.players.has(id)) rewards[id] = Math.min(80, 14 + hits * 4);
+    }
+    const winner = [...pinata.hits.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (winner) setChampion(room, winner, 'la piñata de monedas');
+    io.to(room.code).emit('pinata:break', {
+      rewards, byId: playerId, byName: player.name, ts: now(),
+    });
+    notice(room, '¡La piñata revienta en una lluvia de monedas! Todos los que golpearon se llevan premio.');
+    room.pinata = null;
+    broadcastRoom(room);
+    schedulePinata(room, 120000 + Math.floor(Math.random() * 60000));
+  } else {
+    broadcastRoom(room);
+  }
+  return { ok: true, hp: pinata.hp };
+}
+
+function jukeboxTrackName(id) {
+  return JUKEBOX_TRACKS.find((t) => t.id === id)?.name || 'Taberna de pueblo';
+}
+
+function raceQueueLeft(room) {
+  const race = room.race;
+  if (!race?.queue?.startedAt) return 0;
+  return Math.max(0, Math.ceil((race.queue.startedAt + 10000 - now()) / 1000));
+}
+
+function boardQueueLeft(room) {
+  const board = room.board;
+  if (!board?.queue?.startedAt) return 0;
+  return Math.max(0, Math.ceil((board.queue.startedAt + 10000 - now()) / 1000));
+}
+
+function changeJukebox(room, track, player) {
+  const allowed = JUKEBOX_TRACKS.some((t) => t.id === track);
+  if (!allowed) return { error: 'Esa canción no está en la rockola.' };
+  room.jukebox = track;
+  io.to(room.code).emit('jukebox:set', { track, name: jukeboxTrackName(track), byName: player?.name || 'Alguien', ts: now() });
+  notice(room, `${player?.name || 'Alguien'} pone «${jukeboxTrackName(track)}» en la rockola.`);
+  broadcastRoom(room);
+  return { ok: true, track };
+}
+
+function clearRoomTimers(room) {
+  clearTimeout(room.pinataTimer);
+  clearTimeout(room.raceQueueTimer);
+  clearTimeout(room.duelQueueTimer);
+  clearTimeout(room.boardQueueTimer);
+  if (room.pinata?.timer) clearTimeout(room.pinata.timer);
+}
+
 
 function removeFromMinigames(room, playerId, reason = 'Se fue de la taberna') {
   if (room.board && room.board.players.has(playerId)) {
@@ -153,9 +561,13 @@ function addPlayerToRoom(room, socket, profile) {
   room.players.set(socket.id, player);
   socket.join(room.code);
   socketRoom.set(socket.id, room.code);
-  socket.emit('room:entered', { code: room.code, youId: socket.id, hostId: room.hostId });
+  socket.emit('room:entered', { code: room.code, youId: socket.id, hostId: room.hostId, public: !!room.public });
   broadcastRoom(room);
-  notice(room, `${player.name} entra en la taberna.`);
+  notice(room, `${player.name} entra en la taberna${room.public ? ' pública' : ''}.`);
+  if (room.pinata) {
+    socket.emit('pinata:spawn', { ...pinataPayload(room), ts: now() });
+  }
+  socket.emit('jukebox:set', { track: room.jukebox || 'tavern', name: jukeboxTrackName(room.jukebox || 'tavern'), silent: true });
   return player;
 }
 
@@ -171,10 +583,12 @@ function racePayload(race) {
     startedAt: race.startedAt,
     endsAt: race.endsAt,
     winner: race.winner,
+    queueLeft: race.queue?.startedAt ? Math.max(0, Math.ceil((race.queue.startedAt + 10000 - now()) / 1000)) : 0,
     players: [...race.players.values()].map((p) => ({
       id: p.id, name: p.name, char: p.char, pet: p.pet, petLevel: p.petLevel,
       progress: Math.min(RACE.track, Math.round(p.progress * 100) / 100),
       ready: p.ready, finished: p.finished, rank: p.rank, reward: p.reward, taps: p.taps,
+      bot: !!p.bot,
     })),
   };
 }
@@ -197,6 +611,7 @@ function createRace(room, creatorId) {
     tick: null,
     timers: [],
     cleanupTimer: null,
+    queue: null,
     createdAt: now(),
   };
   room.race = race;
@@ -253,7 +668,7 @@ function tickRace(room) {
 
 function finishRace(room, reason) {
   const race = room.race;
-  if (!race) return;
+  if (!race || race.state === 'finished') return;
   if (race.tick) clearInterval(race.tick);
   race.tick = null;
   race.timers.forEach(clearTimeout);
@@ -279,6 +694,9 @@ function finishRace(room, reason) {
   race.winner = ordered[0]?.id || null;
   race.reason = reason || null;
   setChampion(room, race.winner, 'la carrera de mascotas');
+  recordGame(room, 'race', race.winner ? [race.winner] : [], [...race.players.keys()]);
+  if (race.queue?.timer) clearTimeout(race.queue.timer);
+  race.queue = null;
   broadcastRace(room);
   broadcastRoom(room);
   notice(room, reason ? `Carrera interrumpida: ${reason}.` : '¡Carrera terminada! Vuelvan a la taberna.');
@@ -307,14 +725,71 @@ function joinRace(room, playerId, ready) {
   if (!race.players.has(playerId)) {
     race.players.set(playerId, {
       id: playerId, name: player.name, char: player.char, pet: player.pet, petLevel: player.petLevel,
+      profileId: player.profileId, bot: false,
       progress: 0, ready: !!ready, finished: false, rank: 0, reward: 0, taps: 0, finishAt: 0, lastTapAt: 0,
     });
     player.busy = true;
   } else if (ready != null) {
     race.players.get(playerId).ready = !!ready;
   }
+  armRaceQueue(room);
   broadcastRace(room);
   return { ok: true, race };
+}
+
+function addRaceBot(room) {
+  const race = room.race;
+  if (!race || race.state !== 'lobby') return null;
+  const bot = botProfile(race.players.size, 'race');
+  const entry = {
+    id: bot.id, name: bot.name, char: bot.char, pet: bot.pet, petLevel: bot.petLevel,
+    profileId: null, bot: true,
+    progress: 0, ready: true, finished: false, rank: 0, reward: 0, taps: 0, finishAt: 0, lastTapAt: 0,
+  };
+  race.players.set(bot.id, entry);
+  return entry;
+}
+
+function armRaceQueue(room) {
+  const race = room.race;
+  if (!race || race.state !== 'lobby') return;
+  const humans = [...race.players.values()].filter((p) => !p.bot);
+  if (humans.length >= 2) {
+    clearTimeout(room.raceQueueTimer);
+    if (race.queue) { clearTimeout(race.queue.timer); race.queue = null; }
+    return;
+  }
+  if (race.queue) return;
+  race.queue = { startedAt: now(), timer: null };
+  race.queue.timer = setTimeout(() => {
+    if (!room.race || room.race !== race || race.state !== 'lobby') return;
+    const humanCount = [...race.players.values()].filter((p) => !p.bot).length;
+    if (humanCount === 0) { room.race = null; broadcastRoom(room); return; }
+    let bots = [...race.players.values()].filter((p) => p.bot).length;
+    while (race.players.size < Math.max(2, humanCount + 1) && bots < 3) { addRaceBot(room); bots++; }
+    for (const p of race.players.values()) p.ready = true;
+    broadcastRace(room);
+    broadcastRoom(room);
+    startRaceCountdown(room);
+  }, 10000);
+  room.raceQueueTimer = race.queue.timer;
+  broadcastRoom(room);
+}
+
+function racePlayWithBot(room, playerId) {
+  const race = room.race;
+  if (!race || race.state !== 'lobby') return { error: 'La carrera no está en la sala de espera.' };
+  if (!race.players.has(playerId)) return { error: 'No estás apuntado a la carrera.' };
+  if (race.queue?.timer) clearTimeout(race.queue.timer);
+  race.queue = null;
+  const humanCount = [...race.players.values()].filter((p) => !p.bot).length;
+  let bots = [...race.players.values()].filter((p) => p.bot).length;
+  while (race.players.size < Math.max(2, humanCount + 1) && bots < 3) { addRaceBot(room); bots++; }
+  for (const p of race.players.values()) p.ready = true;
+  broadcastRace(room);
+  broadcastRoom(room);
+  startRaceCountdown(room);
+  return { ok: true };
 }
 
 /* ------------------------------------------------------------------ *
@@ -324,6 +799,7 @@ function duelPayload(duel) {
   return {
     id: duel.id,
     players: duel.players,
+    profiles: duel.profiles || {},
     phase: duel.phase,
     round: duel.round,
     scores: duel.scores,
@@ -349,9 +825,24 @@ function clearDuelTimers(duel) {
 
 function startDuel(room, idA, idB) {
   clearDuelTimers(room.duel || {});
+  const info = (id) => {
+    const p = room.players.get(id);
+    if (p) {
+      return {
+        id: p.id, name: p.name, char: p.char, pet: p.pet, petLevel: p.petLevel,
+        bot: false, title: p.title || '', profileId: p.profileId || null,
+      };
+    }
+    const bot = botProfile(room.duel?.players?.length || 1, 'duel');
+    return {
+      id, name: bot.name, char: bot.char, pet: bot.pet, petLevel: bot.petLevel,
+      bot: true, title: bot.title, profileId: null,
+    };
+  };
   const duel = {
     id: uid(),
     players: [idA, idB],
+    profiles: { [idA]: info(idA), [idB]: info(idB) },
     scores: [0, 0],
     round: 1,
     phase: 'ready',
@@ -365,8 +856,8 @@ function startDuel(room, idA, idB) {
   };
   room.duel = duel;
   room.duel.startedAt = now();
-  room.players.get(idA).busy = true;
-  room.players.get(idB).busy = true;
+  room.players.get(idA) && (room.players.get(idA).busy = true);
+  room.players.get(idB) && (room.players.get(idB).busy = true);
   scheduleDuelRound(room, duel);
   emitDuel(room);
   notice(room, '¡Comienza un duelo de reflejos!');
@@ -389,6 +880,7 @@ function scheduleDuelRound(room, duel) {
       duel.phase = 'draw';
       duel.drawAt = now();
       emitDuel(room);
+      scheduleDuelBots(room, duel);
       const rt = setTimeout(() => {
         if (room.duel !== duel || duel.finished || duel.phase !== 'draw') return;
         endDuelRound(room, duel, -1, 'Nadie desenvainó a tiempo.');
@@ -397,6 +889,77 @@ function scheduleDuelRound(room, duel) {
     }, wait);
   }, DUEL.readyMs);
   duel.timers.push(t);
+}
+
+function duelPress(room, playerId) {
+  const duel = room?.duel;
+  if (!duel || duel.finished) return { error: 'No hay duelo.' };
+  const idx = duel.players.indexOf(playerId);
+  if (idx < 0) return { error: 'No estás en el duelo.' };
+  if (duel.phase === 'wait') {
+    const other = idx === 0 ? 1 : 0;
+    endDuelRound(room, duel, other, '¡Salida en falso! Punto para el rival.', { falseStart: true });
+  } else if (duel.phase === 'draw') {
+    const reaction = now() - duel.drawAt;
+    endDuelRound(room, duel, idx, `¡Desenvainado en ${reaction} ms!`, { reactionMs: reaction });
+  }
+  return { ok: true };
+}
+
+function scheduleDuelBots(room, duel) {
+  if (!duel || duel.finished) return;
+  for (const id of duel.players) {
+    if (!isBot(id)) continue;
+    const delay = 260 + Math.floor(Math.random() * 640);
+    const t = setTimeout(() => {
+      if (room.duel !== duel || duel.finished || duel.phase !== 'draw') return;
+      duelPress(room, id);
+    }, delay);
+    duel.timers.push(t);
+  }
+}
+
+function joinDuelQueue(room, playerId) {
+  if (room.duel && !room.duel.finished) return { error: 'Ya hay un duelo en marcha.' };
+  const player = room.players.get(playerId);
+  if (!player) return { error: 'Jugador no encontrado.' };
+  if (player.busy) return { error: 'Termina tu partida actual primero.' };
+  if (!room.duelQueue) room.duelQueue = { players: [], startedAt: 0, timer: null };
+  const q = room.duelQueue;
+  if (!q.players.includes(playerId)) q.players.push(playerId);
+  if (!q.startedAt) q.startedAt = now();
+  broadcastRoom(room);
+  if (q.players.length >= 2) {
+    const [a, b] = q.players;
+    clearTimeout(q.timer);
+    room.duelQueue = null;
+    clearTimeout(room.duelQueueTimer);
+    startDuel(room, a, b);
+    return { ok: true, matched: true };
+  }
+  clearTimeout(q.timer);
+  q.timer = setTimeout(() => {
+    if (room.duelQueue !== q) return;
+    const human = q.players[0];
+    room.duelQueue = null;
+    clearTimeout(room.duelQueueTimer);
+    if (!room.players.has(human)) return;
+    startDuel(room, human, `bot-${uid()}`);
+    broadcastRoom(room);
+  }, 10000);
+  room.duelQueueTimer = q.timer;
+  broadcastRoom(room);
+  return { ok: true, queued: true };
+}
+
+function duelPlayWithBot(room, playerId) {
+  if (!room.players.has(playerId)) return { error: 'Jugador no encontrado.' };
+  if (room.duel && !room.duel.finished) return { error: 'Ya hay un duelo en marcha.' };
+  if (room.duelQueue?.timer) clearTimeout(room.duelQueue.timer);
+  room.duelQueue = null;
+  startDuel(room, playerId, `bot-${uid()}`);
+  broadcastRoom(room);
+  return { ok: true };
 }
 
 function endDuelRound(room, duel, winnerIndex, text, meta = {}) {
@@ -428,10 +991,11 @@ function finishDuel(room, duel) {
     if (p) p.busy = false;
   });
   setChampion(room, duel.winner, 'el duelo de reflejos');
+  recordGame(room, 'duel', [duel.winner], duel.players);
   emitDuel(room);
   broadcastRoom(room);
-  const winner = room.players.get(duel.winner);
-  notice(room, `¡${winner?.name || 'Alguien'} gana el duelo de reflejos!`);
+  const winnerName = duel.profiles?.[duel.winner]?.name || room.players.get(duel.winner)?.name || 'Alguien';
+  notice(room, `¡${winnerName} gana el duelo de reflejos!`);
   if (duel.cleanupTimer) clearTimeout(duel.cleanupTimer);
   duel.cleanupTimer = setTimeout(() => {
     if (room.duel && room.duel.finished) {
@@ -494,6 +1058,7 @@ function boardPayload(board, viewerId = null) {
   const cfg = BOARD[board.game] || {};
   const players = [...board.players.values()].map((p) => ({
     id: p.id, name: p.name, char: p.char, pet: p.pet, petLevel: p.petLevel,
+    profileId: p.profileId || null, bot: !!p.bot,
     bet: p.bet, score: p.score || 0, status: p.status || 'waiting',
     total: handTotal(p.hand || []),
     hand: board.game === 'blackjack' ? (p.hand || []) : undefined,
@@ -508,6 +1073,7 @@ function boardPayload(board, viewerId = null) {
     bet: board.bet,
     min: cfg.min ?? 2,
     max: cfg.max ?? 8,
+    queueLeft: board.queue?.startedAt ? Math.max(0, Math.ceil((board.queue.startedAt + 10000 - now()) / 1000)) : 0,
     inGame: viewerId ? board.players.has(viewerId) : false,
     youId: viewerId,
     players,
@@ -614,18 +1180,90 @@ function createBoard(room, game, playerId, bet) {
     bet: clamp(Math.floor(Number(bet) || 0), 0, 100),
     players: new Map(),
     timers: [],
+    queue: null,
     createdAt: now(),
     rewards: {},
   };
   if (player) {
     board.players.set(playerId, {
-      id: player.id, name: player.name, char: player.char, pet: player.pet, petLevel: player.petLevel,
+      id: player.id, profileId: player.profileId || null, bot: false,
+      name: player.name, char: player.char, pet: player.pet, petLevel: player.petLevel,
       bet: board.bet, score: 0, status: 'waiting', hand: [], role: null,
     });
     player.busy = true;
   }
   room.board = board;
   return board;
+}
+
+function addBotToBoard(room, board) {
+  const cfg = BOARD[board.game] || {};
+  if (board.players.size >= (cfg.max || 8)) return null;
+  const bot = botProfile(board.players.size, board.game);
+  const entry = {
+    id: bot.id, profileId: null, bot: true,
+    name: bot.name, char: bot.char, pet: bot.pet, petLevel: bot.petLevel,
+    bet: 0, score: 0, status: 'waiting', hand: [], role: null,
+  };
+  board.players.set(bot.id, entry);
+  return entry;
+}
+
+function armBoardQueue(room) {
+  const board = room.board;
+  if (!board || board.phase !== 'lobby') return;
+  const cfg = BOARD[board.game] || {};
+  const min = cfg.min ?? 2;
+  const humans = [...board.players.values()].filter((p) => !p.bot);
+  if (humans.length >= Math.max(2, min)) {
+    if (board.queue?.timer) clearTimeout(board.queue.timer);
+    board.queue = null;
+    clearTimeout(room.boardQueueTimer);
+    broadcastRoom(room);
+    return;
+  }
+  if (board.queue) return;
+  board.queue = { startedAt: now(), timer: null };
+  board.queue.timer = setTimeout(() => {
+    if (room.board !== board || board.phase !== 'lobby') return;
+    if (![...board.players.values()].some((p) => !p.bot)) {
+      clearBoardTimers(board);
+      room.board = null;
+      emitBoard(room);
+      broadcastRoom(room);
+      return;
+    }
+    fillBoardWithBots(room, board);
+    board.queue = null;
+    broadcastBoard(room);
+    broadcastRoom(room);
+    beginBoard(room);
+  }, 10000);
+  room.boardQueueTimer = board.queue.timer;
+  broadcastRoom(room);
+}
+
+function fillBoardWithBots(room, board) {
+  const cfg = BOARD[board.game] || {};
+  const min = cfg.min ?? 2;
+  const humans = [...board.players.values()].filter((p) => !p.bot).length;
+  const target = Math.max(min, humans + 1);
+  let guard = 0;
+  while (board.players.size < target && guard++ < 10) addBotToBoard(room, board);
+}
+
+function boardPlayWithBot(room, playerId) {
+  const board = room.board;
+  if (!board) return { error: 'No hay ninguna mesa abierta.' };
+  if (!board.players.has(playerId)) return { error: 'No estás sentado en esa mesa.' };
+  if (board.phase !== 'lobby') return { error: 'La partida ya empezó.' };
+  if (board.queue?.timer) clearTimeout(board.queue.timer);
+  board.queue = null;
+  fillBoardWithBots(room, board);
+  broadcastBoard(room);
+  broadcastRoom(room);
+  beginBoard(room);
+  return { ok: true };
 }
 
 function joinBoard(room, playerId, game, bet) {
@@ -643,7 +1281,8 @@ function joinBoard(room, playerId, game, bet) {
   const b = clamp(Math.floor(Number(bet) || board.bet || 0), 0, 100);
   if (!board.players.has(playerId)) {
     board.players.set(playerId, {
-      id: player.id, name: player.name, char: player.char, pet: player.pet, petLevel: player.petLevel,
+      id: player.id, profileId: player.profileId || null, bot: false,
+      name: player.name, char: player.char, pet: player.pet, petLevel: player.petLevel,
       bet: b, score: 0, status: 'waiting', hand: [], role: null,
     });
     player.busy = true;
@@ -651,6 +1290,7 @@ function joinBoard(room, playerId, game, bet) {
     board.players.get(playerId).bet = b;
   }
   board.bet = Math.max(board.bet, b);
+  armBoardQueue(room);
   broadcastBoard(room);
   broadcastRoom(room);
   return { ok: true, board };
@@ -662,21 +1302,27 @@ function leaveBoard(room, playerId) {
   const p = room.players.get(playerId);
   if (p) p.busy = false;
   board.players.delete(playerId);
-  if (board.players.size === 0) {
+  const humans = [...board.players.values()].filter((q) => !q.bot);
+  if (board.players.size === 0 || (humans.length === 0 && board.phase === 'lobby')) {
     clearBoardTimers(board);
     room.board = null;
     emitBoard(room);
     broadcastRoom(room);
     return true;
   }
-  if (board.hostId === playerId) board.hostId = [...board.players.keys()][0];
+  if (board.hostId === playerId) board.hostId = humans[0]?.id || [...board.players.keys()][0];
   if (board.phase !== 'lobby' && board.phase !== 'finished') {
     const min = BOARD[board.game]?.min ?? 2;
-    if (board.players.size < Math.max(1, min)) {
+    if (humans.length < 1) {
+      finishBoard(room, 'Un jugador abandonó la mesa.', [...board.players.keys()]);
+      return true;
+    }
+    if (humans.length < min && board.players.size < min) {
       finishBoard(room, 'Un jugador abandonó la mesa.', [...board.players.keys()]);
       return true;
     }
   }
+  if (board.phase === 'lobby') armBoardQueue(room);
   if (board.phase === 'finished') {
     broadcastBoard(room);
   } else {
@@ -690,6 +1336,8 @@ function finishBoard(room, reason, winnerIds = [], extra = {}) {
   const board = room.board;
   if (!board || board.phase === 'finished') return;
   clearBoardTimers(board);
+  if (board.queue?.timer) clearTimeout(board.queue.timer);
+  board.queue = null;
   board.phase = 'finished';
   board.finishedAt = now();
   board.reason = reason || null;
@@ -697,6 +1345,7 @@ function finishBoard(room, reason, winnerIds = [], extra = {}) {
   board.winnerId = winnerIds[0] || null;
   const cfg = BOARD[board.game] || {};
   if (winnerIds.length) setChampion(room, winnerIds[0], cfg.name || 'la mesa');
+  recordGame(room, board.game, winnerIds, [...board.players.keys()]);
   const payouts = extra.payouts || {};
   board.rewards = {};
   for (const p of board.players.values()) {
@@ -724,6 +1373,14 @@ function startBoard(room, playerId) {
   const cfg = BOARD[board.game];
   if (board.players.size < cfg.min) return { error: `Necesitas al menos ${cfg.min} jugadores.` };
   if (board.players.size > cfg.max) return { error: `Máximo ${cfg.max} jugadores.` };
+  return beginBoard(room);
+}
+
+function beginBoard(room) {
+  const board = room.board;
+  if (!board || board.phase !== 'lobby') return { error: 'La mesa no está lista.' };
+  if (board.queue?.timer) clearTimeout(board.queue.timer);
+  board.queue = null;
   if (board.game === 'connect4') startConnect4(room);
   else if (board.game === 'rps') startRps(room);
   else if (board.game === 'blackjack') startBlackjack(room);
@@ -754,14 +1411,16 @@ function scheduleC4Turn(room) {
   if (!board || board.game !== 'connect4' || board.phase !== 'playing') return;
   clearTimeout(board.turnTimer);
   board.turnEndsAt = now() + BOARD.connect4.turnMs;
+  const botTurn = isBot(board.turnId);
+  const delay = botTurn ? 900 + Math.floor(Math.random() * 900) : BOARD.connect4.turnMs;
   board.turnTimer = setTimeout(() => {
     if (!room.board || room.board !== board || board.phase !== 'playing') return;
     const valid = [];
     for (let c = 0; c < 7; c++) {
       for (let r = 5; r >= 0; r--) if (board.cells[r * 7 + c] == null) { valid.push(c); break; }
     }
-    if (valid.length) c4Drop(room, board.turnId, valid[Math.floor(Math.random() * valid.length)], true);
-  }, BOARD.connect4.turnMs);
+    if (valid.length) c4Drop(room, board.turnId, pickOne(valid), true);
+  }, delay);
 }
 
 function c4Drop(room, playerId, col, auto = false) {
@@ -850,6 +1509,10 @@ function rpsChoose(room, playerId, choice) {
   if (!['rock', 'paper', 'scissors', 'spell'].includes(choice)) return { error: 'Carta inválida.' };
   if (!board.players.has(playerId)) return { error: 'No estás en la mesa.' };
   board.choices.set(playerId, choice);
+  // Los bots eligen en cuanto el humano mueve ficha.
+  for (const p of board.players.values()) {
+    if (p.bot && !board.choices.has(p.id)) board.choices.set(p.id, pickOne(['rock', 'paper', 'scissors', 'spell']));
+  }
   if (board.choices.size >= board.players.size) resolveRps(room);
   else broadcastBoard(room);
   return { ok: true };
@@ -908,7 +1571,25 @@ function startBlackjack(room) {
   }
   broadcastBoard(room);
   notice(room, 'Rufián reparte las cartas. ¡Que la suerte os acompañe!');
+  scheduleBlackjackBots(room);
   if ([...board.players.values()].every((p) => p.status !== 'playing')) bjDealerPlay(room);
+}
+
+function scheduleBlackjackBots(room) {
+  const board = room.board;
+  if (!board || board.game !== 'blackjack' || board.phase !== 'playing') return;
+  for (const p of board.players.values()) {
+    if (!p.bot || p.status !== 'playing') continue;
+    addBoardTimer(board, () => {
+      if (!room.board || room.board !== board || board.phase !== 'playing') return;
+      const bot = board.players.get(p.id);
+      if (!bot || bot.status !== 'playing') return;
+      const total = handTotal(bot.hand || []);
+      if (total >= 17 || Math.random() < 0.18) bjStand(room, bot.id);
+      else bjHit(room, bot.id);
+      scheduleBlackjackBots(room);
+    }, 700 + Math.floor(Math.random() * 900));
+  }
 }
 
 function bjHit(room, playerId) {
@@ -995,10 +1676,13 @@ function scheduleImpostorClue(room) {
   const current = board.clueOrder[board.clueIndex];
   board.phaseEndsAt = now() + BOARD.impostor.clueMs;
   broadcastBoard(room);
+  const botTurn = isBot(current);
+  const delay = botTurn ? 900 + Math.floor(Math.random() * 900) : BOARD.impostor.clueMs;
   board.phaseTimer = setTimeout(() => {
     if (!room.board || room.board !== board || board.phase !== 'clues') return;
-    impostorClue(room, current, '…', true);
-  }, BOARD.impostor.clueMs);
+    const clue = botTurn ? pickOne(['mmm…', 'creo que sí', 'nada sospechoso', 'por aquí huele raro', 'yo diría que no']) : '…';
+    impostorClue(room, current, clue, true);
+  }, delay);
 }
 
 function impostorClue(room, playerId, text, auto = false) {
@@ -1015,6 +1699,7 @@ function impostorClue(room, playerId, text, auto = false) {
     board.votes = new Map();
     board.phaseEndsAt = now() + BOARD.impostor.voteMs;
     broadcastBoard(room);
+    scheduleImpostorBotVotes(room, board);
     board.phaseTimer = setTimeout(() => {
       if (!room.board || room.board !== board || board.phase !== 'voting') return;
       for (const id of board.players.keys()) {
@@ -1040,6 +1725,21 @@ function impostorVote(room, playerId, targetId) {
   if (board.votes.size >= board.players.size) impostorTally(room);
   else broadcastBoard(room);
   return { ok: true };
+}
+
+function scheduleImpostorBotVotes(room, board) {
+  if (!board || board.game !== 'impostor' || board.phase !== 'voting') return;
+  addBoardTimer(board, () => {
+    if (!room.board || room.board !== board || board.phase !== 'voting') return;
+    for (const p of board.players.values()) {
+      if (p.bot && !board.votes.has(p.id)) {
+        const options = [...board.players.keys()].filter((x) => x !== p.id);
+        board.votes.set(p.id, pickOne(options));
+      }
+    }
+    if (board.votes.size >= board.players.size) impostorTally(room);
+    else broadcastBoard(room);
+  }, 2600);
 }
 
 function impostorTally(room) {
@@ -1080,21 +1780,176 @@ function impostorTally(room) {
 io.on('connection', (socket) => {
   socket.data = socket.data || {};
 
+  /* ---- Perfiles, amigos y ranking --------------------------------- */
+  socket.on('profile:register', (payload, ack) => {
+    const { profile } = upsertProfile(payload?.profile, socket);
+    const state = friendState(profile);
+    socket.emit('profile:me', publicProfile(profile, true));
+    socket.emit('friend:state', state);
+    if (profile.pendingGifts > 0) {
+      socket.emit('gift:received', { fromName: 'Un amigo', coins: profile.pendingGifts, offline: true });
+      profile.pendingGifts = 0;
+      persistProfiles();
+    }
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (room) broadcastRoom(room);
+    broadcastRanking();
+    ack?.({ ok: true, profile: publicProfile(profile, true) });
+  });
+
+  socket.on('profile:sync', (payload, ack) => {
+    const { profile } = upsertProfile(payload?.profile, socket);
+    ack?.({ ok: true, profile: publicProfile(profile, true) });
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (room) broadcastRoom(room);
+  });
+
+  socket.on('profile:get', (payload, ack) => {
+    const id = cleanProfileId(payload?.id);
+    const p = id ? profiles.get(id) : null;
+    if (!p) return ack?.({ ok: false, error: 'Ese perfil no existe.' });
+    ack?.({ ok: true, profile: { ...publicProfile(p), online: profileOnline(p.id), roomCode: getProfileRoomCode(p.id) } });
+  });
+
+  socket.on('friend:request', (payload, ack) => {
+    const me = profiles.get(socketProfile.get(socket.id));
+    if (!me) return ack?.({ ok: false, error: 'Primero crea tu carta de taberna.' });
+    const targetId = cleanProfileId(payload?.id);
+    const target = targetId ? profiles.get(targetId) : null;
+    if (!target) return ack?.({ ok: false, error: 'No encuentro a nadie con ese #TP.' });
+    if (target.id === me.id) return ack?.({ ok: false, error: 'No puedes añadirte a ti mismo.' });
+    if (me.friends.includes(target.id)) return ack?.({ ok: false, error: `${target.name} ya es tu amigo.` });
+    if (me.incoming.includes(target.id)) {
+      // ya te había invitado: aceptamos al vuelo
+      me.incoming = me.incoming.filter((id) => id !== target.id);
+      me.outgoing = me.outgoing.filter((id) => id !== target.id);
+      target.outgoing = target.outgoing.filter((id) => id !== me.id);
+      target.incoming = target.incoming.filter((id) => id !== me.id);
+      if (!me.friends.includes(target.id)) me.friends.push(target.id);
+      if (!target.friends.includes(me.id)) target.friends.push(me.id);
+      persistProfiles();
+      emitFriendState(me.id);
+      emitFriendState(target.id);
+      for (const sid of profileSockets.get(me.id) || []) io.to(sid).emit('friend:accepted', { profile: publicProfile(target) });
+      for (const sid of profileSockets.get(target.id) || []) io.to(sid).emit('friend:accepted', { profile: publicProfile(me) });
+      return ack?.({ ok: true, accepted: true, profile: publicProfile(target) });
+    }
+    if (!me.outgoing.includes(target.id)) me.outgoing.push(target.id);
+    if (!target.incoming.includes(me.id)) target.incoming.push(me.id);
+    persistProfiles();
+    emitFriendState(me.id);
+    emitFriendState(target.id);
+    for (const sid of profileSockets.get(target.id) || []) {
+      io.to(sid).emit('friend:request', { profile: publicProfile(me) });
+    }
+    ack?.({ ok: true, sent: true, profile: publicProfile(target) });
+  });
+
+  socket.on('friend:respond', (payload, ack) => {
+    const me = profiles.get(socketProfile.get(socket.id));
+    if (!me) return ack?.({ ok: false, error: 'Primero crea tu carta de taberna.' });
+    const fromId = cleanProfileId(payload?.id);
+    const from = fromId ? profiles.get(fromId) : null;
+    if (!from || !me.incoming.includes(fromId)) return ack?.({ ok: false, error: 'Esa solicitud ya no existe.' });
+    me.incoming = me.incoming.filter((id) => id !== fromId);
+    from.outgoing = from.outgoing.filter((id) => id !== me.id);
+    if (payload?.accept) {
+      if (!me.friends.includes(fromId)) me.friends.push(fromId);
+      if (!from.friends.includes(me.id)) from.friends.push(me.id);
+    }
+    persistProfiles();
+    emitFriendState(me.id);
+    emitFriendState(from.id);
+    if (payload?.accept) {
+      for (const sid of profileSockets.get(from.id) || []) {
+        io.to(sid).emit('friend:accepted', { profile: publicProfile(me) });
+      }
+    }
+    ack?.({ ok: true, accepted: !!payload?.accept, profile: publicProfile(from) });
+  });
+
+  socket.on('friend:search', (payload, ack) => {
+    const me = profiles.get(socketProfile.get(socket.id));
+    const raw = sanitizeText(payload?.id, 12);
+    const id = cleanProfileId(raw);
+    if (id) {
+      const p = profiles.get(id);
+      if (!p) return ack?.({ ok: true, results: [] });
+      const rel = me?.friends.includes(id) ? 'friend' : me?.outgoing.includes(id) ? 'outgoing' : me?.incoming.includes(id) ? 'incoming' : 'none';
+      return ack?.({ ok: true, results: [{ ...publicProfile(p), relation: rel }] });
+    }
+    const query = raw.toLowerCase();
+    if (!query) return ack?.({ ok: true, results: [] });
+    const results = [...profiles.values()]
+      .filter((p) => p.id !== me?.id && (p.name.toLowerCase().includes(query) || p.id.toLowerCase().includes(query)))
+      .slice(0, 8)
+      .map((p) => ({ ...publicProfile(p), relation: me?.friends.includes(p.id) ? 'friend' : 'none' }));
+    ack?.({ ok: true, results });
+  });
+
+  socket.on('friend:gift', (payload, ack) => {
+    const me = profiles.get(socketProfile.get(socket.id));
+    const targetId = cleanProfileId(payload?.id);
+    const target = targetId ? profiles.get(targetId) : null;
+    if (!me || !target) return ack?.({ ok: false, error: 'No encuentro ese perfil.' });
+    if (!me.friends.includes(target.id)) return ack?.({ ok: false, error: 'Solo puedes dejar regalos a tus amigos.' });
+    const day = new Date().toISOString().slice(0, 10);
+    me.lastGiftAt = me.lastGiftAt || {};
+    if (me.lastGiftAt[target.id] === day) return ack?.({ ok: false, error: `Ya le dejaste un regalo hoy a ${target.name}.` });
+    me.lastGiftAt[target.id] = day;
+    const coins = 20;
+    const online = profileOnline(target.id);
+    if (online) {
+      for (const sid of profileSockets.get(target.id) || []) {
+        io.to(sid).emit('gift:received', { fromName: me.name, fromId: me.id, coins });
+      }
+      target.coins += coins;
+    } else {
+      target.pendingGifts = (target.pendingGifts || 0) + coins;
+    }
+    persistProfiles();
+    ack?.({ ok: true, coins, profile: publicProfile(target) });
+  });
+
+  socket.on('ranking:get', (_payload, ack) => {
+    const me = profiles.get(socketProfile.get(socket.id));
+    const all = [...profiles.values()]
+      .filter((p) => p.games > 0 || p.wins > 0)
+      .sort((a, b) => (b.wins - a.wins) || (b.games - a.games) || (b.petLevel - a.petLevel) || a.name.localeCompare(b.name));
+    const last = me ? all.findIndex((p) => p.id === me.id) + 1 : 0;
+    ack?.({ ok: true, top: rankingList(10), total: all.length, myPosition: last || null });
+  });
+
   socket.on('room:create', (payload, ack) => {
     try {
       const profile = safeProfile(payload?.profile);
-      const code = makeCode();
-      const room = {
-        code, hostId: socket.id, players: new Map(), invites: new Map(),
-        race: null, duel: null, board: null, champion: null, createdAt: now(),
-      };
-      rooms.set(code, room);
+      const room = newRoom(socket.id, false);
+      rooms.set(room.code, room);
       addPlayerToRoom(room, socket, profile);
-      const res = { ok: true, code };
+      schedulePinata(room, PINATA_FIRST_DELAY);
+      const res = { ok: true, code: room.code, public: false };
       if (typeof ack === 'function') ack(res);
     } catch (err) {
       console.error(err);
       if (typeof ack === 'function') ack({ ok: false, error: 'No pude crear la sala.' });
+    }
+  });
+
+  socket.on('room:public', (payload, ack) => {
+    try {
+      const profile = safeProfile(payload?.profile);
+      detachSocketRoom(socket);
+      let room = [...rooms.values()].find((r) => r.public && r.players.size < MAX_PLAYERS);
+      if (!room) {
+        room = newRoom(socket.id, true);
+        rooms.set(room.code, room);
+        schedulePinata(room, PINATA_FIRST_DELAY);
+      }
+      addPlayerToRoom(room, socket, profile);
+      ack?.({ ok: true, code: room.code, public: true });
+    } catch (err) {
+      console.error(err);
+      ack?.({ ok: false, error: 'No pude encontrar mesa en la taberna pública.' });
     }
   });
 
@@ -1103,7 +1958,8 @@ io.on('connection', (socket) => {
     const room = rooms.get(code);
     if (!room) return ack?.({ ok: false, error: 'Esa sala no existe. Revisa el código.' });
     if (room.players.size >= MAX_PLAYERS) return ack?.({ ok: false, error: 'La sala está llena (8 jugadores).' });
-    if (socketRoom.has(socket.id)) return ack?.({ ok: false, error: 'Ya estás en una sala.' });
+    if (socketRoom.get(socket.id) === code) return ack?.({ ok: true, code });
+    detachSocketRoom(socket);
     const profile = safeProfile(payload?.profile);
     addPlayerToRoom(room, socket, profile);
     ack?.({ ok: true, code });
@@ -1172,6 +2028,104 @@ io.on('connection', (socket) => {
     p.lastEmoteAt = t;
     p.emote = { id: emote, ts: t };
     io.to(room.code).emit('room:emote', { playerId: socket.id, emote, ts: t });
+  });
+
+  /* ---- Buffs de comida sincronizados ------------------------------ */
+  socket.on('buff:use', (payload, ack) => {
+    const id = sanitizeText(payload?.buff, 24);
+    const def = BUFF_DEFS[id] || BUFF_IDS.includes(id) ? BUFF_DEFS[id] : null;
+    if (!def) return ack?.({ ok: false, error: 'Ese poder no existe.' });
+    const room = rooms.get(socketRoom.get(socket.id));
+    const until = now() + def.duration * 1000;
+    if (!room) return ack?.({ ok: true, buff: id, until });
+    const p = room.players.get(socket.id);
+    if (!p) return ack?.({ ok: false, error: 'Entra en la taberna para compartir el poder.' });
+    const t = now();
+    if (t - (p.lastBuffAt || 0) < 1400) return ack?.({ ok: false, error: 'Espera un momento antes de otro bocado.' });
+    p.lastBuffAt = t;
+    p.buff = { id, until, source: sanitizeText(payload?.source, 30) };
+    io.to(room.code).emit('buff:set', {
+      playerId: p.id, playerName: p.name, buff: id, until, source: p.buff.source, ts: t,
+    });
+    broadcastRoom(room);
+    ack?.({ ok: true, buff: id, until });
+  });
+
+  /* ---- Pastelazos y tomatazos ------------------------------------- */
+  socket.on('throw:send', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'Entra en la taberna para lanzar cosas.' });
+    const from = room.players.get(socket.id);
+    const to = room.players.get(sanitizeText(payload?.to, 40));
+    const kind = THROW_DEFS[sanitizeText(payload?.kind, 12)] ? sanitizeText(payload?.kind, 12) : 'cake';
+    if (!from || !to) return ack?.({ ok: false, error: 'Ese jugador ya no está en la taberna.' });
+    if (from.id === to.id) return ack?.({ ok: false, error: 'No te lances cosas a ti mismo… o sí, pero no.' });
+    const t = now();
+    const cd = THROW_DEFS[kind].cooldown;
+    if (t - (from.lastThrowAt || 0) < cd) return ack?.({ ok: false, error: 'Aún estás recogiendo el último pastel.' });
+    from.lastThrowAt = t;
+    to.splat = { kind, fromId: from.id, fromName: from.name, ts: t };
+    io.to(room.code).emit('throw:land', {
+      fromId: from.id, fromName: from.name, toId: to.id, toName: to.name, kind, ts: t,
+    });
+    broadcastRoom(room);
+    ack?.({ ok: true });
+  });
+
+  /* ---- Piñata cooperativa ----------------------------------------- */
+  socket.on('pinata:hit', (_payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'Entra en la taberna para golpear la piñata.' });
+    const res = hitPinata(room, socket.id);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true, hp: res.hp });
+  });
+
+  socket.on('pinata:call', (_payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'Entra en la taberna primero.' });
+    if (room.pinata) return ack?.({ ok: false, error: 'La piñata ya está aquí.' });
+    const t = now();
+    if (t - (room.pinataCallAt || 0) < 60000) return ack?.({ ok: false, error: 'La taberna necesita un respiro antes de otra piñata.' });
+    room.pinataCallAt = t;
+    spawnPinata(room);
+    ack?.({ ok: true });
+  });
+
+  /* ---- Rockola ----------------------------------------------------- */
+  socket.on('jukebox:set', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'Entra en la taberna para cambiar la música.' });
+    const player = room.players.get(socket.id);
+    const res = changeJukebox(room, String(payload?.track || ''), player);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true, track: res.track });
+  });
+
+  socket.on('duel:queue', (_payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = joinDuelQueue(room, socket.id);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true, matched: !!res.matched, queued: !!res.queued });
+  });
+
+  socket.on('duel:bot', (_payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = duelPlayWithBot(room, socket.id);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
+  socket.on('race:bot', (_payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = racePlayWithBot(room, socket.id);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
+  socket.on('board:bot', (_payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = boardPlayWithBot(room, socket.id);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
   socket.on('invite:send', (payload, ack) => {
@@ -1315,17 +2269,8 @@ io.on('connection', (socket) => {
 
   socket.on('duel:press', () => {
     const room = rooms.get(socketRoom.get(socket.id));
-    const duel = room?.duel;
-    if (!duel || duel.finished) return;
-    const idx = duel.players.indexOf(socket.id);
-    if (idx < 0) return;
-    if (duel.phase === 'wait') {
-      const other = idx === 0 ? 1 : 0;
-      endDuelRound(room, duel, other, '¡Salida en falso! Punto para el rival.', { falseStart: true });
-    } else if (duel.phase === 'draw') {
-      const reaction = now() - duel.drawAt;
-      endDuelRound(room, duel, idx, `¡Desenvainado en ${reaction} ms!`, { reactionMs: reaction });
-    }
+    if (!room) return;
+    duelPress(room, socket.id);
   });
 
   socket.on('duel:leave', () => {
@@ -1400,6 +2345,16 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    const profileId = socketProfile.get(socket.id);
+    socketProfile.delete(socket.id);
+    if (profileId) {
+      const set = profileSockets.get(profileId);
+      set?.delete(socket.id);
+      if (set && !set.size) profileSockets.delete(profileId);
+      const p = profiles.get(profileId);
+      if (p) p.lastSeen = now();
+      emitFriendState(profileId);
+    }
     const code = socketRoom.get(socket.id);
     socketRoom.delete(socket.id);
     const room = rooms.get(code);
@@ -1407,11 +2362,29 @@ io.on('connection', (socket) => {
   });
 });
 
+function detachSocketRoom(socket) {
+  const code = socketRoom.get(socket.id);
+  if (!code) return null;
+  const room = rooms.get(code);
+  if (room) leaveRoom(room, socket.id, 'cambió de sala');
+  socketRoom.delete(socket.id);
+  socket.leave?.(code);
+  return code;
+}
+
 function leaveRoom(room, playerId, reason) {
   const player = room.players.get(playerId);
   if (!player) return;
   removeFromMinigames(room, playerId, reason);
+  if (room.duelQueue?.players?.includes(playerId)) {
+    room.duelQueue.players = room.duelQueue.players.filter((id) => id !== playerId);
+    if (!room.duelQueue.players.length) {
+      clearTimeout(room.duelQueue.timer);
+      room.duelQueue = null;
+    }
+  }
   room.players.delete(playerId);
+  profileSockets.get(player.profileId)?.delete(playerId);
   for (const [inviteId, inv] of room.invites) {
     if (inv.fromId === playerId || inv.toId === playerId) {
       clearTimeout(inv.timer);
@@ -1427,6 +2400,7 @@ function leaveRoom(room, playerId, reason) {
     if (room.board) clearBoardTimers(room.board);
     for (const inv of room.invites.values()) clearTimeout(inv.timer);
     room.invites.clear();
+    clearRoomTimers(room);
     rooms.delete(room.code);
     return;
   }
@@ -1443,7 +2417,8 @@ setInterval(() => {
 /* ------------------------------------------------------------------ *
  * HTTP
  * ------------------------------------------------------------------ */
-app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size, players: io.engine.clientsCount }));
+app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size, players: io.engine.clientsCount, profiles: profiles.size }));
+app.get('/api/ranking', (_req, res) => res.json({ ok: true, top: rankingList(10), total: profiles.size }));
 
 if (DEV) {
   const { createServer: createViteServer } = await import('vite');

@@ -58,6 +58,7 @@ Creado para este proyecto con la paleta de Sprout Lands:
 - Mesas redondas, mesa de cartas, barra de taberna, chimenea, fuego animado, candelabro, barriles, cajas, puesto de mercado, cartel, cuenco de mascota, pista de baile, alfombras, moneda, suelo de madera/piedra/tierra, tablones.
 - Recoloridos de los personajes base (Menta, Lavanda, Melocotón, Cielo, Rosa, Oro y Noche).
 - Diorama animado del menú e interfaz.
+- Piñata, tablón de ranking, rockola, cartas de perfil, pasteles/tomates voladores y demás efectos de la capa social, dibujados por código sin assets externos.
 
 ## Tipografías
 

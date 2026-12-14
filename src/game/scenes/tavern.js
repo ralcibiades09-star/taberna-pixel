@@ -4,6 +4,7 @@ import { sfx } from '../../core/audio.js';
 import { clamp, dist, lerp, rand } from '../../core/utils.js';
 import { buildRoomGround, drawWallPanels, drawBeams, makeCanvas } from '../terrain.js';
 import { TILE_UNITS } from '../../shared/constants.js';
+import { BUFF_DEFS, THROW_DEFS } from '../../shared/social.js';
 import { drawCharacter, drawPet, animFrame, nameTag, speechBubble, pixelShadow, drawSprite, drawGlow, drawCrown } from '../sprites.js';
 
 const T = TILE_UNITS;
@@ -31,6 +32,13 @@ export class TavernScene extends BaseScene {
     this.ambientTimer = 0;
     this.champion = room?.champion || null;
     this.smokeTimer = 0;
+    this.remoteBuffs = new Map();
+    this.throws = [];
+    this.splats = new Map();
+    this.pinata = room?.pinata || null;
+    this.pinataBounce = 0;
+    this.jukebox = room?.jukebox || 'tavern';
+    this.roomPublic = !!room?.public;
     this.buildTavern();
     this.syncRoom(this.room);
     this.app.ui.setChatUI(true);
@@ -136,6 +144,42 @@ export class TavernScene extends BaseScene {
     this.objects.push({ sprite: 'props/new/tree-birch.png', x: 62, y: 98, sortY: 98, shadowW: 18 });
     this.objects.push({ sprite: 'props/new/bush-0.png', x: 620, y: 360, sortY: 360, shadowW: 12 });
 
+    // Tablón del ranking global (interactivo)
+    this.rankingPos = { x: 392, y: 122 };
+    this.objects.push({
+      x: 392, y: 122, sortY: 122, shadowW: 34, shadowAlpha: 0.12,
+      draw: (ctx) => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#2b1d26';
+        ctx.fillRect(358, 64, 68, 58);
+        ctx.fillStyle = '#6b422b';
+        ctx.fillRect(361, 67, 62, 52);
+        ctx.fillStyle = '#8a5b3b';
+        ctx.fillRect(363, 69, 58, 48);
+        ctx.fillStyle = '#4a2d22';
+        for (let i = 0; i < 5; i++) ctx.fillRect(366, 74 + i * 8, 52, 1);
+        ctx.fillStyle = '#f2ce6b';
+        ctx.font = '8px "Jersey 10", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('TOP 10', 392, 79);
+        ctx.fillStyle = '#f3e9c6';
+        ctx.font = '6px "Jersey 10", sans-serif';
+        ['1  ★', '2  ★', '3  ★', '4  ·', '5  ·'].forEach((line, i) => ctx.fillText(line, 392, 90 + i * 6));
+        ctx.fillStyle = '#e6bd63';
+        ctx.fillRect(371, 62, 42, 2);
+        ctx.restore();
+      },
+    });
+
+    // Rockola interactiva
+    this.jukeboxPos = { x: 602, y: 332 };
+    this.objects.push({
+      x: 602, y: 332, sortY: 332, shadowW: 18,
+      draw: (ctx) => this.drawJukebox(ctx, 602, 332),
+    });
+    this.solids.push({ x: 592, y: 326, w: 20, h: 8 });
+
     // Puerta de salida al fondo
     this.objects.push({
       draw: (ctx) => {
@@ -186,8 +230,24 @@ export class TavernScene extends BaseScene {
       },
       {
         id: 'bar', x: 436, y: 158, radius: 44, priority: 3, icon: '♪',
-        label: 'Pedir una bebida en la barra', sub: 'Rufián sirve algo caliente y espumoso.',
-        action: () => this.orderDrink(),
+        label: 'Pedir algo en la barra', sub: 'Rufián sirve bebidas y comidas con poderes.',
+        action: () => this.app.ui.openBarMenu(this),
+      },
+      {
+        id: 'ranking', x: 392, y: 138, radius: 38, priority: 3, icon: '★',
+        label: 'Tablón del Ranking Global', sub: 'Top 10 de la taberna · toca para verlo.',
+        action: () => this.app.ui.openRanking(),
+      },
+      {
+        id: 'jukebox', x: 602, y: 335, radius: 34, priority: 3, icon: '♫',
+        label: 'Rockola de la taberna', sub: () => `Suena: ${this.app.ui.jukeboxName?.(this.jukebox) || 'Taberna de pueblo'}`,
+        action: () => this.app.ui.openJukebox(),
+      },
+      {
+        id: 'pinata', x: 356, y: 208, radius: 40, priority: 6, icon: '★', dynamic: true,
+        hidden: () => !this.pinata,
+        label: 'Golpear la piñata de monedas', sub: () => this.pinata ? `Entre todos · ${this.pinata.hp}/${this.pinata.maxHp} golpes` : 'Aparece cada pocos minutos.',
+        action: () => this.hitPinataLocal(),
       },
       {
         id: 'table-cards', x: 208, y: 276, radius: 38, priority: 4, icon: '⚔',
@@ -272,6 +332,9 @@ export class TavernScene extends BaseScene {
     this.room = room;
     this.ownId = this.app.net.youId;
     this.champion = room.champion || null;
+    this.roomPublic = !!room.public;
+    this.pinata = room.pinata || null;
+    if (room.jukebox) this.jukebox = room.jukebox;
     const seen = new Set();
     if (!this.syncedToMe) {
       const me = room.players?.find((p) => p.id === this.ownId);
@@ -290,9 +353,9 @@ export class TavernScene extends BaseScene {
       let r = this.remotes.get(p.id);
       if (!r) {
         r = {
-          id: p.id, name: p.name, char: p.char, petId: p.pet, petLevel: p.petLevel,
+          id: p.id, profileId: p.profileId || null, name: p.name, char: p.char, petId: p.pet, petLevel: p.petLevel,
           x: p.x, y: p.y, tx: p.x, ty: p.y, dir: p.dir, moving: p.moving,
-          animT: rand(0, 4), bubble: null,
+          animT: rand(0, 4), bubble: null, buff: p.buff || null,
           petX: p.x - 18, petY: p.y + 4, petDir: p.dir, petMoving: false, petAnim: rand(0, 4),
           lastSeen: performance.now(),
         };
@@ -306,20 +369,94 @@ export class TavernScene extends BaseScene {
         r.char = p.char;
         r.petId = p.pet;
         r.petLevel = p.petLevel;
+        r.profileId = p.profileId || null;
+        r.buff = p.buff || null;
         r.lastSeen = performance.now();
         if (p.bubble) {
           if (!r.bubble || r.bubble.ts !== p.bubble.ts) r.bubble = { text: p.bubble.text, ts: performance.now() / 1000 };
         }
       }
+      if (p.buff) this.remoteBuffs.set(p.id, p.buff);
+      else this.remoteBuffs.delete(p.id);
+      if (p.splat) {
+        const existing = this.splats.get(p.id);
+        if (!existing || existing.ts !== p.splat.ts) this.splats.set(p.id, { ...p.splat, ts: p.splat.ts });
+      }
     }
     for (const id of [...this.remotes.keys()]) {
-      if (!seen.has(id)) this.remotes.delete(id);
+      if (!seen.has(id)) {
+        this.remotes.delete(id);
+        this.remoteBuffs.delete(id);
+        this.splats.delete(id);
+      }
     }
-    this.app.ui.setRoom({ code: room.code, count: room.players?.length || 1, max: room.max || 8, hostId: room.hostId });
+    this.app.ui.setRoom({ code: room.code, count: room.players?.length || 1, max: room.max || 8, hostId: room.hostId, public: !!room.public });
     this.app.ui.refreshPlayersCount?.();
   }
 
+  applyBuff(playerId, buff, until) {
+    if (!playerId || !BUFF_DEFS[buff]) return;
+    this.remoteBuffs.set(playerId, { id: buff, until });
+    if (this.remotes.has(playerId)) this.remotes.get(playerId).buff = { id: buff, until };
+  }
+
+  onPinataSpawn(data) {
+    this.pinata = data ? { ...data } : null;
+    this.pinataBounce = 1;
+    if (data) this.particles.confetti(356, 170, 24);
+  }
+
+  onPinataHit(data) {
+    if (!this.pinata) return;
+    this.pinata.hp = data.hp;
+    this.pinataBounce = 1;
+    this.particles.coins(356, 186, 5);
+    this.particles.sparkle(356, 180, '#f2ce6b', 6);
+    sfx.tap?.();
+  }
+
+  onPinataBreak() {
+    this.pinata = null;
+    this.particles.confetti(356, 180, 70);
+    this.particles.coins(356, 190, 16);
+    this.particles.sparkle(356, 180, '#f2ce6b', 20);
+    sfx.pinata?.();
+  }
+
+  hitPinataLocal() {
+    if (!this.pinata) return;
+    this.app.net.pinataHit();
+    this.pinataBounce = 1;
+    this.particles.sparkle(356, 184, '#f2ce6b', 4);
+  }
+
+  onThrowLanded(data) {
+    if (!data) return;
+    const from = data.fromId === this.ownId ? this.player : this.remotes.get(data.fromId);
+    const to = data.toId === this.ownId ? this.player : this.remotes.get(data.toId);
+    const fx = from?.x ?? 356;
+    const fy = from?.y ?? 220;
+    const tx = to?.x ?? 356;
+    const ty = to?.y ?? 220;
+    this.throws.push({ kind: data.kind || 'cake', fx, fy, tx, ty, t: 0, dur: 0.62 });
+    this.splats.set(data.toId, { kind: data.kind, fromName: data.fromName, ts: Date.now() });
+    sfx.throw?.();
+    if (data.toId === this.ownId) sfx.splat?.();
+  }
+
+
+
   updateExtra(dt) {
+    this.pinataBounce = Math.max(0, this.pinataBounce - dt * 3.2);
+    for (const th of this.throws) th.t += dt;
+    this.throws = this.throws.filter((th) => th.t < th.dur + 0.25);
+    const nowTs = Date.now();
+    for (const [id, splat] of this.splats) {
+      if (nowTs - splat.ts > 4200) this.splats.delete(id);
+    }
+    for (const [id, buff] of this.remoteBuffs) {
+      if (!buff || buff.until <= nowTs) this.remoteBuffs.delete(id);
+    }
     for (const r of this.remotes.values()) {
       const k = Math.min(1, dt * 12);
       const dx = r.tx - r.x;
@@ -348,6 +485,16 @@ export class TavernScene extends BaseScene {
       } else {
         r.petMoving = false;
         r.petDir = (r.dir === 'left' || r.dir === 'right') ? r.dir : (r.petDir || 'right');
+      }
+      const rbuff = this.remoteBuffs.get(r.id);
+      if (rbuff) {
+        if (rbuff.id === 'turbo' && (moving || r.moving) && Math.random() < dt * 16) {
+          this.particles.fire(r.x - (r.dir === 'left' ? -6 : 6), r.y - 8, 1);
+        } else if (rbuff.id === 'drunk' && Math.random() < dt * 4) {
+          this.particles.bubble(r.x + rand(-6, 6), r.y - 20, 1);
+        } else if (rbuff.id === 'lucky' && Math.random() < dt * 6) {
+          this.particles.sparkle(r.x + rand(-10, 10), r.y - rand(6, 26), '#f2ce6b', 1);
+        }
       }
     }
     // red
@@ -395,15 +542,23 @@ export class TavernScene extends BaseScene {
         y: r.y,
         draw: (ctx) => {
           const def = this.assets.character(r.char);
+          const buff = this.remoteBuffs.get(r.id);
+          const bdef = buff ? BUFF_DEFS[buff.id] : null;
+          const scale = bdef?.scale || 1;
+          if (bdef?.aura) drawGlow(ctx, r.x, r.y - 14 * scale, 26, '255,214,106', 0.32, this.time);
+          if (bdef?.id === 'turbo') drawGlow(ctx, r.x, r.y - 10, 20, '240,138,60', 0.24, this.time);
           drawCharacter(ctx, this.assets, def, Math.round(r.x), Math.round(r.y), r.dir, animFrame(r.animT, 9), {
             moving: r.moving,
             bob: r.moving ? 0 : Math.sin(this.time * 2 + r.x) * 0.4,
+            scale,
           });
-          nameTag(ctx, r.name, r.x, r.y - 40, '#f3e9c6', this.bubbleBounds());
-          if (this.champion?.id === r.id) drawCrown(ctx, r.x, r.y - 56, this.time, 1);
+          nameTag(ctx, r.name, r.x, r.y - 40 - (scale - 1) * 16, '#f3e9c6', this.bubbleBounds());
+          if (this.champion?.id === r.id) drawCrown(ctx, r.x, r.y - 56 - (scale - 1) * 16, this.time, 1);
+          const splat = this.splats.get(r.id);
+          if (splat) this.drawSplat(ctx, r.x, r.y - 42 - (scale - 1) * 16, splat);
           if (r.bubble) {
             const age = performance.now() / 1000 - r.bubble.ts;
-            if (age < 7) speechBubble(ctx, r.bubble.text, r.x, r.y - 44, 26, this.bubbleBounds());
+            if (age < 7) speechBubble(ctx, r.bubble.text, r.x, r.y - 44 - (scale - 1) * 16, 26, this.bubbleBounds());
             else r.bubble = null;
           }
         },
@@ -412,18 +567,27 @@ export class TavernScene extends BaseScene {
       list.push({
         y: r.petY,
         draw: (ctx) => {
+          const buff = this.remoteBuffs.get(r.id);
+          const scale = buff ? BUFF_DEFS[buff.id]?.scale || 1 : 1;
           drawPet(ctx, this.assets, petDef, Math.round(r.petX), Math.round(r.petY), r.petDir, animFrame(r.petAnim, r.petMoving ? 9 : 4), {
             moving: r.petMoving,
             bob: r.petMoving ? 0 : Math.sin(this.time * 2.2 + r.petX) * 0.5,
+            scale,
           });
           if (r.petLevel > 1) {
             ctx.save();
             ctx.globalAlpha = 0.8;
             ctx.fillStyle = '#f2ce6b';
-            ctx.fillRect(Math.round(r.petX) - 1, Math.round(r.petY) - 28, 3, 2);
+            ctx.fillRect(Math.round(r.petX) - 1, Math.round(r.petY) - 28 * scale, 3, 2);
             ctx.restore();
           }
         },
+      });
+    }
+    if (this.pinata) {
+      list.push({
+        y: 196,
+        draw: (ctx) => this.drawPinata(ctx, 356, 196, this.pinata, this.pinataBounce, this.time),
       });
     }
     if (this.bartender) {
@@ -441,9 +605,136 @@ export class TavernScene extends BaseScene {
 
   drawPlayer(ctx) {
     super.drawPlayer(ctx);
+    const scale = Save.buffScale();
     if (this.champion?.id === this.ownId) {
-      drawCrown(ctx, this.player.x, this.player.y - 56, this.time, 1);
+      drawCrown(ctx, this.player.x, this.player.y - 56 - (scale - 1) * 16, this.time, 1);
     }
+    const splat = this.splats.get(this.ownId);
+    if (splat) this.drawSplat(ctx, this.player.x, this.player.y - 48 - (scale - 1) * 16, splat);
+  }
+
+  drawSplat(ctx, x, y, splat) {
+    const def = THROW_DEFS[splat.kind] || THROW_DEFS.cake;
+    const age = (Date.now() - (splat.ts || 0)) / 1000;
+    const alpha = Math.max(0, 1 - age / 4.2);
+    const bob = Math.round(Math.sin(this.time * 3 + x) * 1.2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = def.color;
+    ctx.fillRect(Math.round(x - 5), Math.round(y + bob), 10, 4);
+    ctx.fillStyle = def.splat;
+    ctx.fillRect(Math.round(x - 3), Math.round(y + 1 + bob), 5, 2);
+    ctx.fillRect(Math.round(x - 1), Math.round(y + 4 + bob), 3, 2);
+    ctx.fillStyle = '#fff3c9';
+    ctx.fillRect(Math.round(x - 4), Math.round(y + bob), 2, 1);
+    ctx.restore();
+  }
+
+  drawPinata(ctx, x, y, pinata, bounce, t) {
+    const swing = Math.sin(t * 1.8) * 3 + bounce * Math.sin(t * 26) * 5;
+    const cx = Math.round(x + swing);
+    const cy = Math.round(y + bounce * 2);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    // cuerda
+    ctx.strokeStyle = '#c9a27a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(356, 48);
+    ctx.lineTo(cx, cy - 18);
+    ctx.stroke();
+    // cuerpo del burrito piñata
+    ctx.fillStyle = '#1b1424';
+    ctx.fillRect(cx - 16, cy - 15, 32, 20);
+    ctx.fillStyle = '#c15160';
+    ctx.fillRect(cx - 14, cy - 16, 28, 19);
+    ctx.fillStyle = '#e97d8c';
+    ctx.fillRect(cx - 14, cy - 16, 28, 3);
+    ctx.fillStyle = '#f2ce6b';
+    for (let i = 0; i < 5; i++) {
+      ctx.fillRect(cx - 12 + i * 6, cy - 9, 3, 3);
+      ctx.fillRect(cx - 9 + i * 6, cy - 2, 3, 3);
+    }
+    // cabeza y orejas
+    ctx.fillStyle = '#c15160';
+    ctx.fillRect(cx + 13, cy - 13, 9, 12);
+    ctx.fillRect(cx + 14, cy - 20, 3, 8);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillRect(cx + 18, cy - 9, 3, 3);
+    // patas
+    ctx.fillStyle = '#8f2f3f';
+    ctx.fillRect(cx - 11, cy + 4, 4, 7);
+    ctx.fillRect(cx + 7, cy + 4, 4, 7);
+    // rabo con borlas
+    ctx.strokeStyle = '#f2ce6b';
+    ctx.beginPath();
+    ctx.moveTo(cx - 14, cy - 10);
+    ctx.lineTo(cx - 22, cy - 18);
+    ctx.stroke();
+    ctx.fillStyle = '#7fbfb0';
+    ctx.fillRect(cx - 24, cy - 20, 3, 3);
+    ctx.fillStyle = '#e4556f';
+    ctx.fillRect(cx - 22, cy - 24, 3, 3);
+    // vida
+    const pct = Math.max(0, pinata.hp / Math.max(1, pinata.maxHp));
+    ctx.fillStyle = '#1b1424';
+    ctx.fillRect(cx - 18, cy - 30, 36, 5);
+    ctx.fillStyle = pct > 0.5 ? '#a8c48a' : pct > 0.25 ? '#f2ce6b' : '#e4556f';
+    ctx.fillRect(cx - 17, cy - 29, Math.round(34 * pct), 3);
+    ctx.fillStyle = '#f3e9c6';
+    ctx.font = '7px "Jersey 10", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`PIÑATA · ${pinata.hp}/${pinata.maxHp}`, cx, cy - 34);
+    ctx.restore();
+  }
+
+  drawJukebox(ctx, x, y) {
+    const playing = this.jukebox !== 'tavern';
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#1b1424';
+    ctx.fillRect(x - 13, y - 34, 26, 36);
+    ctx.fillStyle = '#6b422b';
+    ctx.fillRect(x - 12, y - 33, 24, 34);
+    ctx.fillStyle = '#8a5b3b';
+    ctx.fillRect(x - 10, y - 31, 20, 10);
+    const glow = playing ? 1 : 0.45;
+    ctx.fillStyle = `rgba(242,206,107,${glow})`;
+    ctx.fillRect(x - 8, y - 29, 16, 6);
+    ctx.fillStyle = '#3a2832';
+    ctx.fillRect(x - 8, y - 18, 16, 10);
+    ctx.fillStyle = playing ? '#7fbfb0' : '#c9b48e';
+    for (let i = 0; i < 3; i++) ctx.fillRect(x - 6 + i * 5, y - 16, 3, 2);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillRect(x - 2, y - 34, 4, 2);
+    ctx.fillStyle = '#e6bd63';
+    ctx.font = '6px "Jersey 10", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(playing ? '♪ ON' : 'ROCKOLA', x, y + 5);
+    ctx.restore();
+  }
+
+  drawThrows(ctx) {
+    for (const th of this.throws) {
+      const p = Math.min(1, th.t / th.dur);
+      const x = th.fx + (th.tx - th.fx) * p;
+      const y = th.fy - 18 + (th.ty - th.fy) * p - Math.sin(p * Math.PI) * 48;
+      const def = THROW_DEFS[th.kind] || THROW_DEFS.cake;
+      ctx.save();
+      ctx.fillStyle = def.color;
+      ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5);
+      ctx.fillStyle = def.splat;
+      ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = '#f3e9c6';
+      ctx.fillRect(Math.round(x) - 4, Math.round(y) + 2, 2, 1);
+      ctx.restore();
+    }
+  }
+
+  drawThrowsOverlay(ctx) {
+    this.drawThrows(ctx);
+    if (this.splats.get('you')) this.drawSplat(ctx, this.player.x, this.player.y - 50, this.splats.get('you'));
   }
 
   emoteTargets() {
@@ -484,6 +775,11 @@ export class TavernScene extends BaseScene {
     ctx.restore();
   }
 
+  drawOverlays(ctx) {
+    super.drawOverlays(ctx);
+    this.drawThrows(ctx);
+  }
+
   drawForeground(ctx) {
     // letreros flotantes de los minijuegos
     ctx.save();
@@ -509,6 +805,10 @@ export class TavernScene extends BaseScene {
     ctx.fillRect(116, 324, 74, 12);
     ctx.fillStyle = '#f2ce6b';
     ctx.fillText('BLACKJACK', 153, 333);
+    ctx.fillStyle = 'rgba(23,18,30,0.86)';
+    ctx.fillRect(366, 42, 52, 11);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillText('RANKING', 392, 50);
     ctx.restore();
     // fuego
     const fire = this.assets.img(`props/fire-${Math.floor(this.time * 9) % 6}.png`);
@@ -604,7 +904,15 @@ export class TavernScene extends BaseScene {
       if (d < bd) { bd = d; hit = r; }
     }
     if (hit) {
-      this.app.ui.openPlayerActions(this, hit);
+      this.app.ui.openProfileCard({
+        id: hit.profileId || null,
+        name: hit.name,
+        char: hit.char,
+        pet: hit.petId,
+        petLevel: hit.petLevel,
+        remoteId: hit.id,
+        online: true,
+      });
       return true;
     }
     return false;

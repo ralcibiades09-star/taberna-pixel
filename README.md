@@ -3,6 +3,15 @@
 **Sala de juegos social multijugador en tiempo real con estética HD Pixel Art.**
 Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minijuegos en vivo. PC y móvil. Lista para Render.
 
+## Novedades · taberna pública, perfiles, amigos, buffs y fiesta
+
+- **Multijugador total + Taberna Pública:** los seis juegos (Carrera de Mascotas, Duelo de Reflejos, El Impostor, Conecta 4 Rápido, Piedra/Papel/Tijera/Hechizo y Blackjack) tienen cola abierta, invitación directa y **bot de reserva a los 10 segundos** si nadie se sienta. El botón **Taberna Pública** hace matchmaking automático junto a la sala privada de 4 letras.
+- **Perfiles públicos `#TP-XXXX`:** ID persistente, nombre, título, bio, personaje, mascota y estadísticas reales (victorias, partidas, nivel y monedas). La **Carta de Perfil** pixel art se abre tocando a cualquier jugador o desde el menú.
+- **Amigos y ranking:** búsqueda por `#TP-XXXX` o nombre, solicitudes con aceptar/rechazar, lista de amigos en línea con **Unirse / Invitar a jugar / Visitar su Isla** y regalo diario de 20 monedas. El **Ranking Global Top 10** vive en un tablón interactivo dentro de la taberna.
+- **Comidas con poderes sincronizados (20–45 s):** café/picante → turbo con estela de fuego; pastel/carne → gigante y x2 monedas al limpiar; leche/fruta → mini; bebida de taberna → mareado con burbujas; comida dorada → aura de suerte x2. Funcionan desde la despensa y desde la barra, y toda la sala ve el efecto.
+- **Eventos de sala:** pastelazos y tomatazos con trayectoria y mancha, **piñata cooperativa** de monedas cada pocos minutos en el centro, y **rockola** con cuatro canciones que cambian la música para todos.
+- **Verificación de dos usuarios en paralelo:** perfiles, amistad, ranking, buffs compartidos, piñata, rockola, pastelazos, matchmaking público y bot de mesa, todo a ~60 FPS y sin errores de consola.
+
 ## Novedades · mundo HD 64×64, colisiones y limpieza
 
 - **Texturas HD de 64×64:** tiles, muebles, árboles, mascotas y personajes se generan a 4× con bisel, sombreado de contacto, grano de material y contornos nítidos. `TILE_SIZE = 64` y `imageSmoothingEnabled = false` en isla, cabaña y taberna. El agua es procedural y sin costuras; el césped usa variantes espejadas para evitar la repetición.
@@ -29,24 +38,27 @@ Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minij
 - Tu personaje camina con su mascota. La mascota te sigue, se sienta, recibe caricias y comida, y sube de nivel con un bonus de velocidad para las carreras.
 - Huerto de 4 parcelas ampliable hasta 8. Siembra, espera, cosecha monedas. Las parcelas bloqueadas se ven atadas con cuerdas.
 - Tienda con muebles clásicos y del nuevo pack de interiores (calderos, pociones, cristales, libreros, mesas, alfombras, antorchas, faroles y árboles), además de 6 mejoras permanentes.
-- 64 comidas y bebidas de FreePixelFood: se compran en la pestaña «Comida» y alimentan a la mascota con corazones extra para subir de nivel más rápido.
+- 64 comidas y bebidas de FreePixelFood: se compran en la pestaña «Comida» y alimentan a la mascota con corazones extra. Muchas activan **buffs de poder** (turbo, gigante, mini, mareado o suerte) que se comparten en la taberna.
 - Coloca muebles comprados en la isla o en la cabaña, recógelos y vuelve a colocarlos. El inventario y las mejoras se guardan en `localStorage`.
+- **Carta de perfil y amigos:** tu personaje tiene ID `#TP-XXXX`, título, bio y estadísticas. Desde el menú puedes abrir tu carta, buscar amigos por ID y ver el ranking global.
 - Iluminación cálida dinámica, sombras proyectadas, polvo dorado, luciérnagas, hojas cayendo y polvo de pasos con `imageSmoothingEnabled = false`.
 - La cabaña tiene cama, mesa, sillas, chimenea, reloj, plantas y cofre. Se entra y se sale por la puerta.
 
 ### Zona 2 · La Taberna Central (hub multijugador)
 
-- Salas privadas de **4 letras**. Comparte el código y entran hasta 8 jugadores con sus mascotas.
-- Sincronización en vivo de posición, dirección, animación, personaje y mascota. Otros jugadores ven tu nombre y tu burbuja de chat.
+- **Taberna Pública** con matchmaking automático o **sala privada de 4 letras**. Hasta 8 jugadores con sus mascotas.
+- Sincronización en vivo de posición, dirección, animación, personaje, mascota, buffs, en línea, manchas de pastel y eventos de sala.
 - Chat con burbujas sobre la cabeza, registro de conversación y frases rápidas.
-- Invitaciones directas tocando a otro jugador o desde la lista de gente: duelo o carrera.
+- Invitaciones directas tocando a otro jugador o desde la lista de gente: duelo o carrera. Si nadie entra en 10 s, un bot ocupa la mesa.
 - **Carrera de Mascotas** (2–8 jugadores): lobby con listos, cuenta atrás, pista, toques para correr, clasificación y monedas. Las mascotas miran siempre hacia la meta.
-- **Duelo de Reflejos / Desenfunde** (2 jugadores, mejor de 3): señal secreta, reacción, salidas en falso y marcador en vivo.
+- **Duelo de Reflejos / Desenfunde** (2 jugadores, mejor de 3): señal secreta, reacción, salidas en falso y marcador en vivo. Cola abierta y bot de reserva.
 - **Conecta 4 Rápido** (2 jugadores): turnos de 20 segundos, tablero compartido y apuesta opcional.
 - **Piedra, Papel, Tijera o Hechizo** (2 jugadores): cartas ilustradas al mejor de 3, con hechizo que vence a piedra y tijera, y papel que lo absorbe.
 - **Blackjack / 21 del Tabernero** (1–6 jugadores): todos contra Rufián, con pedir carta, plantarse y pagos según la apuesta.
 - **El Impostor de la Taberna** (3–12 jugadores): categorías variadas, palabra secreta, pistas por turno y votación para mandar a alguien al calabozo.
-- Barra con Rufián, chimenea, mesas de juego, pista central y cartel de carreras. Todos los minijuegos son server-authoritative y aceptan apuestas opcionales de monedas.
+- **Barra con Rufián:** carta de comidas y bebidas con poderes (café, picante, pastel, carne, leche, fruta, bebida de taberna y comida dorada).
+- **Eventos:** piñata cooperativa, pastelazos/tomatazos y rockola con cuatro canciones. El tablón del Ranking Global Top 10 y la Carta de Perfil se abren tocando el mundo.
+- Todos los minijuegos son server-authoritative, aceptan apuestas opcionales y calculan recompensas y victorias reales para el ranking.
 
 ## Controles
 
@@ -158,17 +170,19 @@ Después, `scripts/build-hd-assets.mjs` guarda una copia del arte base en `.asse
 │   │   ├── particles.js
 │   │   └── scenes/island.js, tavern.js
 │   ├── shared/constants.js   # constantes compartidas con el servidor
+│   ├── shared/social.js      # buffs, carta de barra, rockola y lanzamientos
 │   └── ui/                   # UI, diorama de menú, minijuegos
+├── data/                     # perfiles, amigos y ranking (generado, en .gitignore)
 └── dist/                     # generado por npm run build
 ```
 
 ## Multijugador: eventos principales
 
-Cliente → servidor: `room:create`, `room:join`, `room:leave`, `room:move`, `room:chat`, `invite:send`, `invite:respond`, `race:join`, `race:ready`, `race:start`, `race:tap`, `race:leave`, `duel:press`, `duel:leave`.
+Cliente → servidor: `profile:register`, `profile:sync`, `profile:get`, `friend:request`, `friend:respond`, `friend:search`, `friend:gift`, `ranking:get`, `room:create`, `room:public`, `room:join`, `room:leave`, `room:move`, `room:chat`, `invite:send`, `invite:respond`, `race:join`, `race:ready`, `race:start`, `race:tap`, `race:leave`, `race:bot`, `duel:press`, `duel:leave`, `duel:queue`, `duel:bot`, `board:join`, `board:start`, `board:bot`, `buff:use`, `throw:send`, `pinata:hit`, `pinata:call`, `jukebox:set`.
 
-Servidor → cliente: `room:entered`, `room:state`, `room:chat`, `room:notice`, `room:error`, `invite:new`, `invite:sent`, `invite:declined`, `invite:expired`, `race:state`, `duel:state`.
+Servidor → cliente: `profile:me`, `friend:state`, `friend:request`, `friend:accepted`, `gift:received`, `ranking:update`, `room:entered`, `room:state`, `room:chat`, `room:notice`, `room:error`, `invite:new`, `invite:sent`, `invite:declined`, `invite:expired`, `race:state`, `duel:state`, `board:state`, `buff:set`, `throw:land`, `pinata:spawn`, `pinata:hit`, `pinata:break`, `jukebox:set`.
 
-El servidor valida límites, sanea texto, limita la tasa de chat y taps, expulsa a los jugadores al desconectarse, transfiere el anfitrión y limpia salas y timers. Los minijuegos se resuelven en el servidor (progreso de carrera, señales, reacciones y marcadores).
+El servidor valida límites, sanea texto, limita la tasa de chat, taps, buffs y lanzamientos, expulsa a los jugadores al desconectarse, transfiere el anfitrión y limpia salas y timers. Los perfiles, amigos y ranking se guardan en `data/profiles.json` (`TP_DATA_DIR` permite usar otra carpeta). Los minijuegos se resuelven en el servidor (progreso de carrera, señales, reacciones, turnos, bots y marcadores).
 
 ## Despliegue en Render
 
@@ -199,6 +213,8 @@ La suite levanta su propio servidor, abre Chromium y comprueba:
 - cosecha, compra de mejora y mueble, inventario de mejoras, subida de nivel de mascota, compra de comida y alimentación con corazones, colocación de muebles clásicos y nuevos;
 - sala privada de 4 letras, segundo jugador, sincronización de movimiento, chat con burbuja y clic sobre un jugador;
 - duelo de reflejos, carrera de mascotas, Conecta 4, RPS Hechizo, Blackjack e Impostor completos, con apuestas y recompensas;
+- **dos usuarios en paralelo:** carta de perfil `#TP-XXXX`, título y bio editables, solicitud de amistad por ID, amigos en línea, ranking global con victorias reales, buffs compartidos, piñata cooperativa, rockola y pastelazos;
+- **Taberna Pública** con matchmaking y una mesa de Conecta 4 que se cubre automáticamente con un bot a los 10 segundos;
 - móvil: menú sin desbordes, joystick funcional, limpieza tocando la pantalla, colisión con árboles, taberna a zoom 3, chat, multijugador, un juego de mesa a 60 FPS y dirección del personaje;
 - ausencia de errores de consola y capturas en `scripts/verify-shots/`.
 

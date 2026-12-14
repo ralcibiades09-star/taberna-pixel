@@ -211,7 +211,9 @@ export class HomeScene extends BaseScene {
   }
 
   /** Agua + césped + caminos dibujados con texturas de 64 px, sólo en la
-   *  ventana visible para mantener 60 FPS y un uso de memoria contenido. */
+   *  ventana visible para mantener 60 FPS y un uso de memoria contenido.
+   *  El terreno se cachea en un lienzo de la ventana: al estar quieto sólo
+   *  se pinta una vez y luego se estampa. */
   drawTerrain(ctx) {
     if (this.area !== 'island') {
       if (this.ground) {
@@ -220,6 +222,33 @@ export class HomeScene extends BaseScene {
       }
       return;
     }
+    const camX = Math.round(this.camera.x);
+    const camY = Math.round(this.camera.y);
+    const cw = Math.max(1, Math.ceil(this.view.w) + 2 * T);
+    const ch = Math.max(1, Math.ceil(this.view.h) + 2 * T);
+    const frame = Math.floor(this.time / 0.5) % 4;
+    const key = `${camX},${camY},${cw}x${ch},${frame}`;
+    if (!this._terrainCache) this._terrainCache = { key: '', canvas: null, ctx: null };
+    const cache = this._terrainCache;
+    if (cache.key !== key || !cache.canvas) {
+      if (!cache.canvas || cache.canvas.width !== cw || cache.canvas.height !== ch) {
+        cache.canvas = document.createElement('canvas');
+        cache.canvas.width = cw;
+        cache.canvas.height = ch;
+        cache.ctx = cache.canvas.getContext('2d');
+      }
+      const g = cache.ctx;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, cw, ch);
+      g.imageSmoothingEnabled = false;
+      this.paintTerrain(g, camX, camY, cw, ch, frame);
+      cache.key = key;
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cache.canvas, camX, camY);
+  }
+
+  paintTerrain(ctx, camX, camY, viewW, viewH, frame) {
     const water = this.assets.img('tiles/water.png');
     const grass = this.assets.img('tiles/grass.png');
     const path0 = this.assets.img('tiles/path-0.png');
@@ -227,20 +256,19 @@ export class HomeScene extends BaseScene {
     const soil = this.assets.img('tiles/soil.png');
     const tw = Math.ceil(this.w / T);
     const th = Math.ceil(this.h / T);
-    const tx0 = Math.max(0, Math.floor(this.camera.x / T) - 1);
-    const ty0 = Math.max(0, Math.floor(this.camera.y / T) - 1);
-    const tx1 = Math.min(tw - 1, Math.ceil((this.camera.x + this.view.w) / T) + 1);
-    const ty1 = Math.min(th - 1, Math.ceil((this.camera.y + this.view.h) / T) + 1);
+    const tx0 = Math.max(0, Math.floor(camX / T) - 1);
+    const ty0 = Math.max(0, Math.floor(camY / T) - 1);
+    const tx1 = Math.min(tw - 1, Math.ceil((camX + viewW) / T) + 1);
+    const ty1 = Math.min(th - 1, Math.ceil((camY + viewH) / T) + 1);
     ctx.imageSmoothingEnabled = false;
     // agua animada
     if (water) {
-      const frame = Math.floor(this.time / 0.5) % 4;
       const sx = frame * TILE_SIZE;
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
           // el agua sólo se ve en la costa: no la dibujes bajo tierra firme
           if (this.landAt(tx, ty) && this.landAt(tx - 1, ty) && this.landAt(tx + 1, ty) && this.landAt(tx, ty - 1) && this.landAt(tx, ty + 1)) continue;
-          ctx.drawImage(water, sx, 0, TILE_SIZE, TILE_SIZE, tx * T, ty * T, T, T);
+          ctx.drawImage(water, sx, 0, TILE_SIZE, TILE_SIZE, tx * T - camX, ty * T - camY, T, T);
         }
       }
     }
@@ -253,22 +281,24 @@ export class HomeScene extends BaseScene {
           const s = this.landAt(tx, ty + 1);
           const e = this.landAt(tx + 1, ty);
           const wst = this.landAt(tx - 1, ty);
+          const dx = tx * T - camX;
+          const dy = ty * T - camY;
           if (n && s && e && wst) {
             // Variantes espejadas para romper la repetición del tile interior.
             const variants = this.grassTileVariants();
             const idx = Math.abs((tx * 73856093) ^ (ty * 19349663)) % variants.length;
-            ctx.drawImage(variants[idx], tx * T, ty * T, T, T);
+            ctx.drawImage(variants[idx], dx, dy, T, T);
           } else {
             const col = !wst ? 0 : !e ? 2 : 1;
             const row = !n ? 0 : !s ? 2 : 1;
-            ctx.drawImage(grass, col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE, tx * T, ty * T, T, T);
+            ctx.drawImage(grass, col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE, dx, dy, T, T);
           }
         }
         if (this.pathAt(tx, ty)) {
           const img = ((tx + ty) % 2 === 0) ? path0 : path1;
-          if (img) ctx.drawImage(img, 0, 0, TILE_SIZE, TILE_SIZE, tx * T, ty * T, T, T);
+          if (img) ctx.drawImage(img, 0, 0, TILE_SIZE, TILE_SIZE, tx * T - camX, ty * T - camY, T, T);
         } else if (this.isSoil?.(tx, ty) && soil) {
-          ctx.drawImage(soil, 0, 0, TILE_SIZE, TILE_SIZE, tx * T, ty * T, T, T);
+          ctx.drawImage(soil, 0, 0, TILE_SIZE, TILE_SIZE, tx * T - camX, ty * T - camY, T, T);
         }
       }
     }
@@ -549,28 +579,28 @@ export class HomeScene extends BaseScene {
   addIslandInteractions() {
     this.baseInteractables = [
       {
-        id: 'cabin', x: 368, y: 214, radius: 30, priority: 3, icon: '⌂',
+        id: 'cabin', x: 368, y: 214, radius: 30, priority: 12, icon: '⌂',
         label: 'Entrar en tu cabaña', sub: 'La puerta está entreabierta.',
         action: () => this.enterCabin(),
       },
       {
-        id: 'shop', x: 216, y: 246, radius: 34, priority: 2, icon: '▣',
+        id: 'shop', x: 216, y: 246, radius: 34, priority: 20, icon: '▣',
         label: 'Hablar con la mercader', sub: 'Muebles, mejoras y semillas.',
         action: () => this.app.ui.openShop(this),
       },
       {
-        id: 'chest', x: 302, y: 238, radius: 26, priority: 2, icon: '◈',
+        id: 'chest', x: 302, y: 238, radius: 26, priority: 12, icon: '◈',
         label: () => Save.chestReady() ? 'Abrir el cofre diario' : 'Cofre vacío',
         sub: () => Save.chestReady() ? 'Hay monedas esperando.' : `Se recarga en ${Math.ceil(Save.chestRemaining() / 1000)} s.`,
         action: () => this.claimChest(),
       },
       {
-        id: 'coop', x: 520, y: 244, radius: 30, priority: 2, icon: '✦',
+        id: 'coop', x: 520, y: 244, radius: 30, priority: 11, icon: '✦',
         label: 'Revisar el gallinero', sub: 'Las gallinas cacarean bajito.',
         action: () => this.collectEggs(),
       },
       {
-        id: 'sign', x: 420, y: 430, radius: 28, priority: 2, icon: '➜',
+        id: 'sign', x: 420, y: 430, radius: 28, priority: 9, icon: '➜',
         label: 'Leer el cartel', sub: '«La Taberna Central · abierta hasta tarde»',
         action: () => this.app.ui.openTavernDialog(),
       },
@@ -587,7 +617,7 @@ export class HomeScene extends BaseScene {
       const x = GARDEN.plotX[col];
       const y = GARDEN.plotY[row];
       this.baseInteractables.push({
-        id: `plot-${slot}`, x, y: y + 2, radius: 25, priority: 4, icon: '✿',
+        id: `plot-${slot}`, x, y: y + 2, radius: 25, priority: 10, icon: '✿',
         label: () => slot < this.plotCount() ? this.plotLabel(slot) : 'Parcela bloqueada',
         sub: () => slot < this.plotCount() ? this.plotSub(slot) : 'Compra «Parcela de cultivo» en la tienda para ampliar el huerto.',
         enabled: () => slot < this.plotCount(),
@@ -685,6 +715,14 @@ export class HomeScene extends BaseScene {
       this.particles.dust(GARDEN.plotX[slot % 4], GARDEN.plotY[Math.floor(slot / 4)]);
       sfx.error();
       return;
+    }
+    const coinMult = Save.buffCoinMult();
+    if (coinMult > 1) {
+      const bonus = Math.round(res.coins * (coinMult - 1));
+      if (bonus > 0) {
+        Save.addCoins(bonus);
+        res.coins += bonus;
+      }
     }
     this.particles.coins(GARDEN.plotX[slot % 4], GARDEN.plotY[Math.floor(slot / 4)] - 8, 7);
     this.particles.float(GARDEN.plotX[slot % 4], GARDEN.plotY[Math.floor(slot / 4)] - 22, `+${res.coins}`, '#f2ce6b');

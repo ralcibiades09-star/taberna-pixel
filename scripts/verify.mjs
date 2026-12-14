@@ -58,9 +58,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function ensureServer() {
   if (process.env.VERIFY_URL) return;
+  const dataDir = process.env.TP_DATA_DIR || path.join('/tmp/opencode', `taberna-verify-${process.pid}-${Date.now()}`);
+  fs.mkdirSync(dataDir, { recursive: true });
   serverProcess = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production' },
+    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production', TP_DATA_DIR: dataDir },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -487,6 +489,7 @@ async function main() {
     const D = await makeUser(browser, { name: 'Tilo', char: 'cielo', pet: 'cat-black-0' });
     contexts.push(D.context);
     let roomCode = '';
+    let cProfileId = '';
     await step('se abre y comparte una sala privada', async () => {
       await C.page.click('#open-tavern');
       await C.page.waitForTimeout(200);
@@ -582,7 +585,7 @@ async function main() {
       assert.ok(remoteEmotes.includes('fire'), 'El emote no llegó al otro jugador');
       await shot(D.page, '13b-emotes');
     });
-    await step('tocar a otro jugador abre la invitación directa', async () => {
+    await step('tocar a otro jugador abre su carta de perfil', async () => {
       if (await C.page.evaluate(() => window.__taberna.app.ui.chatOpen)) {
         await C.page.evaluate(() => window.__taberna.app.ui.toggleChat(false));
       }
@@ -593,8 +596,11 @@ async function main() {
         return sc.worldToScreen(r.x, r.y - 12);
       });
       await C.page.locator('#game-canvas').click({ position: { x: pos.x * 1440, y: pos.y * 900 } });
-      await C.page.waitForTimeout(450);
-      assert.ok((await C.page.locator('.modal-title').innerText()).includes('Invitar a jugar'));
+      await C.page.waitForTimeout(600);
+      assert.ok((await C.page.locator('.modal-title').innerText()).includes('Perfil público'));
+      assert.equal(await C.page.locator('.profile-card').count(), 1);
+      assert.match(await C.page.locator('.pc-id').innerText(), /^#TP-[A-Z0-9]{4}$/);
+      await shot(C.page, '13c-carta-perfil');
       await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
     });
     await step('el duelo de reflejos se juega completo y da monedas', async () => {
@@ -830,6 +836,118 @@ async function main() {
       await C.page.waitForTimeout(500);
       await E.context.close();
     });
+    await step('la carta de perfil muestra ID, título y bio editables', async () => {
+      const cId = await C.page.evaluate(() => window.__taberna.profileId);
+      cProfileId = cId;
+      const dId = await D.page.evaluate(() => window.__taberna.profileId);
+      assert.match(cId, /^#TP-[A-Z0-9]{4}$/);
+      assert.match(dId, /^#TP-[A-Z0-9]{4}$/);
+      assert.notEqual(cId, dId);
+      await C.page.evaluate(() => window.__taberna.openProfileCard());
+      await C.page.waitForTimeout(350);
+      assert.equal(await C.page.locator('.profile-card').count(), 1);
+      assert.ok((await C.page.locator('.pc-title').innerText()).length > 2);
+      assert.ok((await C.page.locator('.pc-bio').innerText()).length > 2);
+      await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
+      const updated = await C.page.evaluate(async () => {
+        const s = window.__taberna.Save;
+        s.setProfile({ ...s.data.profile, bio: 'Bio verificada en vivo', title: 'Cronista de pruebas' });
+        window.__taberna.app.net.registerProfile();
+        await new Promise((r) => setTimeout(r, 350));
+        return window.__taberna.getProfile(window.__taberna.profileId);
+      });
+      assert.equal(updated.bio, 'Bio verificada en vivo');
+      assert.equal(updated.title, 'Cronista de pruebas');
+      await shot(C.page, '21-carta-perfil');
+    });
+    await step('solicitud de amistad con búsqueda por #TP y amigos en línea', async () => {
+      const dId = await D.page.evaluate(() => window.__taberna.profileId);
+      await C.page.click('#menu-btn');
+      await C.page.waitForTimeout(250);
+      await C.page.locator('#pause-friends').click();
+      await C.page.waitForTimeout(300);
+      await C.page.locator('[data-ftab="search"]').click();
+      await C.page.fill('[data-fsearch-input]', dId);
+      await C.page.locator('[data-fsearch-form]').press('Enter');
+      await C.page.waitForTimeout(600);
+      assert.equal(await C.page.locator('[data-freq]').count(), 1);
+      await C.page.locator('[data-freq]').click();
+      await C.page.waitForTimeout(500);
+      await D.page.waitForFunction(() => window.__taberna.friends.incoming.length >= 1, null, { timeout: 6000 });
+      await D.page.click('#menu-btn');
+      await D.page.waitForTimeout(250);
+      await D.page.locator('#pause-friends').click();
+      await D.page.waitForTimeout(300);
+      await D.page.locator('[data-ftab="requests"]').click();
+      await D.page.waitForTimeout(200);
+      await D.page.locator('[data-faccept]').first().click();
+      await C.page.waitForFunction(() => window.__taberna.friends.friends.length >= 1, null, { timeout: 6000 });
+      const friendship = await C.page.evaluate(() => window.__taberna.friends.friends.map((f) => ({ id: f.id, name: f.name, online: f.online, room: f.roomCode })));
+      assert.ok(friendship.some((f) => f.id === dId && f.online && f.room));
+      await shot(D.page, '21b-amigos');
+      await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await D.page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+    await step('el ranking global registra las victorias reales', async () => {
+      await C.page.waitForTimeout(500);
+      const ranking = await C.page.evaluate(() => window.__taberna.getRanking());
+      assert.ok(ranking.top.length >= 1, 'El ranking está vacío');
+      assert.ok(ranking.top.some((p) => p.wins >= 1), 'El ranking no registró ninguna victoria');
+      assert.ok(ranking.top.some((p) => p.id === cProfileId || p.name === 'Brasa'), 'La ganadora de Conecta 4 no aparece');
+      await C.page.click('#menu-btn');
+      await C.page.waitForTimeout(250);
+      await C.page.locator('#pause-ranking').click();
+      await C.page.waitForTimeout(700);
+      assert.ok(await C.page.locator('.rank-row').count() >= 1);
+      await shot(C.page, '21c-ranking');
+      await C.page.locator('.rank-row').first().click();
+      await C.page.waitForTimeout(500);
+      assert.equal(await C.page.locator('.profile-card').count(), 1);
+      await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+    await step('los buffs de comida se sincronizan y se ven entre jugadores', async () => {
+      await C.page.waitForTimeout(300);
+      await C.page.evaluate(() => window.__taberna.openBar());
+      await C.page.waitForTimeout(350);
+      assert.ok(await C.page.locator('[data-bar="tavern-golden"]').count() === 1);
+      await C.page.locator('[data-bar="tavern-golden"]').click();
+      await C.page.waitForTimeout(600);
+      const mine = await C.page.evaluate(() => ({ buff: window.__taberna.buff?.id, mult: window.__taberna.Save.buffCoinMult(), chip: document.getElementById('buff-chip').textContent }));
+      assert.equal(mine.buff, 'lucky');
+      assert.equal(mine.mult, 2);
+      assert.ok(mine.chip.includes('Suerte'));
+      await D.page.waitForFunction(() => [...window.__taberna.scene.remotes.values()].some((r) => r.buff?.id === 'lucky'), null, { timeout: 6000 });
+      const seen = await D.page.evaluate(() => [...window.__taberna.scene.remotes.values()].map((r) => r.buff?.id));
+      assert.ok(seen.includes('lucky'), 'El buff no se sincronizó al otro jugador');
+      await shot(C.page, '21d-buff');
+    });
+    await step('la piñata cooperativa reparte monedas y la rockola cambia la sala', async () => {
+      await C.page.evaluate(() => window.__taberna.pinataCall());
+      await C.page.waitForFunction(() => !!window.__taberna.room?.pinata, null, { timeout: 6000 });
+      const coinsBefore = await C.page.evaluate(() => window.__taberna.coins);
+      for (let i = 0; i < 8; i++) { await C.page.evaluate(() => window.__taberna.pinataHit()); await sleep(210); }
+      for (let i = 0; i < 6; i++) { await D.page.evaluate(() => window.__taberna.pinataHit()); await sleep(210); }
+      await C.page.waitForFunction(() => !window.__taberna.room?.pinata, null, { timeout: 6000 });
+      await C.page.waitForTimeout(400);
+      const coinsAfter = await C.page.evaluate(() => window.__taberna.coins);
+      assert.ok(coinsAfter > coinsBefore, 'La piñata no pagó monedas');
+      await C.page.evaluate(() => window.__taberna.openJukebox());
+      await C.page.waitForTimeout(300);
+      await C.page.locator('[data-track="fiesta"]').click();
+      await D.page.waitForFunction(() => window.__taberna.room?.jukebox === 'fiesta', null, { timeout: 6000 });
+      assert.equal(await D.page.evaluate(() => window.__taberna.music), 'tavern-fiesta');
+      await shot(C.page, '21e-pinata-rockola');
+    });
+    await step('los pastelazos se ven en el otro jugador', async () => {
+      const dSocket = await D.page.evaluate(() => window.__taberna.youId);
+      const cSocket = await C.page.evaluate(() => window.__taberna.youId);
+      await C.page.evaluate((id) => window.__taberna.throwAt(id, 'cake'), dSocket);
+      await D.page.waitForFunction((id) => window.__taberna.scene.splats.has(id), dSocket, { timeout: 6000 });
+      assert.equal(await D.page.evaluate((id) => window.__taberna.scene.splats.get(id)?.kind, dSocket), 'cake');
+      const remoteSplat = await C.page.evaluate((id) => window.__taberna.scene.splats.get(id)?.kind, dSocket);
+      assert.equal(remoteSplat, 'cake', 'El pastelazo no se reflejó en la escena del lanzador');
+      await shot(D.page, '21f-pastelazo');
+    });
     await step('la taberna de escritorio sigue a 60 FPS', async () => {
       await D.context.close();
       await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
@@ -843,6 +961,37 @@ async function main() {
         assert.deepEqual(ctx.errors, []);
       });
     }
+    await step('el botón de Taberna Pública abre una sala de matchmaking', async () => {
+      const P = await makeUser(browser, { name: 'Faro', char: 'noche', pet: 'cat-gold-0' });
+      contexts.push(P.context);
+      await P.page.click('#public-tavern');
+      await P.page.waitForFunction(() => window.__taberna.zone === 'tavern', null, { timeout: 12000 });
+      await P.page.waitForTimeout(500);
+      const pub = await P.page.evaluate(() => ({
+        public: window.__taberna.roomPublic,
+        code: window.__taberna.roomCode,
+        label: document.getElementById('room-label').textContent,
+      }));
+      assert.equal(pub.public, true, 'La sala no se marcó como pública');
+      assert.match(pub.code, /^[A-Z]{4}$/);
+      assert.ok(pub.label.toLowerCase().includes('pública'));
+      await shot(P.page, '22-taberna-publica');
+      await step('una mesa vacía se cubre con un bot tras 10 segundos', async () => {
+        await P.page.evaluate(() => window.__taberna.joinBoard('connect4', 0));
+        await P.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+        await P.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'playing', null, { timeout: 16000 });
+        const board = await P.page.evaluate(() => window.__taberna.app.minigames.board.state);
+        assert.ok(board.players.some((p) => p.bot), 'El bot no se sentó en la mesa');
+        assert.equal(board.players.filter((p) => p.bot).length >= 1, true);
+        await shot(P.page, '22b-bot-mesa');
+        await P.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+        await P.page.waitForTimeout(400);
+      });
+      await step('sin errores de consola (Taberna Pública)', async () => {
+        assert.deepEqual(P.errors, []);
+      });
+      await P.context.close();
+    });
     await C.context.close();
 
     /* ---------------- Móvil ---------------- */

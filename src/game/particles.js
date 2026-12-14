@@ -60,6 +60,20 @@ export class Particles {
     });
   }
 
+  fire(x, y, count = 1) {
+    this.spawnBurst('fire', x, y, {
+      count, speedMin: 3, speedMax: 12, ttlMin: 0.28, ttlMax: 0.7, gravity: -22,
+      color: pick(['#f08a3c', '#f2ce6b', '#e4556f', '#ffcf6b']), size: 1,
+    });
+  }
+
+  bubble(x, y, count = 1) {
+    this.spawnBurst('bubble', x, y, {
+      count, speedMin: 2, speedMax: 9, ttlMin: 0.9, ttlMax: 1.9, gravity: -14,
+      color: pick(['#7fbfb0', '#c58cff', '#bcd7ff', '#f2ce6b']), size: 1,
+    });
+  }
+
   confetti(x, y, count = 30) {
     const colors = ['#f2ce6b', '#e97d8c', '#7fbfb0', '#a8c48a', '#f3e9c6'];
     for (let i = 0; i < count; i++) {
@@ -143,6 +157,18 @@ export class Particles {
         ctx.fillRect(x - (size >> 1), y, size, size);
         ctx.globalAlpha = a * 0.22;
         ctx.fillRect(x - (size >> 1) - 1, y - 1, size + 2, size + 1);
+      } else if (p.kind === 'fire') {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(x, y, 2, 2);
+        ctx.globalAlpha = a * 0.5;
+        ctx.fillRect(x - 1, y + 1, 1, 1);
+        ctx.fillRect(x + 2, y - 1, 1, 1);
+      } else if (p.kind === 'bubble') {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = a * 0.85;
+        const r = 1 + Math.floor(p.life * 3);
+        ctx.strokeRect(x - r, y - r, r * 2, r * 2);
       }
       ctx.restore();
     }

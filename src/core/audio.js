@@ -19,6 +19,24 @@ const AMBIENT = {
     notes: [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23],
     bass: [130.81, 130.81, 146.83, 130.81, 110, 110, 130.81, 130.81],
   },
+  'tavern-fiesta': {
+    tempo: 380,
+    dur: 0.62,
+    notes: [392, 523.25, 659.25, 587.33, 523.25, 659.25, 783.99, 659.25],
+    bass: [196, 196, 261.63, 196, 220, 220, 196, 196],
+  },
+  'tavern-noche': {
+    tempo: 820,
+    dur: 1.4,
+    notes: [293.66, 349.23, 440, 392, 349.23, 293.66, 261.63, 293.66],
+    bass: [146.83, 146.83, 130.81, 146.83, 110, 110, 146.83, 146.83],
+  },
+  'tavern-folk': {
+    tempo: 640,
+    dur: 1,
+    notes: [392, 440, 493.88, 587.33, 523.25, 493.88, 440, 392],
+    bass: [196, 196, 174.61, 196, 220, 220, 196, 196],
+  },
 };
 
 function ensure() {
@@ -60,7 +78,7 @@ export function isMuted() {
 }
 
 export function setAmbient(zone) {
-  const next = zone === 'island' || zone === 'tavern' ? zone : null;
+  const next = zone === 'island' || (zone && AMBIENT[zone]) ? zone : null;
   if (ambient.zone === next && (ambient.timer || !next || muted || !unlocked)) return;
   ambient.zone = next;
   ambient.step = 0;
@@ -231,6 +249,21 @@ export const sfx = {
     tone({ freq: 659, dur: 0.1, type: 'square', vol: 0.05 });
     tone({ freq: 880, dur: 0.12, type: 'square', vol: 0.045, delay: 0.08 });
     tone({ freq: 1175, dur: 0.18, type: 'triangle', vol: 0.05, delay: 0.17 });
+  },
+  music() {
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => tone({ freq: f, dur: 0.16, type: 'triangle', vol: 0.045, delay: i * 0.07 }));
+  },
+  throw() {
+    noise({ dur: 0.09, vol: 0.04, freq: 1600 });
+    tone({ freq: 520, dur: 0.1, type: 'square', vol: 0.04, slide: 240 });
+  },
+  splat() {
+    noise({ dur: 0.16, vol: 0.055, freq: 700 });
+    tone({ freq: 180, dur: 0.12, type: 'sawtooth', vol: 0.04, slide: -40 });
+  },
+  pinata() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ freq: f, dur: 0.18, type: 'square', vol: 0.05, delay: i * 0.07 }));
+    noise({ dur: 0.2, vol: 0.05, freq: 2200, delay: 0.05 });
   },
 };
 

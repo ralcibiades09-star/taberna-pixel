@@ -3,9 +3,10 @@ import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
 import { AmbientCycle, starField } from '../core/daycycle.js';
 import { Particles } from './particles.js';
-import { animFrame, drawCharacter, drawPet, drawCritter, nameTag, speechBubble, pixelShadow, drawEmote } from './sprites.js';
+import { animFrame, drawCharacter, drawPet, drawCritter, nameTag, speechBubble, pixelShadow, drawEmote, drawGlow } from './sprites.js';
 import { LitterSystem, litterSprite } from './litter.js';
 import { TILE_UNITS, TEX_SCALE } from '../shared/constants.js';
+import { BUFF_DEFS, buffForFood } from '../shared/social.js';
 
 export const PLAYER_RADIUS = 5.6;
 export const PET_RADIUS = 3.6;
@@ -189,8 +190,24 @@ export class BaseScene {
     }
     const len = Math.hypot(vx, vy);
     if (len > 0.001) {
+      const buff = Save.activeBuff();
+      if (buff?.id === 'drunk') {
+        // zigzag: gira la dirección de avance un poco a cada lado
+        const wob = Math.sin(this.time * 5.2) * 0.5;
+        const nx = vx / len;
+        const ny = vy / len;
+        vx = nx * Math.cos(wob) - ny * Math.sin(wob);
+        vy = nx * Math.sin(wob) + ny * Math.cos(wob);
+      }
       const speed = this.baseSpeed * this.speedMult();
       this.tryMove(p, (vx / len) * speed * dt, (vy / len) * speed * dt);
+      if (buff?.id === 'turbo' && Math.random() < dt * 22) {
+        this.particles.fire(p.x - vx * 7, p.y - 6 - vy * 4, 1);
+      } else if (buff?.id === 'drunk' && Math.random() < dt * 7) {
+        this.particles.bubble(p.x + rand(-6, 6), p.y - 20, 1);
+      } else if (buff?.id === 'lucky' && Math.random() < dt * 9) {
+        this.particles.sparkle(p.x + rand(-10, 10), p.y - rand(6, 28), '#f2ce6b', 1);
+      }
       if (p.blocked && p.clickTarget) {
         p.stuckT = (p.stuckT || 0) + dt;
         if (p.stuckT > 0.45) {
@@ -241,7 +258,7 @@ export class BaseScene {
   }
 
   speedMult() {
-    return Save.speedMult() * (this.key === 'island' ? 1 : 1.06);
+    return Save.speedMult() * (this.key === 'island' ? 1 : 1.06) * Save.buffMult() * (this.buffSpeedMult || 1);
   }
 
   updatePet(dt) {
@@ -330,7 +347,9 @@ export class BaseScene {
     const def = item.def;
     item.dead = true;
     this.startSweep(item.x, item.y);
-    const coins = randInt(def.coins[0], def.coins[1]) + Math.floor((Save.cleanLevel() - 1) / 2);
+    const baseCoins = randInt(def.coins[0], def.coins[1]) + Math.floor((Save.cleanLevel() - 1) / 2);
+    const coinMult = Save.buffCoinMult();
+    const coins = Math.max(1, Math.round(baseCoins * coinMult));
     Save.addCoins(coins);
     const res = Save.addCleanXp(def.xp);
     Save.missionProgress('clean');
@@ -558,6 +577,11 @@ export class BaseScene {
     sfx.feed();
     this.app.ui.refreshStats();
     this.app.ui.toast(`${this.app.petName()} devora ${food.name} · +${res.gained} corazones.`, 'good');
+    const buff = buffForFood(food);
+    if (buff) {
+      this.app.useBuff(buff, food.name);
+      this.particles.confetti(this.player.x, this.player.y - 20, 14);
+    }
     this.checkLevelUp(levelBefore, res);
     this.onFed?.();
     return true;
@@ -787,8 +811,9 @@ export class BaseScene {
   drawLocalPet(ctx) {
     const def = this.assets.pet(Save.data.profile?.pet || 'cat-orange-0');
     const frame = animFrame(this.pet.animT, this.pet.moving ? 9 : 4);
+    const scale = Save.buffScale();
     drawPet(ctx, this.assets, def, Math.round(this.pet.x), Math.round(this.pet.y), this.pet.dir, frame, {
-      moving: this.pet.moving, bob: this.pet.bob,
+      moving: this.pet.moving, bob: this.pet.bob, scale,
     });
     if (Save.petLevel() > 1) {
       ctx.save();
@@ -881,17 +906,27 @@ export class BaseScene {
     const p = this.player;
     const def = this.assets.character(Save.data.profile?.char || 'sprout');
     const frame = animFrame(p.animT, 9);
+    const buff = Save.activeBuff();
+    const bdef = buff ? BUFF_DEFS[buff.id] : null;
+    const scale = bdef?.scale || 1;
+    if (bdef?.aura) {
+      drawGlow(ctx, p.x, p.y - 14 * scale, 26, '255,214,106', 0.34, this.time);
+    }
+    if (bdef?.id === 'turbo') {
+      drawGlow(ctx, p.x, p.y - 10, 22, '240,138,60', 0.26, this.time);
+    }
     drawCharacter(ctx, this.assets, def, Math.round(p.x), Math.round(p.y), p.dir, frame, {
       moving: p.moving,
       bob: p.moving ? 0 : Math.sin(this.time * 2) * 0.4,
+      scale,
     });
     this.drawBroom(ctx);
     if (this.showPlayerName !== false) {
       const b = this.activeBubble('you');
       if (b) {
-        speechBubble(ctx, b, p.x, p.y - 44, 26, this.bubbleBounds());
+        speechBubble(ctx, b, p.x, p.y - 44 - (scale - 1) * 16, 26, this.bubbleBounds());
       } else {
-        nameTag(ctx, this.app.profileName(), p.x, p.y - 40, '#f3e9c6', this.bubbleBounds());
+        nameTag(ctx, this.app.profileName(), p.x, p.y - 40 - (scale - 1) * 16, '#f3e9c6', this.bubbleBounds());
       }
     }
   }

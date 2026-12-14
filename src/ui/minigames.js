@@ -260,7 +260,7 @@ class RaceOverlay {
         this.spawnConfetti();
       }
     }
-    const key = `${state.state}|${state.players.map((p) => `${p.id}:${p.ready ? 1 : 0}`).join(',')}|${state.hostId}|${state.winner}`;
+    const key = `${state.state}|${state.players.map((p) => `${p.id}:${p.ready ? 1 : 0}`).join(',')}|${state.hostId}|${state.winner}|${state.queueLeft || 0}`;
     if (key !== this.lastKey) {
       this.lastKey = key;
       this.renderCenter();
@@ -275,25 +275,27 @@ class RaceOverlay {
       const rows = state.players.map((p) => `
         <div class="mg-lobby-player ${p.ready ? 'ready' : ''}">
           <img src="${cssUrl(this.app.assets.pet(p.pet).portrait)}" alt="" />
-          <span>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''} · ${p.ready ? 'listo' : 'esperando'}</span>
+          <span>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : p.bot ? ' · bot' : ''} · ${p.ready ? 'listo' : 'esperando'}</span>
         </div>`).join('');
       const allReady = state.players.every((p) => p.ready);
       this.center.innerHTML = `
         <p class="mg-kicker">Carrera de mascotas · sala ${escapeHTML(this.app.net.roomCode || '—')}</p>
         <div class="mg-big" style="font-size:clamp(38px,7vw,64px)">La pista espera</div>
-        <p class="mg-sub">Todos tocan su propio botón para correr. Gana la primera mascota que cruce la meta. Mínimo 2 jugadores.</p>
+        <p class="mg-sub">Todos tocan su propio botón para correr. Gana la primera mascota que cruce la meta. Mínimo 2 jugadores.${state.queueLeft ? ` Buscando rival… ${state.queueLeft}s y entra un bot.` : ''}</p>
         <div class="mg-lobby">${rows}</div>
         <div class="mg-actions">
           <button class="btn ${me?.ready ? 'btn-secondary' : 'btn-primary'}" type="button" data-ready>${me?.ready ? 'Cancelar listo' : 'Estoy listo'}</button>
           <button class="btn btn-secondary" type="button" data-start ${allReady && state.players.length >= 2 ? '' : 'disabled'}>Empezar la carrera</button>
+          <button class="btn btn-ghost" type="button" data-bot ${state.players.length < 2 ? '' : 'disabled'}>Jugar con bot</button>
           <button class="btn btn-ghost" type="button" data-leave>Salir</button>
         </div>
-        <p class="mg-footer-note">Cuando todos estén listos, la carrera arranca sola en unos segundos.</p>`;
+        <p class="mg-footer-note">Cuando todos estén listos, la carrera arranca sola. Si nadie entra en 10 s, un bot ocupa la pista.</p>`;
       this.center.querySelector('[data-ready]')?.addEventListener('click', () => {
         this.app.net.raceReady(!me?.ready);
         sfx.click();
       });
       this.center.querySelector('[data-start]')?.addEventListener('click', () => { this.app.net.raceStart(); sfx.go(); });
+      this.center.querySelector('[data-bot]')?.addEventListener('click', () => { this.app.net.raceBot(); sfx.click(); });
       this.center.querySelector('[data-leave]')?.addEventListener('click', () => this.manager.closeRace(true));
     } else if (state.state === 'countdown') {
       this.center.innerHTML = `
@@ -673,8 +675,8 @@ class DuelOverlay {
     const meIdx = state.players.indexOf(this.app.net.youId);
     const myScore = state.scores[state.players.findIndex((id) => id === this.app.net.youId)] ?? 0;
     const rivalScore = state.scores[1 - meIdx] ?? 0;
-    const profileA = this.app.net.playerProfile?.(a) || this.app.scene?.remotes?.get(a) || { name: 'Jugador', char: 'sprout', pet: 'cat-orange-0' };
-    const profileB = this.app.net.playerProfile?.(b) || this.app.scene?.remotes?.get(b) || { name: 'Jugador', char: 'noche', pet: 'cat-white-0' };
+    const profileA = state.profiles?.[a] || this.app.net.playerProfile?.(a) || this.app.scene?.remotes?.get(a) || { name: 'Jugador', char: 'sprout', pet: 'cat-orange-0' };
+    const profileB = state.profiles?.[b] || this.app.net.playerProfile?.(b) || this.app.scene?.remotes?.get(b) || { name: 'Jugador', char: 'noche', pet: 'cat-white-0' };
     const pA = a === this.app.net.youId ? { name: 'Tú', char: this.app.profileChar(), pet: this.app.profilePet() } : profileA;
     const pB = b === this.app.net.youId ? { name: 'Tú', char: this.app.profileChar(), pet: this.app.profilePet() } : profileB;
     const roundsWonA = state.scores[0];
@@ -955,9 +957,10 @@ class BoardOverlay {
       id: state.id, phase: state.phase, turn: state.turnId, round: state.round,
       cells: state.cells, choices: state.choices, scores: state.scores,
       clues: state.clues, clueIndex: state.clueIndex, votes: state.voteCount,
-      players: state.players?.map((p) => `${p.id}:${p.status}:${p.total}:${p.hand?.length || 0}:${p.score || 0}`),
+      players: state.players?.map((p) => `${p.id}:${p.status}:${p.total}:${p.hand?.length || 0}:${p.score || 0}:${p.bot ? 1 : 0}`),
       dealer: state.dealer, results: state.results, rewards: state.rewards,
       outcome: state.outcome, winnerIds: state.winnerIds, bet: state.bet,
+      queueLeft: state.queueLeft,
     });
     if (key !== this.lastKey) {
       this.lastKey = key;
@@ -991,22 +994,24 @@ class BoardOverlay {
     const rows = state.players.map((p) => `
       <div class="board-player ${p.id === state.hostId ? 'host' : ''}">
         <img src="${cssUrl(this.app.assets.character(p.char).portrait)}" alt="" />
-        <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''}</strong>
-        <span>Apuesta ${p.bet || 0} · ${p.id === state.hostId ? 'anfitrión' : 'listo para jugar'}</span></div>
+        <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : p.bot ? ' <span class="bot-tag">BOT</span>' : ''}</strong>
+        <span>Apuesta ${p.bet || 0} · ${p.bot ? 'rival de la casa' : p.id === state.hostId ? 'anfitrión' : 'listo para jugar'}</span></div>
       </div>`).join('');
     const min = state.min || 2;
     const canStart = state.players.length >= min;
     this.center.innerHTML = `
       <p class="mg-kicker">${escapeHTML(state.name)} · sala ${escapeHTML(this.app.net.roomCode || '—')}</p>
       <div class="mg-big" style="font-size:clamp(34px,6vw,58px)">La mesa está servida</div>
-      <p class="mg-sub">${this.lobbyHint(state)}</p>
+      <p class="mg-sub">${this.lobbyHint(state)}${state.queueLeft ? ` Buscando rival… ${state.queueLeft}s y se sienta un bot.` : ''}</p>
       <div class="board-players">${rows}</div>
       <div class="mg-actions">
         ${isHost ? `<button class="btn btn-primary" type="button" data-start ${canStart ? '' : 'disabled'}>Empezar partida</button>` : `<button class="btn btn-secondary" type="button" disabled>Esperando al anfitrión…</button>`}
+        <button class="btn btn-secondary" type="button" data-table-bot ${state.players.some((p) => p.bot) ? 'disabled' : ''}>Jugar con bot</button>
         <button class="btn btn-ghost" type="button" data-leave>Salir</button>
       </div>
-      <p class="mg-footer-note">${state.players.length}/${state.max} jugadores · apuesta actual ${state.bet || 0} monedas. El ganador recibe el doble de su apuesta.</p>`;
+      <p class="mg-footer-note">${state.players.length}/${state.max} jugadores · apuesta actual ${state.bet || 0} monedas. El ganador recibe el doble de su apuesta. Si nadie entra en 10 s, un bot ocupa la mesa.</p>`;
     this.center.querySelector('[data-start]')?.addEventListener('click', () => this.app.net.boardStart());
+    this.center.querySelector('[data-table-bot]')?.addEventListener('click', () => this.app.net.boardBot());
     this.bindCommon();
   }
 
@@ -1209,7 +1214,7 @@ class BoardOverlay {
     const isTurn = state.turnId === p.id;
     return `<div class="board-player ${isTurn ? 'turn' : ''}">
       <img src="${cssUrl(this.app.assets.character(p.char).portrait)}" alt="" />
-      <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' · tú' : ''}</strong>
+      <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' · tú' : p.bot ? ' · bot' : ''}</strong>
       <span>${score != null ? `${score} rondas` : `${p.bet || 0} monedas`}</span></div>
     </div>`;
   }

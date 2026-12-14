@@ -62,6 +62,16 @@
             <span>Tu nombre en la taberna</span>
             <input id="name-input" type="text" maxlength="18" autocomplete="nickname" placeholder="Tabernero" />
           </label>
+          <div class="creator-social-fields">
+            <label class="name-field">
+              <span>Título (opcional)</span>
+              <input id="title-input" type="text" maxlength="28" placeholder="Habitual de la taberna" />
+            </label>
+            <label class="name-field">
+              <span>Bio corta</span>
+              <input id="bio-input" type="text" maxlength="90" placeholder="Amante de las tartas y los duelos…" />
+            </label>
+          </div>
           <p id="creator-note" class="creator-note">Aparecerás con tu mascota en la isla y en la taberna.</p>
         </aside>
 
@@ -121,6 +131,9 @@
             <span class="meta-chip"><img src="/assets/props/fire-0.png" alt="" /> Salas privadas · 4 letras</span>
           </div>
           <div class="menu-links">
+            <button id="profile-card-open" class="link-btn" type="button">Mi carta</button>
+            <button id="friends-btn" class="link-btn" type="button">Amigos <span id="friends-badge" class="badge-count hidden">0</span></button>
+            <button id="ranking-btn" class="link-btn" type="button">Ranking global</button>
             <button id="how-to-btn" class="link-btn" type="button">Cómo se juega</button>
             <button id="missions-link" class="link-btn" type="button">Misiones diarias</button>
             <button id="credits-btn" class="link-btn" type="button">Créditos y licencias</button>
@@ -155,8 +168,9 @@
               <h3>La Taberna Central</h3>
               <p>Chimenea, mesas de juego y todos los jugadores conectados. Chatea, invita y compite en vivo.</p>
               <div class="door-actions">
-                <button id="open-tavern" class="btn btn-primary" type="button">Abrir taberna</button>
-                <button id="join-tavern" class="btn btn-secondary" type="button">Tengo un código</button>
+                <button id="public-tavern" class="btn btn-primary" type="button">Taberna Pública</button>
+                <button id="open-tavern" class="btn btn-secondary" type="button">Sala privada</button>
+                <button id="join-tavern" class="btn btn-ghost" type="button">Tengo un código</button>
               </div>
             </div>
           </article>
@@ -181,10 +195,11 @@
             <span id="zone-sub" class="zone-sub">Isla de Trigo</span>
             <span id="cycle-chip" class="cycle-chip" data-phase="día">☀ Día</span>
             <span id="clean-chip" class="cycle-chip clean-chip" title="Nivel de limpieza">🧹 Nv. 1</span>
+            <span id="buff-chip" class="cycle-chip buff-chip hidden" title="Poder activo">🍀</span>
           </div>
 
           <div id="room-plaque" class="room-plaque hidden">
-            <span class="room-label">Sala privada</span>
+            <span id="room-label" class="room-label">Sala privada</span>
             <button id="copy-room" class="room-code" type="button" title="Copiar código de sala"><span id="room-code">—</span><span class="copy-mark" aria-hidden="true">⧉</span></button>
             <span id="room-count" class="room-count">1 / 8</span>
             <button id="room-leave" class="room-leave" type="button" title="Salir de la sala">Salir</button>
