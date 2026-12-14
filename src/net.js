@@ -90,6 +90,12 @@ export class Net {
     s.on('invite:sent', (data) => this.app.onInviteSent?.(data));
     s.on('invite:declined', (data) => this.app.onInviteDeclined?.(data));
     s.on('invite:expired', (data) => this.app.ui?.removeInvite?.(data?.id));
+    s.on('game:invite:new', (data) => this.app.onGameInvite?.(data));
+    s.on('game:invite:accepted', (data) => this.app.onGameInviteAccepted?.(data));
+    s.on('game:invite:declined', (data) => this.app.onGameInviteDeclined?.(data));
+    s.on('game:invite:expired', (data) => {
+      this.app.ui?.removeGameInvite?.(data?.id);
+    });
     s.on('race:state', (state) => this.app.onRaceState?.(state));
     s.on('duel:state', (state) => this.app.onDuelState?.(state));
     s.on('board:state', (state) => this.app.onBoardState?.(state));
@@ -272,6 +278,28 @@ export class Net {
     });
   }
 
+  gameInvite(to, game) {
+    return new Promise((resolve) => {
+      if (!this.socket?.connected) return resolve({ ok: false, error: 'Sin conexión.' });
+      this.socket.emit('game:invite', { to, game }, (res) => {
+        if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude enviar la invitación.', 'bad');
+        else this.app.ui?.toast(`Invitación enviada a ${res.toName || 'tu amigo'}.`, 'good');
+        resolve(res || { ok: false });
+      });
+    });
+  }
+
+  respondGameInvite(id, accept) {
+    return new Promise((resolve) => {
+      if (!this.socket?.connected) return resolve({ ok: false, error: 'Sin conexión.' });
+      this.socket.emit('game:invite:respond', { id, accept }, (res) => {
+        if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude responder a la invitación.', 'bad');
+        else if (res.accepted) this.app.ui?.toast(`Te has sentado en ${res.gameName || 'la mesa'}. ¡A jugar!`, 'good');
+        resolve(res || { ok: false });
+      });
+    });
+  }
+
   raceJoin(ready = false) {
     if (!this.joined) return;
     this.socket.emit('race:join', { ready }, (res) => {
@@ -324,10 +352,17 @@ export class Net {
     this.socket.emit('board:leave');
   }
 
-  boardStart() {
+  boardStart(game = null) {
     if (!this.joined) return;
-    this.socket.emit('board:start', {}, (res) => {
+    this.socket.emit('board:start', game ? { game } : {}, (res) => {
       if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude empezar la partida.', 'bad');
+    });
+  }
+
+  boardReady(ready) {
+    if (!this.joined) return;
+    this.socket.emit('board:ready', { ready }, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude marcar que estás listo.', 'bad');
     });
   }
 
@@ -440,10 +475,31 @@ export class Net {
     });
   }
 
-  boardBot() {
+  boardBot(game = null) {
     if (!this.joined) return;
-    this.socket.emit('board:bot', {}, (res) => {
+    this.socket.emit('board:bot', game ? { game } : {}, (res) => {
       if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude sentar a un bot.', 'bad');
+    });
+  }
+
+  duelUnqueue() {
+    if (!this.joined) return;
+    this.socket.emit('duel:unqueue', {}, (res) => {
+      if (!res?.ok && res?.error) this.app.ui?.toast(res.error, 'bad');
+    });
+  }
+
+  duelReady(ready) {
+    if (!this.joined) return;
+    this.socket.emit('duel:ready', { ready }, (res) => {
+      if (!res?.ok && res?.error) this.app.ui?.toast(res.error, 'bad');
+    });
+  }
+
+  duelStart() {
+    if (!this.joined) return;
+    this.socket.emit('duel:start', {}, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude iniciar el duelo.', 'bad');
     });
   }
 

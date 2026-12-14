@@ -11,6 +11,17 @@ const PET_BLURB = {
   cow: 'Lenta para caminar, rapidísima para querer.',
 };
 
+const TABLE_UI = {
+  race: { name: 'Carrera de Mascotas', icon: '➜', min: 2, max: 8, hint: 'Todos tocan su botón para correr. Gana la primera mascota que cruce la meta.' },
+  duel: { name: 'Duelo de Reflejos', icon: '⚔', min: 2, max: 2, hint: 'Pulsa cuando suene la señal. Mejor de 3 rondas.' },
+  connect4: { name: 'Conecta 4 Rápido', icon: '●', min: 2, max: 2, hint: 'Dos jugadores por turnos de 20 segundos. Conecta cuatro en línea.' },
+  rps: { name: 'Piedra, Papel, Tijera o Hechizo', icon: '✦', min: 2, max: 2, hint: 'Dos jugadores al mejor de 3. El hechizo vence a piedra y tijera; el papel lo absorbe.' },
+  blackjack: { name: 'Blackjack del Tabernero', icon: '♥', min: 1, max: 6, hint: 'De 1 a 6 jugadores contra Rufián. Pide cartas, plántate y acerca al 21.' },
+  impostor: { name: 'El Impostor de la Taberna', icon: '?', min: 3, max: 12, hint: 'De 3 a 12 jugadores. Una palabra secreta, pistas por turno y una votación al calabozo.' },
+};
+
+const GAME_ORDER = ['race', 'duel', 'connect4', 'rps', 'blackjack', 'impostor'];
+
 export class UI {
   constructor(app) {
     this.app = app;
@@ -1344,6 +1355,7 @@ export class UI {
         if (relation === 'none') actions.push(`<button class="btn btn-primary" type="button" data-pc-friend>＋ Agregar amigo</button>`);
         if (relation === 'incoming') actions.push(`<button class="btn btn-primary" type="button" data-pc-accept>✓ Aceptar amistad</button>`);
         if (relation === 'friend') actions.push(`<span class="pc-friend-tag">✓ Amigos</span>`);
+        if (current.id) actions.push(`<button class="btn btn-primary" type="button" data-pc-invite>✉ Invitar a Jugar</button>`);
         if (current.roomCode && !sameRoom) actions.push(`<button class="btn btn-secondary" type="button" data-pc-join>Unirse a su sala</button>`);
         if (sameRoom && remote) actions.push(`<button class="btn btn-secondary" type="button" data-pc-duel>⚔ Invitar a duelo</button>`);
         if (relation === 'friend') actions.push(`<button class="btn btn-secondary" type="button" data-pc-gift>🎁 Visitar su isla · regalo diario</button>`);
@@ -1377,6 +1389,9 @@ export class UI {
         </div>`;
       bodyEl.innerHTML = html;
       bodyEl.querySelector('[data-pc-edit]')?.addEventListener('click', () => { this.closeModal(); app.editProfile(); });
+      bodyEl.querySelector('[data-pc-invite]')?.addEventListener('click', () => {
+        this.openGamePickerForFriend(current);
+      });
       bodyEl.querySelector('[data-pc-friend]')?.addEventListener('click', async () => {
         const res = await app.net.friendRequest(current.id);
         if (res?.ok) this.toast(res.accepted ? `¡Ahora ${current.name} es tu amigo!` : 'Solicitud enviada.', 'good');
@@ -1487,6 +1502,7 @@ export class UI {
             <img src="${cssUrl(app.assets.character(f.char).portrait)}" alt="" />
             <div class="friend-copy"><strong>${escapeHTML(f.name)} <span class="friend-id">${escapeHTML(f.id)}</span></strong><span>${escapeHTML(f.title || '')} · ${f.online ? '<b class="online-dot">● en línea</b>' : 'desconectado'}${f.roomCode ? ` · sala ${escapeHTML(f.roomCode)}` : ''}</span></div>
             <div class="friend-actions">
+              ${f.online ? `<button class="btn btn-primary btn-small" type="button" data-finvite="${escapeHTML(f.id)}">✉ Invitar a Jugar</button>` : ''}
               ${f.online && f.roomCode && f.roomCode !== app.net?.roomCode ? `<button class="btn btn-secondary btn-small" type="button" data-fjoin="${escapeHTML(f.id)}">Unirse</button>` : ''}
               ${f.online && f.roomCode && f.roomCode === app.net?.roomCode ? `<button class="btn btn-primary btn-small" type="button" data-fduel="${escapeHTML(f.id)}">Invitar</button>` : ''}
               <button class="btn btn-ghost btn-small" type="button" data-fgift="${escapeHTML(f.id)}">🎁 Isla</button>
@@ -1525,6 +1541,10 @@ export class UI {
       bodyEl.innerHTML = bodyHTML;
       bodyEl.querySelectorAll('[data-ftab]').forEach((b) => b.addEventListener('click', () => { this._friendsTab = b.dataset.ftab; render(); }));
       bodyEl.querySelectorAll('[data-fjoin]').forEach((b) => b.addEventListener('click', () => { this.closeModal(); app.net.joinRoom(app.net.friends.friends.find((f) => f.id === b.dataset.fjoin)?.roomCode); }));
+      bodyEl.querySelectorAll('[data-finvite]').forEach((b) => b.addEventListener('click', () => {
+        const f = app.net.friends.friends.find((x) => x.id === b.dataset.finvite);
+        if (f) this.openGamePickerForFriend(f);
+      }));
       bodyEl.querySelectorAll('[data-fduel]').forEach((b) => b.addEventListener('click', () => {
         const f = app.net.friends.friends.find((x) => x.id === b.dataset.fduel);
         const remote = [...(app.scene?.remotes?.values?.() || [])].find((r) => r.profileId === f?.id);
@@ -1793,86 +1813,236 @@ export class UI {
     });
   }
 
+  tableState(game) {
+    return this.app.net?.room?.tables?.[game] || { game, phase: 'idle', players: [], count: 0, max: TABLE_UI[game]?.max || 8, min: TABLE_UI[game]?.min || 2, free: TABLE_UI[game]?.max || 8 };
+  }
+
   openTableMenu(scene) {
+    const duel = this.tableState('duel');
+    const c4 = this.tableState('connect4');
     this.openModal({
       kicker: 'Mesa de cartas',
       title: '¿A qué jugamos?',
-      sub: 'Duelo de reflejos o Conecta 4 Rápido. Las apuestas son opcionales y se pagan al terminar.',
+      sub: 'Cada mesa tiene su propia sala compartida. Todos los jugadores de la taberna pueden sentarse.',
       body: `<div class="room-lobby">
-        <button class="room-choice" type="button" data-table-duel><img src="/assets/props/table-cards.png" alt="" /><div><strong>Duelo de Reflejos</strong><span>2 jugadores · pulsa cuando suene la señal.</span></div><em>⚔</em></button>
-        <button class="room-choice" type="button" data-table-c4><img src="/assets/props/table.png" alt="" /><div><strong>Conecta 4 Rápido</strong><span>2 jugadores · turnos de 20 segundos · apuesta monedas.</span></div><em>●</em></button>
+        <button class="room-choice" type="button" data-table-duel><img src="/assets/props/table-cards.png" alt="" /><div><strong>Duelo de Reflejos</strong><span>2 jugadores · ${duel.count}/${duel.max} asientos · pulsa cuando suene la señal.</span></div><em>⚔</em></button>
+        <button class="room-choice" type="button" data-table-c4><img src="/assets/props/table.png" alt="" /><div><strong>Conecta 4 Rápido</strong><span>2 jugadores · ${c4.count}/${c4.max} asientos · turnos de 20 segundos.</span></div><em>●</em></button>
       </div>`,
       actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
     });
-    document.querySelector('[data-table-duel]')?.addEventListener('click', () => { sfx.click(); this.closeModal(); this.openDuelPicker(scene); });
-    document.querySelector('[data-table-c4]')?.addEventListener('click', () => { sfx.click(); this.openBoardLobby(scene, 'connect4'); });
+    document.querySelector('[data-table-duel]')?.addEventListener('click', () => { sfx.click(); this.openTableLobby(scene, 'duel'); });
+    document.querySelector('[data-table-c4]')?.addEventListener('click', () => { sfx.click(); this.openTableLobby(scene, 'connect4'); });
   }
 
   openBoardLobby(scene, game) {
-    const meta = {
-      connect4: { title: 'Conecta 4 Rápido', kicker: 'Mesa de fichas', sub: 'Dos jugadores por turnos de 20 segundos. Conecta cuatro en línea y llévate la apuesta.', icon: '●' },
-      rps: { title: 'Piedra, Papel, Tijera o Hechizo', kicker: 'Mesa de cartas', sub: 'Dos jugadores al mejor de 3. El hechizo vence a piedra y tijera; el papel lo absorbe.', icon: '✦' },
-      blackjack: { title: 'Blackjack del Tabernero', kicker: 'Mesa de Rufián', sub: 'De 1 a 6 jugadores contra Rufián. Pide cartas, plántate y acerca al 21.', icon: '♥' },
-      impostor: { title: 'El Impostor de la Taberna', kicker: 'Mesa redonda', sub: 'De 3 a 12 jugadores. Una palabra secreta, pistas por turno y una votación al calabozo.', icon: '?' },
-    }[game];
-    if (!meta) return;
-    let bet = 0;
-    const render = () => {
-      this.openModal({
-        kicker: meta.kicker,
-        title: meta.title,
-        sub: meta.sub,
-        body: `<div class="board-lobby">
-          <p class="shop-hint">Apuesta opcional: si ganas recibes el doble; si pierdes, la pierdes. Con apuesta 0 sigues ganando monedas de la casa.</p>
-          <div class="bet-row">
-            ${[0, 10, 20, 50].map((n) => `<button class="bet-chip ${bet === n ? 'active' : ''}" type="button" data-bet="${n}">${n === 0 ? 'Sin apuesta' : `${n} monedas`}</button>`).join('')}
-          </div>
-          <div class="inv-empty" style="margin-top:8px">Sala <b>${escapeHTML(this.app.net.roomCode || '—')}</b> · cola abierta. Si nadie entra en 10 s, Rufián sienta a un bot.</div>
-        </div>`,
-        actions: [
-          { label: 'Sentarme', kind: 'primary', onClick: () => this.app.joinBoard(game, bet) },
-          { label: 'Sentarme con bot', kind: 'secondary', onClick: () => { this.app.joinBoard(game, bet); setTimeout(() => this.app.net.boardBot(), 700); } },
-          { label: 'Cancelar', kind: 'ghost', close: true },
-        ],
-      });
-      document.querySelectorAll('[data-bet]').forEach((b) => b.addEventListener('click', () => { bet = Number(b.dataset.bet); sfx.click(); render(); }));
-    };
-    render();
+    this.openTableLobby(scene, game);
   }
 
   openDuelPicker(scene) {
-    const app = this.app;
-    if (!scene?.remotes?.size) {
-      this.openModal({
-        kicker: 'Mesa de duelos',
-        title: 'Falta un rival',
-        sub: 'Busca rival en la cola abierta o comparte el código de la sala.',
-        body: `<div class="inv-empty">Sala actual: <b>${escapeHTML(scene?.room?.code || '—')}</b><br>Si nadie entra en 10 segundos, Rufián te buscará un bot con reflejos.</div>`,
-        actions: [
-          { label: 'Buscar rival · 10 s', kind: 'primary', onClick: () => { app.net.duelQueue(); } },
-          { label: 'Jugar con bot', kind: 'secondary', onClick: () => { app.net.duelBot(); } },
-          { label: 'Copiar código', kind: 'ghost', onClick: () => this.copyRoomCode() },
-        ],
-      });
-      return;
-    }
-    const rows = [...scene.remotes.values()].map((r) => `<div class="player-row"><img src="${cssUrl(app.assets.character(r.char).portrait)}" alt="" /><div class="pcopy"><strong>${escapeHTML(r.name)}</strong><span>${escapeHTML(app.assets.pet(r.petId).name)} · Nivel ${r.petLevel}</span></div><button class="btn btn-primary" type="button" data-duel="${r.id}">Retar</button></div>`).join('');
-    const { body } = this.openModal({
-      kicker: 'Mesa de duelos',
-      title: 'Elige rival',
-      sub: 'El primero que pulse cuando suene la señal gana la ronda. Mejor de 3.',
-      body: `<div class="player-list">${rows}</div>`,
-      actions: [
-        { label: 'Buscar rival en cola', kind: 'primary', onClick: () => app.net.duelQueue() },
-        { label: 'Jugar con bot', kind: 'secondary', onClick: () => app.net.duelBot() },
-        { label: 'Cerrar', kind: 'ghost', close: true },
-      ],
-    });
-    body.querySelectorAll('[data-duel]').forEach((b) => b.addEventListener('click', () => { this.closeModal(); app.invitePlayer(b.dataset.duel, 'duel'); }));
+    this.openTableLobby(scene, 'duel');
   }
 
   openRaceLobby(scene) {
-    this.app.joinRaceLobby();
+    this.openTableLobby(scene, 'race');
+  }
+
+  openTableLobby(scene, game) {
+    const app = this.app;
+    const meta = TABLE_UI[game];
+    if (!meta) return;
+    const isBoard = ['connect4', 'rps', 'blackjack', 'impostor'].includes(game);
+    if (!this._tableBets) this._tableBets = {};
+    const bet = this._tableBets[game] ?? 0;
+    let bodyEl = null;
+    let lastKey = '';
+    const render = (force = false) => {
+      if (!bodyEl) return;
+      const state = this.tableState(game);
+      const myId = app.net?.youId;
+      const seated = (state.players || []).some((p) => p.id === myId);
+      const me = (state.players || []).find((p) => p.id === myId);
+      const isHost = state.hostId === myId;
+      const phase = state.phase || 'idle';
+      const active = !['idle', 'lobby', 'finished'].includes(phase);
+      const count = state.count ?? state.players?.length ?? 0;
+      const max = state.max || meta.max;
+      const min = state.min || meta.min;
+      const canJoin = !seated && !active && phase !== 'finished' && count < max;
+      const players = state.players || [];
+      const rows = players.length
+        ? players.map((p) => `<div class="board-player ${p.id === state.hostId ? 'host' : ''} ${p.ready ? 'ready' : ''}">
+            <img src="${cssUrl(app.assets.character(p.char || 'sprout').portrait)}" alt="" />
+            <div><strong>${escapeHTML(p.name || 'Jugador')}${p.id === myId ? ' (tú)' : ''}${p.bot ? ' <span class="bot-tag">BOT</span>' : ''}</strong>
+            <span>${p.bot ? 'rival de la casa' : p.id === state.hostId ? 'anfitrión' : 'sentado'} · ${p.ready ? 'listo' : 'esperando'}</span></div>
+          </div>`).join('')
+        : `<div class="inv-empty">Todavía no hay nadie sentado. ¡Sé el primero en ocupar un asiento!</div>`;
+      const key = JSON.stringify({
+        phase, host: state.hostId, myId, bet, count,
+        players: players.map((p) => `${p.id}:${p.ready ? 1 : 0}:${p.bot ? 1 : 0}:${p.name}`),
+      });
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      const phaseLabel = phase === 'idle' ? 'Mesa libre'
+        : phase === 'lobby' ? 'Sala de espera abierta'
+        : phase === 'finished' ? 'Partida terminada' : 'Partida en curso';
+      const controls = [];
+      if (canJoin) controls.push(`<button class="btn btn-primary" type="button" data-tl-join>Unirme a la mesa</button>`);
+      if (seated && (phase === 'lobby' || phase === 'idle')) {
+        controls.push(`<button class="btn ${me?.ready ? 'btn-secondary' : 'btn-primary'}" type="button" data-tl-ready>${me?.ready ? 'Cancelar listo' : 'Estoy Listo'}</button>`);
+        controls.push(`<button class="btn btn-secondary" type="button" data-tl-invite>✉ Invitar a Jugar</button>`);
+      }
+      if (isHost && seated && phase === 'lobby' && count >= min) {
+        controls.push(`<button class="btn btn-primary" type="button" data-tl-start>Iniciar Partida</button>`);
+      }
+      if (phase === 'lobby' || phase === 'idle') {
+        controls.push(`<button class="btn btn-secondary" type="button" data-tl-bot>Jugar contra Bot</button>`);
+      }
+      if (seated) controls.push(`<button class="btn btn-ghost" type="button" data-tl-leave>Salir de la mesa</button>`);
+      const betHTML = isBoard ? `<div class="bet-row">
+        ${[0, 10, 20, 50].map((n) => `<button class="bet-chip ${bet === n ? 'active' : ''}" type="button" data-tl-bet="${n}" ${seated || active ? 'disabled' : ''}>${n === 0 ? 'Sin apuesta' : `${n} monedas`}</button>`).join('')}
+      </div>` : '';
+      bodyEl.innerHTML = `
+        <div class="board-lobby table-lobby">
+          <div class="table-seat-head">
+            <span class="table-seat-count"><b>${count}/${max}</b> asientos ocupados</span>
+            <span class="table-seat-free">${Math.max(0, max - count)} libres</span>
+            <span class="table-seat-phase">${phaseLabel}</span>
+          </div>
+          <div class="board-players">${rows}</div>
+          <p class="shop-hint">${escapeHTML(meta.hint)} Sala <b>${escapeHTML(app.net?.roomCode || '—')}</b>.</p>
+          ${betHTML}
+          <div class="mg-actions table-lobby-actions">${controls.join('')}</div>
+          <p class="mg-footer-note">La partida solo empieza cuando el anfitrión pulsa «Iniciar Partida» o cuando todos pulsan «Listo». «Jugar contra Bot» es siempre una opción manual.</p>
+        </div>`;
+      bodyEl.querySelector('[data-tl-join]')?.addEventListener('click', () => {
+        sfx.join();
+        if (game === 'race') app.joinRaceLobby();
+        else if (game === 'duel') app.net.duelQueue();
+        else app.joinBoard(game, this._tableBets[game] ?? 0);
+      });
+      bodyEl.querySelector('[data-tl-ready]')?.addEventListener('click', () => {
+        sfx.click();
+        if (game === 'race') app.net.raceReady(!me?.ready);
+        else if (game === 'duel') app.net.duelReady(!me?.ready);
+        else app.net.boardReady(!me?.ready);
+      });
+      bodyEl.querySelector('[data-tl-start]')?.addEventListener('click', () => {
+        sfx.go();
+        if (game === 'race') app.net.raceStart();
+        else if (game === 'duel') app.net.duelStart();
+        else app.net.boardStart(game);
+      });
+      bodyEl.querySelector('[data-tl-bot]')?.addEventListener('click', () => {
+        sfx.click();
+        if (game === 'race') {
+          if (!seated) app.net.raceJoin(false);
+          setTimeout(() => app.net.raceBot(), 350);
+        } else if (game === 'duel') {
+          app.net.duelBot();
+        } else if (!seated) {
+          app.joinBoard(game, this._tableBets[game] ?? 0);
+          setTimeout(() => app.net.boardBot(game), 550);
+        } else {
+          app.net.boardBot(game);
+        }
+      });
+      bodyEl.querySelector('[data-tl-invite]')?.addEventListener('click', () => {
+        this.openGameInviteFriends(game);
+      });
+      bodyEl.querySelector('[data-tl-leave]')?.addEventListener('click', () => {
+        sfx.click();
+        if (game === 'race') app.net.raceLeave();
+        else if (game === 'duel') app.net.duelUnqueue();
+        else app.net.boardLeave();
+      });
+      bodyEl.querySelectorAll('[data-tl-bet]').forEach((b) => b.addEventListener('click', () => {
+        this._tableBets[game] = Number(b.dataset.tlBet);
+        sfx.click();
+        render(true);
+      }));
+    };
+    const { body } = this.openModal({
+      kicker: 'Sala de mesa compartida',
+      title: meta.name,
+      sub: 'Todos los jugadores de la sala ven esta mesa y pueden unirse. Los asientos se actualizan en vivo.',
+      wide: true,
+      body: '<div class="friends-loading">Abriendo la mesa…</div>',
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+      onClose: () => { if (this._tableLobbyRender === render) this._tableLobbyRender = null; },
+    });
+    bodyEl = body;
+    this._tableLobbyGame = game;
+    this._tableLobbyRender = render;
+    render(true);
+  }
+
+  renderTableLobby() {
+    if (this.modalOpen && this._tableLobbyRender) this._tableLobbyRender();
+  }
+
+  openGamePickerForFriend(friend) {
+    const app = this.app;
+    if (!friend?.id) {
+      this.toast('Ese jugador no tiene una carta de perfil para invitar.', 'info');
+      return;
+    }
+    const online = friend.online !== false;
+    const rows = GAME_ORDER.map((game) => {
+      const meta = TABLE_UI[game];
+      const state = this.tableState(game);
+      return `<button class="room-choice" type="button" data-pick-game="${game}" ${online ? '' : 'disabled'}>
+        <div class="table-pick-icon">${meta.icon}</div>
+        <div><strong>${escapeHTML(meta.name)}</strong><span>${state.count || 0}/${state.max || meta.max} asientos · ${escapeHTML(meta.hint)}</span></div><em>${online ? '➜' : '—'}</em>
+      </button>`;
+    }).join('');
+    this.openModal({
+      kicker: 'Invitar a jugar',
+      title: `¿A qué mesa invitas a ${friend.name || 'tu amigo'}?`,
+      sub: online
+        ? 'Le llegará una notificación al instante, esté en su isla, en el RPG o en la taberna.'
+        : `${friend.name || 'Tu amigo'} está desconectado. Vuelve a intentarlo cuando aparezca en línea.`,
+      wide: true,
+      body: `<div class="room-lobby">${rows}</div>`,
+      actions: [{ label: 'Cancelar', kind: 'ghost', close: true }],
+    });
+    document.querySelectorAll('[data-pick-game]').forEach((b) => b.addEventListener('click', async () => {
+      sfx.click();
+      const res = await app.inviteToGame(friend.id, b.dataset.pickGame);
+      if (res?.ok) {
+        this.closeModal();
+        this.toast(`Invitación enviada a ${friend.name || 'tu amigo'}.`, 'good');
+      }
+    }));
+  }
+
+
+  openGameInviteFriends(game) {
+    const app = this.app;
+    const friends = app.net?.friends?.friends || [];
+    const online = friends.filter((f) => f.online);
+    const rows = (online.length ? online : friends).map((f) => `
+      <div class="friend-row">
+        <img src="${cssUrl(app.assets.character(f.char || 'sprout').portrait)}" alt="" />
+        <div class="friend-copy"><strong>${escapeHTML(f.name)} <span class="friend-id">${escapeHTML(f.id)}</span></strong><span>${f.online ? '<b class="online-dot">● en línea</b>' : 'desconectado'}${f.roomCode ? ` · sala ${escapeHTML(f.roomCode)}` : ''}</span></div>
+        <div class="friend-actions"><button class="btn btn-primary btn-small" type="button" data-finvite-game="${escapeHTML(f.id)}" ${f.online ? '' : 'disabled'}>Invitar a Jugar</button></div>
+      </div>`).join('');
+    this.openModal({
+      kicker: 'Invitación directa',
+      title: `Invitar a jugar · ${TABLE_UI[game]?.name || 'la taberna'}`,
+      sub: 'Tu amigo recibirá una notificación al instante esté en su isla, en el modo RPG o en la taberna.',
+      wide: true,
+      body: `<div class="friends-list">${rows || '<div class="inv-empty">Aún no tienes amigos. Busca a alguien por su #TP en Amigos.</div>'}</div>`,
+      actions: [{ label: 'Cancelar', kind: 'ghost', close: true }],
+    });
+    document.querySelectorAll('[data-finvite-game]').forEach((b) => b.addEventListener('click', async () => {
+      const target = online.length ? online : friends;
+      const friend = target.find((f) => f.id === b.dataset.finviteGame);
+      const res = await app.inviteToGame(b.dataset.finviteGame, game);
+      if (res?.ok) {
+        this.closeModal();
+        this.toast(`Invitación enviada a ${friend?.name || 'tu amigo'}.`, 'good');
+      }
+    }));
   }
 
   /* ------------------------------------------------------------------ */
@@ -1994,6 +2164,45 @@ export class UI {
   /* ------------------------------------------------------------------ */
   /* Invitaciones                                                       */
   /* ------------------------------------------------------------------ */
+  showGameInvite({ id, game, gameName, from }) {
+    const layer = this.el['invite-layer'];
+    if (!layer || !from) return;
+    const existing = layer.querySelector(`[data-game-invite="${id}"]`);
+    if (existing) existing.remove();
+    const div = document.createElement('div');
+    div.className = 'invite-card game-invite-card';
+    div.dataset.gameInvite = id;
+    const meta = TABLE_UI[game] || { name: gameName || 'una mesa', icon: '✦' };
+    div.innerHTML = `
+      <div class="invite-top"><img src="${cssUrl(this.app.assets.character(from.char || 'sprout').portrait)}" alt="" />
+        <p><b>${escapeHTML(from.name || 'Un amigo')}</b> te invita a jugar.<br><span style="color:rgba(59,44,51,.55)">${escapeHTML(meta.icon)} ${escapeHTML(meta.name)} · Taberna Pixel</span></p>
+      </div>
+      <h4>${escapeHTML(meta.name)}</h4>
+      <small>La invitación te llevará a la taberna y te sentará en su misma mesa.</small>
+      <div class="invite-actions">
+        <button class="btn btn-primary" type="button" data-game-accept>Aceptar y Unirse</button>
+        <button class="btn btn-secondary" type="button" data-game-decline>Rechazar</button>
+      </div>`;
+    layer.appendChild(div);
+    while (layer.children.length > 3) layer.firstElementChild.remove();
+    sfx.invite();
+    const remove = () => div.remove();
+    div.querySelector('[data-game-accept]')?.addEventListener('click', async () => {
+      remove();
+      await this.app.net.respondGameInvite(id, true);
+    });
+    div.querySelector('[data-game-decline]')?.addEventListener('click', async () => {
+      remove();
+      await this.app.net.respondGameInvite(id, false);
+    });
+    setTimeout(() => { if (div.isConnected) remove(); }, 59000);
+  }
+
+  removeGameInvite(id) {
+    if (!id) return;
+    this.el['invite-layer'].querySelector(`[data-game-invite="${id}"]`)?.remove();
+  }
+
   showInvite({ id, game, from }) {
     const layer = this.el['invite-layer'];
     const div = document.createElement('div');

@@ -745,7 +745,7 @@ kbd {
 /* Modales, tienda, mochila                                            */
 /* ------------------------------------------------------------------ */
 .modal-layer {
-  position: fixed; inset: 0; z-index: 90;
+  position: fixed; inset: 0; z-index: 105;
   display: grid; place-items: center; padding: 18px;
   background: rgba(15, 11, 20, 0.76);
   animation: fade-in 0.16s ease both;
@@ -1246,6 +1246,18 @@ kbd {
 .board-player span { font-size: 9.5px; color: rgba(243, 233, 198, 0.55); }
 .board-player.turn { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(242, 206, 107, 0.22); }
 .board-player.host { border-color: var(--wine-bright); }
+.board-player.ready { border-color: var(--moss); box-shadow: inset 0 0 0 1px rgba(168, 196, 138, 0.18); }
+.table-lobby { display: flex; flex-direction: column; align-items: center; gap: 9px; width: 100%; }
+.table-seat-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; font-size: 12px; color: rgba(243, 233, 198, 0.76); }
+.table-seat-count b { font-family: var(--display); font-size: 30px; color: var(--gold); letter-spacing: 0.04em; }
+.table-seat-free { color: var(--moss-light); }
+.table-seat-phase { padding: 2px 8px; border: 1px solid rgba(242, 206, 107, 0.3); color: var(--gold); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.table-lobby-actions { margin-top: 2px; }
+.table-pick-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; font-size: 24px; color: var(--gold); background: rgba(23, 18, 30, 0.7); border: 1px solid rgba(242, 206, 107, 0.24); }
+.game-invite-card { border-color: var(--wine-bright); }
+.game-invite-card::before { background: linear-gradient(90deg, var(--wine-bright), var(--gold)); }
+.game-invite-card .invite-actions { flex-wrap: wrap; }
+.game-invite-card .invite-actions .btn { flex: 1 1 auto; min-width: 120px; }
 .board-duel-head { display: flex; align-items: center; justify-content: center; gap: 10px; width: min(760px, 96vw); flex-wrap: wrap; }
 .board-status { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 190px; text-align: center; }
 .board-status b { font-family: var(--display); font-size: 24px; font-weight: 400; color: var(--gold); line-height: 1; }

@@ -274,6 +274,7 @@ class App {
     }
     if (this.scene?.key !== 'tavern') return;
     this.scene.syncRoom(room);
+    this.ui?.renderTableLobby?.();
     if (this.ui) {
       this.ui.setRoom({ code: room.code, count: room.players?.length || 1, max: room.max || 8, hostId: room.hostId, public: !!room.public });
       if (this.net && !this.net.spawn) {
@@ -556,6 +557,19 @@ class App {
     sfx.join();
   }
 
+  onGameInvite(data) {
+    this.ui.showGameInvite(data);
+  }
+
+  onGameInviteAccepted(data) {
+    this.ui.toast(`${data.byName || 'Tu amigo'} se ha unido a la mesa.`, 'good');
+    sfx.join();
+  }
+
+  onGameInviteDeclined(data) {
+    this.ui.toast(`${data.byName || 'Tu amigo'} rechazó la invitación.`, 'info');
+  }
+
   onJoinFailed(res, silent) {
     if (silent || this.isInTavern()) {
       this.ui.toast('No pude volver a la sala. Vuelves al menú.', 'warn');
@@ -630,6 +644,38 @@ class App {
     this.ui.closeModal();
   }
 
+  inviteToGame(profileId, game) {
+    if (!profileId) {
+      this.ui.toast('Ese jugador no tiene una carta de perfil a la que invitar.', 'info');
+      return Promise.resolve({ ok: false });
+    }
+    if (!game) return Promise.resolve({ ok: false });
+    sfx.click();
+    return this.net.gameInvite(profileId, game);
+  }
+
+  joinDuelTable() {
+    if (!this.isInTavern()) {
+      this.ui.toast('Entra en la taberna para sentarte al duelo.', 'info');
+      return;
+    }
+    sfx.join();
+    this.ui.closeModal();
+    this.net.duelQueue();
+  }
+
+  boardReady(ready) {
+    this.net.boardReady(ready);
+  }
+
+  duelReady(ready) {
+    this.net.duelReady(ready);
+  }
+
+  duelStart() {
+    this.net.duelStart();
+  }
+
   joinRaceLobby() {
     if (!this.isInTavern()) {
       this.ui.toast('Entra en la taberna para correr.', 'info');
@@ -697,8 +743,8 @@ class App {
     this.ui.setChatUI(false);
     this.scene?.destroy?.();
     this.scene = null;
+    this._leaving = false;
     this.enterIsland();
-    setTimeout(() => { this._leaving = false; }, 400);
   }
 
   leaveToMenu(silent = false) {
@@ -857,6 +903,8 @@ class App {
       openShop: () => this.ui.openShop(this.scene),
       openInventory: () => this.ui.openInventory(this.scene),
       invite: (id, game) => this.invitePlayer(id, game),
+      inviteToGame: (id, game) => this.inviteToGame(id, game),
+      openTableLobby: (game) => this.ui.openTableLobby(this.scene, game),
       teleport: (x, y) => { if (this.scene) { this.scene.player.x = x; this.scene.player.y = y; this.scene.snapCamera(); } },
       spawnLitter: (type, x, y) => this.scene?.litterSystem?.spawn(type, x, y) || null,
       cleanLitter: (id) => {
@@ -864,11 +912,17 @@ class App {
         return item ? this.scene.collectLitter(item) : false;
       },
       joinBoard: (game, bet = 0) => this.joinBoard(game, bet),
-      boardStart: () => this.net.boardStart(),
-      boardBot: () => this.net.boardBot(),
+      boardStart: (game) => this.net.boardStart(game),
+      boardBot: (game) => this.net.boardBot(game),
+      boardReady: (ready) => this.boardReady(ready),
       raceBot: () => this.net.raceBot(),
       duelQueue: () => this.net.duelQueue(),
       duelBot: () => this.net.duelBot(),
+      duelReady: (ready) => this.duelReady(ready),
+      duelStart: () => this.duelStart(),
+      duelUnqueue: () => this.net.duelUnqueue(),
+      gameInvite: (id, game) => this.inviteToGame(id, game),
+      respondGameInvite: (id, accept) => this.net.respondGameInvite(id, accept),
       c4Drop: (col) => this.net.c4Drop(col),
       rpsChoose: (choice) => this.net.rpsChoose(choice),
       bjHit: () => this.net.bjHit(),

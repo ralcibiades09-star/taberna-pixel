@@ -29,6 +29,8 @@ const io = new Server(server, {
 /** @type {Map<string, Room>} */
 const rooms = new Map();
 const socketRoom = new Map();
+/** @type {Map<string, object>} invitaciones directas a mesas entre amigos */
+const gameInvites = new Map();
 /** @type {Map<string, object>} id #TP-XXXX -> perfil persistente */
 const profiles = new Map();
 const socketProfile = new Map();
@@ -136,7 +138,7 @@ function getProfileRoomCode(profileId) {
   if (!set) return null;
   for (const sid of set) {
     const code = socketRoom.get(sid);
-    if (code && rooms.has(code)) return code;
+    if (code && rooms.get(code)?.players?.has(sid)) return code;
   }
   return null;
 }
@@ -275,6 +277,320 @@ function nameOf(room, id) {
   return room.players.get(id)?.name || [...(room.players.values())].find((p) => p.id === id)?.name || (isBot(id) ? 'el bot' : 'Alguien');
 }
 
+/* ------------------------------------------------------------------ *
+ * Mesas compartidas de la taberna
+ * ------------------------------------------------------------------ */
+const TABLE_META = {
+  race: { game: 'race', name: 'Carrera de Mascotas', kind: 'race', min: 2, max: MAX_PLAYERS },
+  duel: { game: 'duel', name: 'Duelo de Reflejos', kind: 'duel', min: 2, max: 2 },
+  connect4: { game: 'connect4', name: BOARD.connect4.name, kind: 'board', min: BOARD.connect4.min, max: BOARD.connect4.max },
+  rps: { game: 'rps', name: BOARD.rps.name, kind: 'board', min: BOARD.rps.min, max: BOARD.rps.max },
+  blackjack: { game: 'blackjack', name: BOARD.blackjack.name, kind: 'board', min: BOARD.blackjack.min, max: BOARD.blackjack.max },
+  impostor: { game: 'impostor', name: BOARD.impostor.name, kind: 'board', min: BOARD.impostor.min, max: BOARD.impostor.max },
+};
+
+function tablePlayersPayload(entries, readyOf = null) {
+  return entries.map((p) => ({
+    id: p.id,
+    profileId: p.profileId || null,
+    name: p.name,
+    char: p.char,
+    pet: p.pet,
+    petLevel: p.petLevel || 1,
+    bot: !!p.bot,
+    ready: readyOf ? !!readyOf(p) : !!p.ready,
+  }));
+}
+
+function tableList(room) {
+  const result = {};
+  for (const [game, meta] of Object.entries(TABLE_META)) {
+    let phase = 'idle';
+    let hostId = null;
+    let tableId = null;
+    let players = [];
+    if (game === 'race') {
+      const race = room.race;
+      if (race) {
+        phase = race.state;
+        hostId = race.hostId;
+        tableId = race.id;
+        players = tablePlayersPayload([...race.players.values()]);
+      }
+    } else if (game === 'duel') {
+      if (room.duel) {
+        phase = room.duel.finished ? 'finished' : room.duel.phase;
+        hostId = room.duel.players[0] || null;
+        tableId = room.duel.id;
+        players = [...room.duel.players].map((id) => {
+          const profile = room.duel.profiles?.[id] || {};
+          return {
+            id, profileId: profile.profileId || null, name: profile.name || nameOf(room, id),
+            char: profile.char || 'sprout', pet: profile.pet || 'cat-orange-0',
+            petLevel: profile.petLevel || 1, bot: !!profile.bot,
+            ready: true,
+          };
+        });
+      } else if (room.duelQueue?.players?.length) {
+        phase = 'lobby';
+        hostId = room.duelQueue.players[0];
+        tableId = 'duel-lobby';
+        const ready = room.duelQueue.ready || new Set();
+        players = tablePlayersPayload(
+          room.duelQueue.players.map((id) => room.players.get(id)).filter(Boolean),
+          (p) => ready.has(p.id),
+        );
+      }
+    } else {
+      const board = room.boards?.get(game);
+      if (board) {
+        phase = board.phase;
+        hostId = board.hostId;
+        tableId = board.id;
+        players = tablePlayersPayload([...board.players.values()]);
+      }
+    }
+    result[game] = {
+      game,
+      name: meta.name,
+      kind: meta.kind,
+      min: meta.min,
+      max: meta.max,
+      phase,
+      hostId,
+      tableId,
+      count: players.length,
+      humans: players.filter((p) => !p.bot).length,
+      free: Math.max(0, meta.max - players.length),
+      players,
+    };
+  }
+  return result;
+}
+
+function boardOf(room, game) {
+  return room.boards?.get(game) || null;
+}
+
+function boardForPlayer(room, playerId) {
+  for (const board of room.boards?.values?.() || []) {
+    if (board.players.has(playerId)) return board;
+  }
+  return null;
+}
+
+function playerTable(room, playerId) {
+  const board = boardForPlayer(room, playerId);
+  if (board) return { kind: 'board', game: board.game, board };
+  if (room.race?.players?.has(playerId)) return { kind: 'race', game: 'race', race: room.race };
+  if (room.duel && !room.duel.finished && room.duel.players.includes(playerId)) {
+    return { kind: 'duel', game: 'duel', duel: room.duel };
+  }
+  if (room.duelQueue?.players?.includes(playerId)) return { kind: 'duel', game: 'duel', queue: room.duelQueue };
+  return null;
+}
+
+function canSeatAtTable(room, game) {
+  const meta = TABLE_META[game];
+  if (!meta) return { error: 'Mesa desconocida.' };
+  if (game === 'race') {
+    if (room.race && room.race.state !== 'lobby') return { error: 'La carrera ya está en marcha.' };
+    if (room.race && room.race.players.size >= meta.max) return { error: 'La carrera está llena.' };
+    return { ok: true };
+  }
+  if (game === 'duel') {
+    if (room.duel && !room.duel.finished) return { error: 'Ya hay un duelo en marcha en esa mesa.' };
+    if (room.duelQueue && room.duelQueue.players.length >= meta.max) return { error: 'La mesa de duelo está llena (2 jugadores).' };
+    return { ok: true };
+  }
+  const board = boardOf(room, game);
+  if (board && board.phase !== 'lobby') return { error: 'La partida ya está en marcha.' };
+  if (board && board.players.size >= meta.max) return { error: `La mesa está llena (${meta.max} jugadores).` };
+  return { ok: true };
+}
+
+function emitToProfile(profileId, event, payload) {
+  if (!profileId) return;
+  for (const sid of profileSockets.get(profileId) || []) {
+    io.to(sid).emit(event, payload);
+  }
+}
+
+function ensureTavernRoomForSocket(socket, profile) {
+  const existing = rooms.get(socketRoom.get(socket.id));
+  if (existing && existing.mode !== 'adventure') return existing;
+  if (existing) detachSocketRoom(socket);
+  const room = newRoom(socket.id, true);
+  rooms.set(room.code, room);
+  schedulePinata(room, PINATA_FIRST_DELAY);
+  addPlayerToRoom(room, socket, profile);
+  return room;
+}
+
+function ensureSeatForGame(room, playerId, game) {
+  if (game === 'race') return joinRace(room, playerId, false);
+  if (game === 'duel') return joinDuelQueue(room, playerId);
+  if (BOARD[game]) return joinBoard(room, playerId, game, 0);
+  return { error: 'Mesa desconocida.' };
+}
+
+function currentTableId(room, playerId, game) {
+  if (game === 'race') return room.race?.players.has(playerId) ? room.race.id : null;
+  if (game === 'duel') return room.duelQueue?.players.includes(playerId) ? 'duel-lobby' : room.duel?.id || null;
+  return boardForPlayer(room, playerId)?.id || boardOf(room, game)?.id || null;
+}
+
+function inviteStillValid(invite) {
+  const room = rooms.get(invite.roomCode);
+  if (!room) return { error: 'La sala ya no existe.' };
+  if (!room.players.get(invite.fromSocketId) && ![...room.players.values()].some((p) => p.profileId === invite.fromProfileId)) {
+    return { error: 'El anfitrión ya no está en la mesa.' };
+  }
+  const seated = canSeatAtTable(room, invite.game);
+  if (seated.error) return seated;
+  if (invite.game === 'race' && room.race?.id !== invite.tableId) return { error: 'La mesa de la carrera ya cambió.' };
+  if (invite.game === 'duel' && !room.duelQueue) return { error: 'La mesa de duelo ya no está abierta.' };
+  if (BOARD[invite.game]) {
+    const board = boardOf(room, invite.game);
+    if (!board || board.id !== invite.tableId) return { error: 'La mesa ya no está abierta.' };
+  }
+  return { ok: true, room };
+}
+
+function clearInvitesForPlayer(room, player) {
+  for (const [id, invite] of gameInvites) {
+    if (invite.roomCode !== room.code) continue;
+    if (invite.fromSocketId === player.id || invite.toProfileId === player.profileId) {
+      clearTimeout(invite.timer);
+      gameInvites.delete(id);
+      if (invite.fromSocketId === player.id) {
+        emitToProfile(invite.toProfileId, 'game:invite:expired', { id });
+      } else {
+        emitToProfile(invite.fromProfileId, 'game:invite:expired', { id, toName: player.name });
+      }
+    }
+  }
+}
+
+function clearRoomGameInvites(room) {
+  for (const [id, invite] of gameInvites) {
+    if (invite.roomCode !== room.code) continue;
+    clearTimeout(invite.timer);
+    gameInvites.delete(id);
+    emitToProfile(invite.toProfileId, 'game:invite:expired', { id });
+  }
+}
+
+function sendGameInvite(socket, payload, ack) {
+  const senderProfileId = socketProfile.get(socket.id);
+  const sender = profiles.get(senderProfileId);
+  if (!sender) return ack?.({ ok: false, error: 'Registra tu perfil antes de invitar.' });
+  const targetId = cleanProfileId(payload?.to);
+  const game = sanitizeText(payload?.game, 24);
+  if (!targetId) return ack?.({ ok: false, error: 'Ese amigo no tiene un perfil válido.' });
+  if (targetId === senderProfileId) return ack?.({ ok: false, error: 'No puedes invitarte a ti mismo.' });
+  if (!TABLE_META[game]) return ack?.({ ok: false, error: 'Minijuego desconocido.' });
+  const target = profiles.get(targetId);
+  if (!target) return ack?.({ ok: false, error: 'No encontré ese perfil.' });
+  if (!profileOnline(targetId)) return ack?.({ ok: false, error: `${target.name} no está en línea ahora mismo.` });
+  const room = ensureTavernRoomForSocket(socket, sender);
+  const seat = ensureSeatForGame(room, socket.id, game);
+  if (seat?.error) return ack?.({ ok: false, error: seat.error });
+  const tableId = currentTableId(room, socket.id, game) || `${game}-lobby`;
+  const id = uid();
+  const invite = {
+    id,
+    fromSocketId: socket.id,
+    fromProfileId: senderProfileId,
+    toProfileId: targetId,
+    roomCode: room.code,
+    game,
+    tableId: seat.board?.id || room.race?.id || (game === 'duel' ? 'duel-lobby' : tableId),
+    createdAt: now(),
+    timer: null,
+  };
+  for (const [, old] of gameInvites) {
+    if (old.fromProfileId === senderProfileId && old.toProfileId === targetId && old.game === game) {
+      clearTimeout(old.timer);
+      gameInvites.delete(old.id);
+      emitToProfile(targetId, 'game:invite:expired', { id: old.id });
+    }
+  }
+  gameInvites.set(id, invite);
+  const from = {
+    id: senderProfileId, name: sender.name, char: sender.char, pet: sender.pet, petLevel: sender.petLevel,
+  };
+  const payloadOut = {
+    id,
+    game,
+    gameName: TABLE_META[game].name,
+    from,
+    roomCode: room.code,
+    tableId: invite.tableId,
+    table: tableList(room)[game],
+  };
+  emitToProfile(targetId, 'game:invite:new', payloadOut);
+  invite.timer = setTimeout(() => {
+    if (gameInvites.get(id) !== invite) return;
+    gameInvites.delete(id);
+    emitToProfile(targetId, 'game:invite:expired', { id });
+    if (socket.connected) socket.emit('game:invite:expired', { id, toName: target.name });
+  }, 60000);
+  ack?.({ ok: true, id, toName: target.name, game });
+  return { ok: true, invite };
+}
+
+function respondGameInvite(socket, payload, ack) {
+  const id = sanitizeText(payload?.id, 40);
+  const invite = gameInvites.get(id);
+  const profileId = socketProfile.get(socket.id);
+  if (!invite || !profileId || invite.toProfileId !== profileId) {
+    return ack?.({ ok: false, error: 'La invitación expiró o no es para ti.' });
+  }
+  clearTimeout(invite.timer);
+  gameInvites.delete(id);
+  const profile = profiles.get(profileId);
+  const from = profiles.get(invite.fromProfileId);
+  const answer = (data) => {
+    const base = { id, game: invite.game, gameName: TABLE_META[invite.game]?.name || invite.game, roomCode: invite.roomCode };
+    ack?.({ ok: true, ...base, ...data });
+  };
+  if (!payload?.accept) {
+    emitToProfile(invite.fromProfileId, 'game:invite:declined', {
+      id, byName: profile?.name || 'Tu amigo', game: invite.game, gameName: TABLE_META[invite.game]?.name,
+    });
+    answer({ accepted: false });
+    return;
+  }
+  const valid = inviteStillValid(invite);
+  if (valid.error) return ack?.({ ok: false, error: valid.error });
+  const room = valid.room;
+  const owner = room.players.get(invite.fromSocketId)
+    || [...room.players.values()].find((p) => p.profileId === invite.fromProfileId);
+  if (!owner) return ack?.({ ok: false, error: 'El anfitrión ya no está en la mesa.' });
+  if (socketRoom.get(socket.id) === room.code) {
+    removeFromDuelQueue(room, socket.id);
+    removeFromMinigames(room, socket.id, 'cambió de mesa');
+  } else {
+    detachSocketRoom(socket);
+    addPlayerToRoom(room, socket, profile);
+  }
+  const seated = ensureSeatForGame(room, socket.id, invite.game);
+  if (seated?.error) {
+    if (socketRoom.get(socket.id) === room.code) leaveRoom(room, socket.id, 'no pudo sentarse');
+    return ack?.({ ok: false, error: seated.error });
+  }
+  if (invite.game === 'duel' && room.duelQueue?.players.includes(socket.id)) {
+    // El recién llegado se sienta listo para que el anfitrión pueda iniciar enseguida.
+    duelReady(room, socket.id, true);
+  }
+  if (BOARD[invite.game]) setBoardReady(room, socket.id, false);
+  emitToProfile(invite.fromProfileId, 'game:invite:accepted', {
+    id, byName: profile?.name || 'Tu amigo', game: invite.game, gameName: TABLE_META[invite.game]?.name,
+  });
+  broadcastRoom(room);
+  answer({ accepted: true });
+}
 
 function makeCode() {
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -295,7 +611,7 @@ function newRoom(hostId, isPublic, mode = 'tavern') {
     invites: new Map(),
     race: null,
     duel: null,
-    board: null,
+    boards: new Map(),
     duelQueue: null,
     champion: null,
     pinata: null,
@@ -384,7 +700,7 @@ function roomPayload(room) {
     champion: room.champion || null,
     race: room.race ? racePayload(room.race) : null,
     duel: room.duel ? duelPayload(room.duel) : null,
-    tables: tableSummary(room),
+    tables: tableList(room),
     duelQueue: room.duelQueue?.players?.length || 0,
     pinata: pinataPayload(room),
     jukebox: room.jukebox || 'tavern',
@@ -392,11 +708,8 @@ function roomPayload(room) {
 }
 
 function tableSummary(room) {
-  return {
-    race: room.race ? { state: room.race.state, count: room.race.players.size, queue: raceQueueLeft(room) } : { state: 'idle', count: 0, queue: 0 },
-    duel: room.duel ? { state: room.duel.finished ? 'finished' : room.duel.phase, count: room.duel.players.length } : { state: 'idle', count: room.duelQueue?.players?.length || 0 },
-    board: room.board ? { game: room.board.game, phase: room.board.phase, count: room.board.players.size, queue: boardQueueLeft(room) } : { state: 'idle', count: 0 },
-  };
+  // Compatibilidad: la lista completa de mesas vive en tableList().
+  return tableList(room);
 }
 
 
@@ -493,18 +806,6 @@ function jukeboxTrackName(id) {
   return JUKEBOX_TRACKS.find((t) => t.id === id)?.name || 'Taberna de pueblo';
 }
 
-function raceQueueLeft(room) {
-  const race = room.race;
-  if (!race?.queue?.startedAt) return 0;
-  return Math.max(0, Math.ceil((race.queue.startedAt + 10000 - now()) / 1000));
-}
-
-function boardQueueLeft(room) {
-  const board = room.board;
-  if (!board?.queue?.startedAt) return 0;
-  return Math.max(0, Math.ceil((board.queue.startedAt + 10000 - now()) / 1000));
-}
-
 function changeJukebox(room, track, player) {
   const allowed = JUKEBOX_TRACKS.some((t) => t.id === track);
   if (!allowed) return { error: 'Esa canción no está en la rockola.' };
@@ -519,14 +820,13 @@ function clearRoomTimers(room) {
   clearTimeout(room.pinataTimer);
   clearTimeout(room.raceQueueTimer);
   clearTimeout(room.duelQueueTimer);
-  clearTimeout(room.boardQueueTimer);
   if (room.pinata?.timer) clearTimeout(room.pinata.timer);
 }
 
 
 function removeFromMinigames(room, playerId, reason = 'Se fue de la taberna') {
-  if (room.board && room.board.players.has(playerId)) {
-    leaveBoard(room, playerId);
+  for (const board of [...(room.boards?.values?.() || [])]) {
+    if (board.players.has(playerId)) leaveBoard(room, playerId);
   }
   if (room.race) {
     const entry = room.race.players.get(playerId);
@@ -566,8 +866,14 @@ function addPlayerToRoom(room, socket, profile) {
   room.players.set(socket.id, player);
   socket.join(room.code);
   socketRoom.set(socket.id, room.code);
+  if (player.profileId) {
+    if (!profileSockets.has(player.profileId)) profileSockets.set(player.profileId, new Set());
+    profileSockets.get(player.profileId).add(socket.id);
+    socketProfile.set(socket.id, player.profileId);
+  }
   socket.emit('room:entered', { code: room.code, youId: socket.id, hostId: room.hostId, public: !!room.public, mode: room.mode || 'tavern' });
   broadcastRoom(room);
+  emitFriendState(player.profileId);
   notice(room, room.mode === 'adventure'
     ? `${player.name} se une a la aventura.`
     : `${player.name} entra en la taberna${room.public ? ' pública' : ''}.`);
@@ -591,6 +897,7 @@ function racePayload(race) {
     id: race.id,
     state: race.state,
     hostId: race.hostId,
+    max: MAX_PLAYERS,
     countdownEnd: race.countdownEnd,
     startedAt: race.startedAt,
     endsAt: race.endsAt,
@@ -729,7 +1036,10 @@ function scheduleRaceCleanup(room) {
 function joinRace(room, playerId, ready) {
   const player = room.players.get(playerId);
   if (!player) return { error: 'Jugador no encontrado.' };
-  if (room.duel && !room.duel.finished && room.duel.players.includes(playerId)) return { error: 'Estás en un duelo.' };
+  const current = playerTable(room, playerId);
+  if (current && !(current.kind === 'race' && current.race)) {
+    return { error: 'Termina tu partida actual antes de apuntarte a la carrera.' };
+  }
   let race = room.race;
   if (race && race.state !== 'lobby') return { error: 'La carrera ya está en marcha.' };
   if (!race) race = createRace(room, playerId);
@@ -741,11 +1051,13 @@ function joinRace(room, playerId, ready) {
       progress: 0, ready: !!ready, finished: false, rank: 0, reward: 0, taps: 0, finishAt: 0, lastTapAt: 0,
     });
     player.busy = true;
+    clearTimeout(room.race.autoStartTimer);
+    room.race.autoStartTimer = null;
   } else if (ready != null) {
     race.players.get(playerId).ready = !!ready;
   }
-  armRaceQueue(room);
   broadcastRace(room);
+  broadcastRoom(room);
   return { ok: true, race };
 }
 
@@ -762,38 +1074,19 @@ function addRaceBot(room) {
   return entry;
 }
 
-function armRaceQueue(room) {
-  const race = room.race;
-  if (!race || race.state !== 'lobby') return;
-  const humans = [...race.players.values()].filter((p) => !p.bot);
-  if (humans.length >= 2) {
-    clearTimeout(room.raceQueueTimer);
-    if (race.queue) { clearTimeout(race.queue.timer); race.queue = null; }
-    return;
-  }
-  if (race.queue) return;
-  race.queue = { startedAt: now(), timer: null };
-  race.queue.timer = setTimeout(() => {
-    if (!room.race || room.race !== race || race.state !== 'lobby') return;
-    const humanCount = [...race.players.values()].filter((p) => !p.bot).length;
-    if (humanCount === 0) { room.race = null; broadcastRoom(room); return; }
-    let bots = [...race.players.values()].filter((p) => p.bot).length;
-    while (race.players.size < Math.max(2, humanCount + 1) && bots < 3) { addRaceBot(room); bots++; }
-    for (const p of race.players.values()) p.ready = true;
-    broadcastRace(room);
-    broadcastRoom(room);
-    startRaceCountdown(room);
-  }, 10000);
-  room.raceQueueTimer = race.queue.timer;
-  broadcastRoom(room);
-}
-
 function racePlayWithBot(room, playerId) {
   const race = room.race;
   if (!race || race.state !== 'lobby') return { error: 'La carrera no está en la sala de espera.' };
-  if (!race.players.has(playerId)) return { error: 'No estás apuntado a la carrera.' };
-  if (race.queue?.timer) clearTimeout(race.queue.timer);
-  race.queue = null;
+  const current = playerTable(room, playerId);
+  if (current && !(current.kind === 'race' && current.race)) {
+    return { error: 'Termina tu partida actual antes de correr.' };
+  }
+  if (!race.players.has(playerId)) {
+    const res = joinRace(room, playerId, true);
+    if (res.error) return res;
+  }
+  clearTimeout(room.race.autoStartTimer);
+  room.race.autoStartTimer = null;
   const humanCount = [...race.players.values()].filter((p) => !p.bot).length;
   let bots = [...race.players.values()].filter((p) => p.bot).length;
   while (race.players.size < Math.max(2, humanCount + 1) && bots < 3) { addRaceBot(room); bots++; }
@@ -931,44 +1224,95 @@ function scheduleDuelBots(room, duel) {
   }
 }
 
+function removeFromDuelQueue(room, playerId, clearBusy = true) {
+  const q = room.duelQueue;
+  if (!q) return false;
+  const idx = q.players.indexOf(playerId);
+  if (idx < 0) return false;
+  q.players.splice(idx, 1);
+  q.ready?.delete?.(playerId);
+  clearTimeout(q.autoStartTimer);
+  if (!q.players.length) {
+    clearTimeout(room.duelQueueTimer);
+    room.duelQueue = null;
+  }
+  if (clearBusy) {
+    const p = room.players.get(playerId);
+    if (p) p.busy = false;
+  }
+  return true;
+}
+
 function joinDuelQueue(room, playerId) {
-  if (room.duel && !room.duel.finished) return { error: 'Ya hay un duelo en marcha.' };
+  if (room.duel && !room.duel.finished) return { error: 'Ya hay un duelo en marcha en esta mesa.' };
   const player = room.players.get(playerId);
   if (!player) return { error: 'Jugador no encontrado.' };
-  if (player.busy) return { error: 'Termina tu partida actual primero.' };
-  if (!room.duelQueue) room.duelQueue = { players: [], startedAt: 0, timer: null };
+  const current = playerTable(room, playerId);
+  if (current && !(current.kind === 'duel' && current.queue)) {
+    return { error: 'Termina tu partida actual antes de sentarte en el duelo.' };
+  }
+  if (!room.duelQueue) room.duelQueue = { players: [], ready: new Set(), startedAt: 0, autoStartTimer: null };
   const q = room.duelQueue;
-  if (!q.players.includes(playerId)) q.players.push(playerId);
+  if (q.players.length >= 2 && !q.players.includes(playerId)) return { error: 'La mesa de duelo está llena (2 jugadores).' };
+  if (!q.players.includes(playerId)) {
+    q.players.push(playerId);
+    player.busy = true;
+  }
   if (!q.startedAt) q.startedAt = now();
   broadcastRoom(room);
-  if (q.players.length >= 2) {
-    const [a, b] = q.players;
-    clearTimeout(q.timer);
-    room.duelQueue = null;
-    clearTimeout(room.duelQueueTimer);
-    startDuel(room, a, b);
-    return { ok: true, matched: true };
-  }
-  clearTimeout(q.timer);
-  q.timer = setTimeout(() => {
-    if (room.duelQueue !== q) return;
-    const human = q.players[0];
-    room.duelQueue = null;
-    clearTimeout(room.duelQueueTimer);
-    if (!room.players.has(human)) return;
-    startDuel(room, human, `bot-${uid()}`);
-    broadcastRoom(room);
-  }, 10000);
-  room.duelQueueTimer = q.timer;
-  broadcastRoom(room);
   return { ok: true, queued: true };
+}
+
+function removeDuelSeat(room, playerId) {
+  const result = removeFromDuelQueue(room, playerId);
+  broadcastRoom(room);
+  return result ? { ok: true } : { error: 'No estabas sentado en la mesa de duelo.' };
+}
+
+function duelReady(room, playerId, ready) {
+  const q = room.duelQueue;
+  if (!q || !q.players.includes(playerId)) return { error: 'No estás sentado en la mesa de duelo.' };
+  if (ready) q.ready.add(playerId);
+  else q.ready.delete(playerId);
+  clearTimeout(q.autoStartTimer);
+  q.autoStartTimer = null;
+  if (q.players.length >= 2 && q.players.every((id) => q.ready.has(id))) {
+    q.autoStartTimer = setTimeout(() => {
+      if (room.duelQueue !== q) return;
+      if (q.players.length >= 2 && q.players.every((id) => q.ready.has(id))) startDuelTable(room, q.players[0], true);
+    }, 900);
+    room.duelQueueTimer = q.autoStartTimer;
+  }
+  broadcastRoom(room);
+  return { ok: true };
+}
+
+function startDuelTable(room, playerId, force = false) {
+  const q = room.duelQueue;
+  if (!q || q.players.length < 2) return { error: 'La mesa de duelo necesita 2 jugadores.' };
+  if (room.duel && !room.duel.finished) return { error: 'Ya hay un duelo en marcha.' };
+  if (!force && q.players[0] !== playerId) return { error: 'Solo el anfitrión del duelo puede iniciarlo.' };
+  const [a, b] = q.players.slice(0, 2);
+  clearTimeout(q.autoStartTimer);
+  clearTimeout(room.duelQueueTimer);
+  room.duelQueue = null;
+  for (const id of [a, b]) {
+    const p = room.players.get(id);
+    if (p) p.busy = true;
+  }
+  startDuel(room, a, b);
+  broadcastRoom(room);
+  return { ok: true };
 }
 
 function duelPlayWithBot(room, playerId) {
   if (!room.players.has(playerId)) return { error: 'Jugador no encontrado.' };
   if (room.duel && !room.duel.finished) return { error: 'Ya hay un duelo en marcha.' };
-  if (room.duelQueue?.timer) clearTimeout(room.duelQueue.timer);
-  room.duelQueue = null;
+  const current = playerTable(room, playerId);
+  if (current && !(current.kind === 'duel' && current.queue)) {
+    return { error: 'Termina tu partida actual antes de jugar al duelo.' };
+  }
+  removeFromDuelQueue(room, playerId, false);
   startDuel(room, playerId, `bot-${uid()}`);
   broadcastRoom(room);
   return { ok: true };
@@ -1072,6 +1416,7 @@ function boardPayload(board, viewerId = null) {
     id: p.id, name: p.name, char: p.char, pet: p.pet, petLevel: p.petLevel,
     profileId: p.profileId || null, bot: !!p.bot,
     bet: p.bet, score: p.score || 0, status: p.status || 'waiting',
+    ready: !!p.ready, seat: Number.isInteger(p.seat) ? p.seat : null,
     total: handTotal(p.hand || []),
     hand: board.game === 'blackjack' ? (p.hand || []) : undefined,
     role: board.game === 'impostor' && board.phase === 'finished' ? p.role : undefined,
@@ -1085,7 +1430,7 @@ function boardPayload(board, viewerId = null) {
     bet: board.bet,
     min: cfg.min ?? 2,
     max: cfg.max ?? 8,
-    queueLeft: board.queue?.startedAt ? Math.max(0, Math.ceil((board.queue.startedAt + 10000 - now()) / 1000)) : 0,
+    queueLeft: 0,
     inGame: viewerId ? board.players.has(viewerId) : false,
     youId: viewerId,
     players,
@@ -1137,18 +1482,16 @@ function boardPayload(board, viewerId = null) {
   return payload;
 }
 
-function emitBoard(room) {
-  if (!room.board) {
-    io.to(room.code).emit('board:state', null);
-    return;
-  }
-  for (const p of room.players.values()) {
-    io.to(p.id).emit('board:state', boardPayload(room.board, p.id));
+function emitBoard(room, board = null) {
+  if (!board) return;
+  for (const p of board.players.values()) {
+    if (isBot(p.id)) continue;
+    io.to(p.id).emit('board:state', boardPayload(board, p.id));
   }
 }
 
-function broadcastBoard(room) {
-  emitBoard(room);
+function broadcastBoard(room, board = null) {
+  emitBoard(room, board);
 }
 
 function addBoardTimer(board, fn, ms) {
@@ -1164,18 +1507,23 @@ function clearBoardTimers(board) {
   clearTimeout(board.turnTimer);
   clearTimeout(board.phaseTimer);
   clearTimeout(board.cleanupTimer);
+  clearTimeout(board.autoStartTimer);
   board.turnTimer = null;
   board.phaseTimer = null;
   board.cleanupTimer = null;
+  board.autoStartTimer = null;
 }
 
-function scheduleBoardCleanup(room) {
-  if (!room.board) return;
-  clearTimeout(room.board.cleanupTimer);
-  room.board.cleanupTimer = setTimeout(() => {
-    if (room.board && room.board.phase === 'finished') {
-      room.board = null;
-      emitBoard(room);
+function scheduleBoardCleanup(room, board = null) {
+  const target = board || null;
+  if (!target) return;
+  clearTimeout(target.cleanupTimer);
+  target.cleanupTimer = setTimeout(() => {
+    if (room.boards.get(target.game) === target && target.phase === 'finished') {
+      room.boards.delete(target.game);
+      for (const p of target.players.values()) {
+        if (!isBot(p.id)) io.to(p.id).emit('board:state', null);
+      }
       broadcastRoom(room);
     }
   }, 60000);
@@ -1200,11 +1548,11 @@ function createBoard(room, game, playerId, bet) {
     board.players.set(playerId, {
       id: player.id, profileId: player.profileId || null, bot: false,
       name: player.name, char: player.char, pet: player.pet, petLevel: player.petLevel,
-      bet: board.bet, score: 0, status: 'waiting', hand: [], role: null,
+      bet: board.bet, score: 0, status: 'waiting', hand: [], role: null, ready: false,
     });
     player.busy = true;
   }
-  room.board = board;
+  room.boards.set(game, board);
   return board;
 }
 
@@ -1215,44 +1563,10 @@ function addBotToBoard(room, board) {
   const entry = {
     id: bot.id, profileId: null, bot: true,
     name: bot.name, char: bot.char, pet: bot.pet, petLevel: bot.petLevel,
-    bet: 0, score: 0, status: 'waiting', hand: [], role: null,
+    bet: 0, score: 0, status: 'waiting', hand: [], role: null, ready: true,
   };
   board.players.set(bot.id, entry);
   return entry;
-}
-
-function armBoardQueue(room) {
-  const board = room.board;
-  if (!board || board.phase !== 'lobby') return;
-  const cfg = BOARD[board.game] || {};
-  const min = cfg.min ?? 2;
-  const humans = [...board.players.values()].filter((p) => !p.bot);
-  if (humans.length >= Math.max(2, min)) {
-    if (board.queue?.timer) clearTimeout(board.queue.timer);
-    board.queue = null;
-    clearTimeout(room.boardQueueTimer);
-    broadcastRoom(room);
-    return;
-  }
-  if (board.queue) return;
-  board.queue = { startedAt: now(), timer: null };
-  board.queue.timer = setTimeout(() => {
-    if (room.board !== board || board.phase !== 'lobby') return;
-    if (![...board.players.values()].some((p) => !p.bot)) {
-      clearBoardTimers(board);
-      room.board = null;
-      emitBoard(room);
-      broadcastRoom(room);
-      return;
-    }
-    fillBoardWithBots(room, board);
-    board.queue = null;
-    broadcastBoard(room);
-    broadcastRoom(room);
-    beginBoard(room);
-  }, 10000);
-  room.boardQueueTimer = board.queue.timer;
-  broadcastRoom(room);
 }
 
 function fillBoardWithBots(room, board) {
@@ -1264,17 +1578,20 @@ function fillBoardWithBots(room, board) {
   while (board.players.size < target && guard++ < 10) addBotToBoard(room, board);
 }
 
-function boardPlayWithBot(room, playerId) {
-  const board = room.board;
+function boardPlayWithBot(room, playerId, game = null) {
+  let board = game ? boardOf(room, game) : boardForPlayer(room, playerId);
+  if (!board && game) {
+    const res = joinBoard(room, playerId, game, 0);
+    if (res.error) return res;
+    board = res.board;
+  }
   if (!board) return { error: 'No hay ninguna mesa abierta.' };
   if (!board.players.has(playerId)) return { error: 'No estás sentado en esa mesa.' };
   if (board.phase !== 'lobby') return { error: 'La partida ya empezó.' };
-  if (board.queue?.timer) clearTimeout(board.queue.timer);
-  board.queue = null;
   fillBoardWithBots(room, board);
-  broadcastBoard(room);
+  broadcastBoard(room, board);
   broadcastRoom(room);
-  beginBoard(room);
+  beginBoard(room, board);
   return { ok: true };
 }
 
@@ -1283,11 +1600,14 @@ function joinBoard(room, playerId, game, bet) {
   if (!cfg) return { error: 'Minijuego de mesa desconocido.' };
   const player = room.players.get(playerId);
   if (!player) return { error: 'Jugador no encontrado.' };
-  if (room.race && room.race.state === 'running') return { error: 'Hay una carrera en marcha.' };
-  if (room.duel && !room.duel.finished) return { error: 'Hay un duelo en marcha.' };
-  if (!room.board) createBoard(room, game, playerId, bet);
-  const board = room.board;
-  if (board.game !== game) return { error: `La mesa ya está ocupada con ${BOARD[board.game]?.name || board.game}.` };
+  const current = playerTable(room, playerId);
+  if (current && !(current.kind === 'board' && current.game === game)) {
+    return { error: current.kind === 'race' ? 'Termina la carrera antes de sentarte en otra mesa.' : current.kind === 'duel' ? 'Termina el duelo antes de sentarte en otra mesa.' : 'Ya estás sentado en otra mesa.' };
+  }
+  let board = boardOf(room, game);
+  if (!board || (board.phase === 'finished' && board.players.size === 0)) {
+    board = createBoard(room, game, playerId, bet);
+  }
   if (board.phase !== 'lobby') return { error: 'La partida ya está en marcha.' };
   if (board.players.size >= cfg.max) return { error: `La mesa está llena (${cfg.max} jugadores).` };
   const b = clamp(Math.floor(Number(bet) || board.bet || 0), 0, 100);
@@ -1295,30 +1615,57 @@ function joinBoard(room, playerId, game, bet) {
     board.players.set(playerId, {
       id: player.id, profileId: player.profileId || null, bot: false,
       name: player.name, char: player.char, pet: player.pet, petLevel: player.petLevel,
-      bet: b, score: 0, status: 'waiting', hand: [], role: null,
+      bet: b, score: 0, status: 'waiting', hand: [], role: null, ready: false,
     });
     player.busy = true;
+    clearTimeout(board.autoStartTimer);
+    board.autoStartTimer = null;
   } else {
     board.players.get(playerId).bet = b;
   }
   board.bet = Math.max(board.bet, b);
-  armBoardQueue(room);
-  broadcastBoard(room);
+  broadcastBoard(room, board);
   broadcastRoom(room);
   return { ok: true, board };
 }
 
+function setBoardReady(room, playerId, ready) {
+  const board = boardForPlayer(room, playerId);
+  if (!board) return { error: 'No estás sentado en una mesa.' };
+  if (board.phase !== 'lobby') return { error: 'La partida ya empezó.' };
+  const entry = board.players.get(playerId);
+  if (!entry) return { error: 'No estás sentado en esa mesa.' };
+  entry.ready = !!ready;
+  clearTimeout(board.autoStartTimer);
+  board.autoStartTimer = null;
+  const cfg = BOARD[board.game] || {};
+  const entries = [...board.players.values()];
+  if (entry.ready && entries.length >= (cfg.min ?? 2) && entries.every((p) => p.ready)) {
+    board.autoStartTimer = setTimeout(() => {
+      if (room.boards.get(board.game) !== board || board.phase !== 'lobby') return;
+      const still = [...board.players.values()];
+      if (still.length >= (cfg.min ?? 2) && still.every((p) => p.ready)) beginBoard(room, board);
+    }, 900);
+    board.timers.push(board.autoStartTimer);
+  }
+  broadcastBoard(room, board);
+  broadcastRoom(room);
+  return { ok: true };
+}
+
 function leaveBoard(room, playerId) {
-  const board = room.board;
+  const board = boardForPlayer(room, playerId);
   if (!board) return false;
   const p = room.players.get(playerId);
   if (p) p.busy = false;
   board.players.delete(playerId);
+  clearTimeout(board.autoStartTimer);
+  board.autoStartTimer = null;
   const humans = [...board.players.values()].filter((q) => !q.bot);
   if (board.players.size === 0 || (humans.length === 0 && board.phase === 'lobby')) {
     clearBoardTimers(board);
-    room.board = null;
-    emitBoard(room);
+    room.boards.delete(board.game);
+    emitBoard(room, board);
     broadcastRoom(room);
     return true;
   }
@@ -1326,30 +1673,26 @@ function leaveBoard(room, playerId) {
   if (board.phase !== 'lobby' && board.phase !== 'finished') {
     const min = BOARD[board.game]?.min ?? 2;
     if (humans.length < 1) {
-      finishBoard(room, 'Un jugador abandonó la mesa.', [...board.players.keys()]);
+      finishBoard(room, board, 'Un jugador abandonó la mesa.', [...board.players.keys()]);
       return true;
     }
     if (humans.length < min && board.players.size < min) {
-      finishBoard(room, 'Un jugador abandonó la mesa.', [...board.players.keys()]);
+      finishBoard(room, board, 'Un jugador abandonó la mesa.', [...board.players.keys()]);
       return true;
     }
   }
-  if (board.phase === 'lobby') armBoardQueue(room);
   if (board.phase === 'finished') {
-    broadcastBoard(room);
+    broadcastBoard(room, board);
   } else {
-    broadcastBoard(room);
+    broadcastBoard(room, board);
     broadcastRoom(room);
   }
   return true;
 }
 
-function finishBoard(room, reason, winnerIds = [], extra = {}) {
-  const board = room.board;
+function finishBoard(room, board, reason, winnerIds = [], extra = {}) {
   if (!board || board.phase === 'finished') return;
   clearBoardTimers(board);
-  if (board.queue?.timer) clearTimeout(board.queue.timer);
-  board.queue = null;
   board.phase = 'finished';
   board.finishedAt = now();
   board.reason = reason || null;
@@ -1370,39 +1713,38 @@ function finishBoard(room, reason, winnerIds = [], extra = {}) {
     const player = room.players.get(p.id);
     if (player) player.busy = false;
   }
-  broadcastBoard(room);
+  broadcastBoard(room, board);
   broadcastRoom(room);
   const names = winnerIds.map((id) => board.players.get(id)?.name).filter(Boolean);
   notice(room, reason || (names.length ? `¡${names.join(' y ')} gana${names.length > 1 ? 'n' : ''} en ${cfg.name || 'la mesa'}!` : `${cfg.name || 'La partida'} termina en empate.`));
-  scheduleBoardCleanup(room);
+  scheduleBoardCleanup(room, board);
 }
 
-function startBoard(room, playerId) {
-  const board = room.board;
+function startBoard(room, playerId, game = null) {
+  const board = game ? boardOf(room, game) : boardForPlayer(room, playerId);
   if (!board) return { error: 'No hay ninguna mesa abierta.' };
-  if (board.hostId !== playerId) return { error: 'Solo el anfitrión puede empezar.' };
+  if (board.hostId !== playerId) return { error: 'Solo el anfitrión puede iniciar la partida.' };
   if (board.phase !== 'lobby') return { error: 'La partida ya empezó.' };
   const cfg = BOARD[board.game];
   if (board.players.size < cfg.min) return { error: `Necesitas al menos ${cfg.min} jugadores.` };
   if (board.players.size > cfg.max) return { error: `Máximo ${cfg.max} jugadores.` };
-  return beginBoard(room);
+  return beginBoard(room, board);
 }
 
-function beginBoard(room) {
-  const board = room.board;
-  if (!board || board.phase !== 'lobby') return { error: 'La mesa no está lista.' };
-  if (board.queue?.timer) clearTimeout(board.queue.timer);
-  board.queue = null;
-  if (board.game === 'connect4') startConnect4(room);
-  else if (board.game === 'rps') startRps(room);
-  else if (board.game === 'blackjack') startBlackjack(room);
-  else if (board.game === 'impostor') startImpostor(room);
+function beginBoard(room, board = null) {
+  const target = board || null;
+  if (!target || target.phase !== 'lobby') return { error: 'La mesa no está lista.' };
+  clearTimeout(target.autoStartTimer);
+  target.autoStartTimer = null;
+  if (target.game === 'connect4') startConnect4(room, target);
+  else if (target.game === 'rps') startRps(room, target);
+  else if (target.game === 'blackjack') startBlackjack(room, target);
+  else if (target.game === 'impostor') startImpostor(room, target);
   return { ok: true };
 }
 
 /* ---- Conecta 4 --------------------------------------------------- */
-function startConnect4(room) {
-  const board = room.board;
+function startConnect4(room, board) {
   board.phase = 'playing';
   board.cells = Array(42).fill(null);
   board.lastMove = null;
@@ -1413,20 +1755,19 @@ function startConnect4(room) {
   board.turnEndsAt = now() + BOARD.connect4.turnMs;
   let seat = 0;
   board.players.forEach((p) => { p.seat = seat++; p.status = 'playing'; });
-  broadcastBoard(room);
-  scheduleC4Turn(room);
+  broadcastBoard(room, board);
+  scheduleC4Turn(room, board);
   notice(room, '¡Conecta 4 Rápido! Cada jugador tiene 20 segundos por turno.');
 }
 
-function scheduleC4Turn(room) {
-  const board = room.board;
-  if (!board || board.game !== 'connect4' || board.phase !== 'playing') return;
+function scheduleC4Turn(room, board) {
+  if (!board || room.boards.get('connect4') !== board || board.game !== 'connect4' || board.phase !== 'playing') return;
   clearTimeout(board.turnTimer);
   board.turnEndsAt = now() + BOARD.connect4.turnMs;
   const botTurn = isBot(board.turnId);
   const delay = botTurn ? 900 + Math.floor(Math.random() * 900) : BOARD.connect4.turnMs;
   board.turnTimer = setTimeout(() => {
-    if (!room.board || room.board !== board || board.phase !== 'playing') return;
+    if (room.boards.get('connect4') !== board || board.phase !== 'playing') return;
     const valid = [];
     for (let c = 0; c < 7; c++) {
       for (let r = 5; r >= 0; r--) if (board.cells[r * 7 + c] == null) { valid.push(c); break; }
@@ -1436,7 +1777,7 @@ function scheduleC4Turn(room) {
 }
 
 function c4Drop(room, playerId, col, auto = false) {
-  const board = room.board;
+  const board = boardOf(room, 'connect4');
   if (!board || board.game !== 'connect4' || board.phase !== 'playing') return { error: 'La partida no está en marcha.' };
   if (board.turnId !== playerId) return { error: 'No es tu turno.' };
   col = Number(col);
@@ -1448,18 +1789,18 @@ function c4Drop(room, playerId, col, auto = false) {
   board.cells[row * 7 + col] = p.seat;
   board.lastMove = { col, row, seat: p.seat, playerId };
   if (checkC4Win(board.cells, row, col, p.seat)) {
-    finishBoard(room, `¡${p.name} conecta cuatro!`, [playerId]);
+    finishBoard(room, board, `¡${p.name} conecta cuatro!`, [playerId]);
     return { ok: true };
   }
   if (board.cells.every((c) => c != null)) {
     board.draw = true;
-    finishBoard(room, 'Tablero lleno: empate.', []);
+    finishBoard(room, board, 'Tablero lleno: empate.', []);
     return { ok: true };
   }
   const ids = [...board.players.keys()];
   board.turnId = ids[(ids.indexOf(playerId) + 1) % ids.length];
-  broadcastBoard(room);
-  scheduleC4Turn(room);
+  broadcastBoard(room, board);
+  scheduleC4Turn(room, board);
   return { ok: true, auto };
 }
 
@@ -1488,35 +1829,33 @@ function rpsWinner(a, b) {
   return 0;
 }
 
-function startRps(room) {
-  const board = room.board;
+function startRps(room, board) {
   board.phase = 'choosing';
   board.round = 1;
   board.choices = new Map();
   board.lastResult = null;
   board.players.forEach((p) => { p.score = 0; p.status = 'waiting'; });
   board.roundEndsAt = now() + BOARD.rps.roundMs;
-  broadcastBoard(room);
-  scheduleRpsRound(room);
+  broadcastBoard(room, board);
+  scheduleRpsRound(room, board);
   notice(room, '¡Piedra, Papel, Tijera o Hechizo! Mejor de 3 rondas.');
 }
 
-function scheduleRpsRound(room) {
-  const board = room.board;
-  if (!board || board.game !== 'rps' || board.phase !== 'choosing') return;
+function scheduleRpsRound(room, board) {
+  if (!board || room.boards.get('rps') !== board || board.game !== 'rps' || board.phase !== 'choosing') return;
   clearTimeout(board.phaseTimer);
   board.roundEndsAt = now() + BOARD.rps.roundMs;
   board.phaseTimer = setTimeout(() => {
-    if (!room.board || room.board !== board || board.phase !== 'choosing') return;
+    if (room.boards.get('rps') !== board || board.phase !== 'choosing') return;
     for (const id of board.players.keys()) {
       if (!board.choices.has(id)) board.choices.set(id, ['rock', 'paper', 'scissors', 'spell'][Math.floor(Math.random() * 4)]);
     }
-    resolveRps(room);
+    resolveRps(room, board);
   }, BOARD.rps.roundMs);
 }
 
 function rpsChoose(room, playerId, choice) {
-  const board = room.board;
+  const board = boardOf(room, 'rps');
   if (!board || board.game !== 'rps' || board.phase !== 'choosing') return { error: 'La ronda no está abierta.' };
   if (!['rock', 'paper', 'scissors', 'spell'].includes(choice)) return { error: 'Carta inválida.' };
   if (!board.players.has(playerId)) return { error: 'No estás en la mesa.' };
@@ -1525,14 +1864,13 @@ function rpsChoose(room, playerId, choice) {
   for (const p of board.players.values()) {
     if (p.bot && !board.choices.has(p.id)) board.choices.set(p.id, pickOne(['rock', 'paper', 'scissors', 'spell']));
   }
-  if (board.choices.size >= board.players.size) resolveRps(room);
-  else broadcastBoard(room);
+  if (board.choices.size >= board.players.size) resolveRps(room, board);
+  else broadcastBoard(room, board);
   return { ok: true };
 }
 
-function resolveRps(room) {
-  const board = room.board;
-  if (!board || board.game !== 'rps' || board.phase !== 'choosing') return;
+function resolveRps(room, board) {
+  if (!board || room.boards.get('rps') !== board || board.game !== 'rps' || board.phase !== 'choosing') return;
   clearTimeout(board.phaseTimer);
   const [a, b] = [...board.players.keys()];
   const ca = board.choices.get(a) || 'rock';
@@ -1550,27 +1888,26 @@ function resolveRps(room) {
   };
   board.phase = 'reveal';
   board.roundEndsAt = now() + 2600;
-  broadcastBoard(room);
+  broadcastBoard(room, board);
   board.phaseTimer = setTimeout(() => {
-    if (!room.board || room.board !== board || board.phase !== 'reveal') return;
+    if (room.boards.get('rps') !== board || board.phase !== 'reveal') return;
     const scores = [board.players.get(a)?.score || 0, board.players.get(b)?.score || 0];
     if (scores[0] >= 2 || scores[1] >= 2 || board.round >= 5) {
       const winners = scores[0] > scores[1] ? [a] : scores[1] > scores[0] ? [b] : [];
-      finishBoard(room, winners.length ? 'Duelo de cartas terminado.' : 'Duelo de cartas empatado.', winners);
+      finishBoard(room, board, winners.length ? 'Duelo de cartas terminado.' : 'Duelo de cartas empatado.', winners);
       return;
     }
     board.round++;
     board.choices.clear();
     board.phase = 'choosing';
     board.roundEndsAt = now() + BOARD.rps.roundMs;
-    broadcastBoard(room);
-    scheduleRpsRound(room);
+    broadcastBoard(room, board);
+    scheduleRpsRound(room, board);
   }, 2600);
 }
 
 /* ---- Blackjack ---------------------------------------------------- */
-function startBlackjack(room) {
-  const board = room.board;
+function startBlackjack(room, board) {
   board.phase = 'playing';
   board.deck = newDeck();
   board.dealer = [board.deck.pop(), board.deck.pop()];
@@ -1581,31 +1918,30 @@ function startBlackjack(room) {
     p.status = handTotal(p.hand) === 21 ? 'stand' : 'playing';
     p.total = handTotal(p.hand);
   }
-  broadcastBoard(room);
+  broadcastBoard(room, board);
   notice(room, 'Rufián reparte las cartas. ¡Que la suerte os acompañe!');
-  scheduleBlackjackBots(room);
-  if ([...board.players.values()].every((p) => p.status !== 'playing')) bjDealerPlay(room);
+  scheduleBlackjackBots(room, board);
+  if ([...board.players.values()].every((p) => p.status !== 'playing')) bjDealerPlay(room, board);
 }
 
-function scheduleBlackjackBots(room) {
-  const board = room.board;
-  if (!board || board.game !== 'blackjack' || board.phase !== 'playing') return;
+function scheduleBlackjackBots(room, board) {
+  if (!board || room.boards.get('blackjack') !== board || board.game !== 'blackjack' || board.phase !== 'playing') return;
   for (const p of board.players.values()) {
     if (!p.bot || p.status !== 'playing') continue;
     addBoardTimer(board, () => {
-      if (!room.board || room.board !== board || board.phase !== 'playing') return;
+      if (room.boards.get('blackjack') !== board || board.phase !== 'playing') return;
       const bot = board.players.get(p.id);
       if (!bot || bot.status !== 'playing') return;
       const total = handTotal(bot.hand || []);
       if (total >= 17 || Math.random() < 0.18) bjStand(room, bot.id);
       else bjHit(room, bot.id);
-      scheduleBlackjackBots(room);
+      scheduleBlackjackBots(room, board);
     }, 700 + Math.floor(Math.random() * 900));
   }
 }
 
 function bjHit(room, playerId) {
-  const board = room.board;
+  const board = boardOf(room, 'blackjack');
   if (!board || board.game !== 'blackjack' || board.phase !== 'playing') return { error: 'La mesa no está repartiendo.' };
   const p = board.players.get(playerId);
   if (!p || p.status !== 'playing') return { error: 'Ya has terminado tu turno.' };
@@ -1613,25 +1949,24 @@ function bjHit(room, playerId) {
   p.total = handTotal(p.hand);
   if (p.total > 21) p.status = 'bust';
   else if (p.total === 21) p.status = 'stand';
-  broadcastBoard(room);
-  if ([...board.players.values()].every((q) => q.status !== 'playing')) addBoardTimer(board, () => bjDealerPlay(room), 900);
+  broadcastBoard(room, board);
+  if ([...board.players.values()].every((q) => q.status !== 'playing')) addBoardTimer(board, () => bjDealerPlay(room, board), 900);
   return { ok: true };
 }
 
 function bjStand(room, playerId) {
-  const board = room.board;
+  const board = boardOf(room, 'blackjack');
   if (!board || board.game !== 'blackjack' || board.phase !== 'playing') return { error: 'La mesa no está repartiendo.' };
   const p = board.players.get(playerId);
   if (!p || p.status !== 'playing') return { error: 'Ya has terminado tu turno.' };
   p.status = 'stand';
-  broadcastBoard(room);
-  if ([...board.players.values()].every((q) => q.status !== 'playing')) addBoardTimer(board, () => bjDealerPlay(room), 900);
+  broadcastBoard(room, board);
+  if ([...board.players.values()].every((q) => q.status !== 'playing')) addBoardTimer(board, () => bjDealerPlay(room, board), 900);
   return { ok: true };
 }
 
-function bjDealerPlay(room) {
-  const board = room.board;
-  if (!board || board.game !== 'blackjack' || board.phase !== 'playing') return;
+function bjDealerPlay(room, board) {
+  if (!board || room.boards.get('blackjack') !== board || board.game !== 'blackjack' || board.phase !== 'playing') return;
   board.dealerRevealed = true;
   let total = handTotal(board.dealer);
   while (total < 17) {
@@ -1654,13 +1989,12 @@ function bjDealerPlay(room) {
     payouts[p.id] = payout;
   }
   board.phase = 'result';
-  broadcastBoard(room);
-  addBoardTimer(board, () => finishBoard(room, total > 21 ? 'Rufián se pasa de 21.' : 'Rufián muestra sus cartas.', winners, { payouts }), 2400);
+  broadcastBoard(room, board);
+  addBoardTimer(board, () => finishBoard(room, board, total > 21 ? 'Rufián se pasa de 21.' : 'Rufián muestra sus cartas.', winners, { payouts }), 2400);
 }
 
 /* ---- El Impostor de la Taberna ----------------------------------- */
-function startImpostor(room) {
-  const board = room.board;
+function startImpostor(room, board) {
   const category = IMPOSTOR_CATEGORIES[Math.floor(Math.random() * IMPOSTOR_CATEGORIES.length)];
   board.category = category.name;
   board.word = category.words[Math.floor(Math.random() * category.words.length)];
@@ -1676,29 +2010,28 @@ function startImpostor(room) {
   board.votes = new Map();
   board.phase = 'clues';
   board.phaseEndsAt = now() + BOARD.impostor.clueMs;
-  broadcastBoard(room);
-  scheduleImpostorClue(room);
+  broadcastBoard(room, board);
+  scheduleImpostorClue(room, board);
   notice(room, `El Impostor: categoría «${category.name}». Una pista por turno, sin decir la palabra.`);
 }
 
-function scheduleImpostorClue(room) {
-  const board = room.board;
-  if (!board || board.game !== 'impostor' || board.phase !== 'clues') return;
+function scheduleImpostorClue(room, board) {
+  if (!board || room.boards.get('impostor') !== board || board.game !== 'impostor' || board.phase !== 'clues') return;
   clearTimeout(board.phaseTimer);
   const current = board.clueOrder[board.clueIndex];
   board.phaseEndsAt = now() + BOARD.impostor.clueMs;
-  broadcastBoard(room);
+  broadcastBoard(room, board);
   const botTurn = isBot(current);
   const delay = botTurn ? 900 + Math.floor(Math.random() * 900) : BOARD.impostor.clueMs;
   board.phaseTimer = setTimeout(() => {
-    if (!room.board || room.board !== board || board.phase !== 'clues') return;
+    if (room.boards.get('impostor') !== board || board.phase !== 'clues') return;
     const clue = botTurn ? pickOne(['mmm…', 'creo que sí', 'nada sospechoso', 'por aquí huele raro', 'yo diría que no']) : '…';
     impostorClue(room, current, clue, true);
   }, delay);
 }
 
 function impostorClue(room, playerId, text, auto = false) {
-  const board = room.board;
+  const board = boardOf(room, 'impostor');
   if (!board || board.game !== 'impostor' || board.phase !== 'clues') return { error: 'No es el momento de dar pistas.' };
   const current = board.clueOrder[board.clueIndex];
   if (current !== playerId) return { error: 'Espera tu turno.' };
@@ -1710,53 +2043,52 @@ function impostorClue(room, playerId, text, auto = false) {
     board.phase = 'voting';
     board.votes = new Map();
     board.phaseEndsAt = now() + BOARD.impostor.voteMs;
-    broadcastBoard(room);
+    broadcastBoard(room, board);
     scheduleImpostorBotVotes(room, board);
     board.phaseTimer = setTimeout(() => {
-      if (!room.board || room.board !== board || board.phase !== 'voting') return;
+      if (room.boards.get('impostor') !== board || board.phase !== 'voting') return;
       for (const id of board.players.keys()) {
         if (!board.votes.has(id)) {
           const options = [...board.players.keys()].filter((x) => x !== id);
           board.votes.set(id, options[Math.floor(Math.random() * options.length)]);
         }
       }
-      impostorTally(room);
+      impostorTally(room, board);
     }, BOARD.impostor.voteMs);
   } else {
-    scheduleImpostorClue(room);
+    scheduleImpostorClue(room, board);
   }
   return { ok: true, auto };
 }
 
 function impostorVote(room, playerId, targetId) {
-  const board = room.board;
+  const board = boardOf(room, 'impostor');
   if (!board || board.game !== 'impostor' || board.phase !== 'voting') return { error: 'La votación no está abierta.' };
   if (!board.players.has(playerId)) return { error: 'No estás en la mesa.' };
   if (!board.players.has(targetId) || targetId === playerId) return { error: 'Voto inválido.' };
   board.votes.set(playerId, targetId);
-  if (board.votes.size >= board.players.size) impostorTally(room);
-  else broadcastBoard(room);
+  if (board.votes.size >= board.players.size) impostorTally(room, board);
+  else broadcastBoard(room, board);
   return { ok: true };
 }
 
 function scheduleImpostorBotVotes(room, board) {
-  if (!board || board.game !== 'impostor' || board.phase !== 'voting') return;
+  if (!board || room.boards.get('impostor') !== board || board.game !== 'impostor' || board.phase !== 'voting') return;
   addBoardTimer(board, () => {
-    if (!room.board || room.board !== board || board.phase !== 'voting') return;
+    if (room.boards.get('impostor') !== board || board.phase !== 'voting') return;
     for (const p of board.players.values()) {
       if (p.bot && !board.votes.has(p.id)) {
         const options = [...board.players.keys()].filter((x) => x !== p.id);
         board.votes.set(p.id, pickOne(options));
       }
     }
-    if (board.votes.size >= board.players.size) impostorTally(room);
-    else broadcastBoard(room);
+    if (board.votes.size >= board.players.size) impostorTally(room, board);
+    else broadcastBoard(room, board);
   }, 2600);
 }
 
-function impostorTally(room) {
-  const board = room.board;
-  if (!board || board.game !== 'impostor' || board.phase !== 'voting') return;
+function impostorTally(room, board) {
+  if (!board || room.boards.get('impostor') !== board || board.game !== 'impostor' || board.phase !== 'voting') return;
   clearTimeout(board.phaseTimer);
   const counts = {};
   for (const target of board.votes.values()) counts[target] = (counts[target] || 0) + 1;
@@ -1783,7 +2115,7 @@ function impostorTally(room) {
   const reason = crewWin
     ? `El calabozo se lleva a ${ejectedPlayer?.name || 'al impostor'}. ¡El pueblo gana!`
     : `Expulsaron a ${ejectedPlayer?.name || 'un inocente'}. El impostor era ${impostor?.name || '—'} y se escapa entre risas.`;
-  finishBoard(room, reason, winners);
+  finishBoard(room, board, reason, winners);
 }
 
 /* ------------------------------------------------------------------ *
@@ -2158,7 +2490,28 @@ io.on('connection', (socket) => {
     const room = rooms.get(socketRoom.get(socket.id));
     if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
     const res = joinDuelQueue(room, socket.id);
-    ack?.(res.error ? { ok: false, error: res.error } : { ok: true, matched: !!res.matched, queued: !!res.queued });
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true, queued: true });
+  });
+
+  socket.on('duel:unqueue', (_payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = removeDuelSeat(room, socket.id);
+    ack?.(res);
+  });
+
+  socket.on('duel:ready', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = duelReady(room, socket.id, !!payload?.ready);
+    ack?.(res);
+  });
+
+  socket.on('duel:start', (_payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = startDuelTable(room, socket.id);
+    ack?.(res);
   });
 
   socket.on('duel:bot', (_payload, ack) => {
@@ -2175,11 +2528,19 @@ io.on('connection', (socket) => {
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
-  socket.on('board:bot', (_payload, ack) => {
+  socket.on('board:bot', (payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
     if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
-    const res = boardPlayWithBot(room, socket.id);
+    const res = boardPlayWithBot(room, socket.id, payload?.game ? String(payload.game) : null);
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
+  socket.on('game:invite', (payload, ack) => {
+    sendGameInvite(socket, payload, (res) => ack?.(res));
+  });
+
+  socket.on('game:invite:respond', (payload, ack) => {
+    respondGameInvite(socket, payload, (res) => ack?.(res));
   });
 
   socket.on('invite:send', (payload, ack) => {
@@ -2252,31 +2613,33 @@ io.on('connection', (socket) => {
     if (!room?.race || room.race.state !== 'lobby') return;
     const entry = room.race.players.get(socket.id);
     if (entry) entry.ready = !!payload?.ready;
+    clearTimeout(room.race.autoStartTimer);
+    room.race.autoStartTimer = null;
     broadcastRace(room);
+    broadcastRoom(room);
     const entries = [...room.race.players.values()];
     if (entries.length >= 2 && entries.every((p) => p.ready)) {
       // pequeño margen para que todos vean que están listos
-      if (!room.race.autoStartTimer) {
-        room.race.autoStartTimer = setTimeout(() => {
-          if (room.race && room.race.state === 'lobby') startRaceCountdown(room);
-        }, 1600);
-      }
+      room.race.autoStartTimer = setTimeout(() => {
+        if (room.race && room.race.state === 'lobby') startRaceCountdown(room);
+      }, 1600);
     }
   });
 
   socket.on('race:start', () => {
     const room = rooms.get(socketRoom.get(socket.id));
     if (!room?.race || room.race.state !== 'lobby') return;
-    if (room.race.hostId !== socket.id && !room.race.players.has(socket.id)) return;
+    if (room.race.hostId !== socket.id) {
+      socket.emit('room:error', { message: 'Solo el anfitrión puede iniciar la carrera.' });
+      return;
+    }
     const entries = [...room.race.players.values()];
     if (entries.length < 2) {
       socket.emit('room:error', { message: 'La carrera necesita al menos 2 jugadores.' });
       return;
     }
-    if (!entries.every((p) => p.ready)) {
-      socket.emit('room:error', { message: 'Todos deben estar listos para arrancar.' });
-      return;
-    }
+    clearTimeout(room.race.autoStartTimer);
+    room.race.autoStartTimer = null;
     startRaceCountdown(room);
   });
 
@@ -2329,9 +2692,13 @@ io.on('connection', (socket) => {
 
   socket.on('duel:leave', () => {
     const room = rooms.get(socketRoom.get(socket.id));
-    if (!room?.duel || !room.duel.finished) return;
-    room.duel = null;
-    broadcastRoom(room);
+    if (!room) return;
+    if (room.duel && room.duel.finished) {
+      room.duel = null;
+      broadcastRoom(room);
+      return;
+    }
+    removeDuelSeat(room, socket.id);
   });
 
   socket.on('board:join', (payload, ack) => {
@@ -2343,57 +2710,64 @@ io.on('connection', (socket) => {
     ack?.({ ok: true, game });
   });
 
+  socket.on('board:ready', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = setBoardReady(room, socket.id, !!payload?.ready);
+    ack?.(res);
+  });
+
   socket.on('board:leave', () => {
     const room = rooms.get(socketRoom.get(socket.id));
-    if (!room?.board) return;
+    if (!room) return;
     leaveBoard(room, socket.id);
   });
 
-  socket.on('board:start', (_payload, ack) => {
+  socket.on('board:start', (payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
     if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
-    const res = startBoard(room, socket.id);
+    const res = startBoard(room, socket.id, payload?.game ? String(payload.game) : null);
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
   socket.on('c4:drop', (payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
-    if (!room?.board) return ack?.({ ok: false, error: 'No hay mesa de Conecta 4.' });
+    if (!room?.boards?.has('connect4')) return ack?.({ ok: false, error: 'No hay mesa de Conecta 4.' });
     const res = c4Drop(room, socket.id, payload?.col);
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
   socket.on('rps:choose', (payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
-    if (!room?.board) return ack?.({ ok: false, error: 'No hay mesa de cartas.' });
+    if (!room?.boards?.has('rps')) return ack?.({ ok: false, error: 'No hay mesa de cartas.' });
     const res = rpsChoose(room, socket.id, String(payload?.choice || ''));
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
   socket.on('bj:hit', (_payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
-    if (!room?.board) return ack?.({ ok: false, error: 'No hay mesa de blackjack.' });
+    if (!room?.boards?.has('blackjack')) return ack?.({ ok: false, error: 'No hay mesa de blackjack.' });
     const res = bjHit(room, socket.id);
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
   socket.on('bj:stand', (_payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
-    if (!room?.board) return ack?.({ ok: false, error: 'No hay mesa de blackjack.' });
+    if (!room?.boards?.has('blackjack')) return ack?.({ ok: false, error: 'No hay mesa de blackjack.' });
     const res = bjStand(room, socket.id);
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
   socket.on('impostor:clue', (payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
-    if (!room?.board) return ack?.({ ok: false, error: 'No hay partida de impostor.' });
+    if (!room?.boards?.has('impostor')) return ack?.({ ok: false, error: 'No hay partida de impostor.' });
     const res = impostorClue(room, socket.id, payload?.text);
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
   socket.on('impostor:vote', (payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
-    if (!room?.board) return ack?.({ ok: false, error: 'No hay votación abierta.' });
+    if (!room?.boards?.has('impostor')) return ack?.({ ok: false, error: 'No hay votación abierta.' });
     const res = impostorVote(room, socket.id, String(payload?.target || ''));
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
@@ -2429,16 +2803,19 @@ function detachSocketRoom(socket) {
 function leaveRoom(room, playerId, reason) {
   const player = room.players.get(playerId);
   if (!player) return;
+  clearInvitesForPlayer(room, player);
   removeFromMinigames(room, playerId, reason);
   if (room.duelQueue?.players?.includes(playerId)) {
     room.duelQueue.players = room.duelQueue.players.filter((id) => id !== playerId);
+    room.duelQueue.ready?.delete?.(playerId);
+    clearTimeout(room.duelQueue.autoStartTimer);
     if (!room.duelQueue.players.length) {
-      clearTimeout(room.duelQueue.timer);
+      clearTimeout(room.duelQueueTimer);
       room.duelQueue = null;
     }
   }
   room.players.delete(playerId);
-  profileSockets.get(player.profileId)?.delete(playerId);
+  emitFriendState(player.profileId);
   for (const [inviteId, inv] of room.invites) {
     if (inv.fromId === playerId || inv.toId === playerId) {
       clearTimeout(inv.timer);
@@ -2451,9 +2828,11 @@ function leaveRoom(room, playerId, reason) {
     if (room.race?.tick) clearInterval(room.race.tick);
     if (room.race) { (room.race.timers || []).forEach(clearTimeout); clearTimeout(room.race.cleanupTimer); }
     if (room.duel) { clearDuelTimers(room.duel); clearTimeout(room.duel.cleanupTimer); }
-    if (room.board) clearBoardTimers(room.board);
+    for (const board of room.boards?.values?.() || []) clearBoardTimers(board);
+    room.boards?.clear?.();
     for (const inv of room.invites.values()) clearTimeout(inv.timer);
     room.invites.clear();
+    clearRoomGameInvites(room);
     clearRoomTimers(room);
     rooms.delete(room.code);
     return;

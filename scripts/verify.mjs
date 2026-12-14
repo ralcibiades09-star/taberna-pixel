@@ -908,10 +908,17 @@ async function main() {
     });
     await step('Conecta 4 Rápido se juega por turnos y paga la apuesta', async () => {
       const coinsBefore = await C.page.evaluate(() => window.__taberna.coins);
-      await C.page.evaluate(() => window.__taberna.joinBoard('connect4', 10));
-      await D.page.evaluate(() => window.__taberna.joinBoard('connect4', 10));
+      await C.page.evaluate(() => window.__taberna.openTableLobby('connect4'));
+      await C.page.waitForSelector('.table-seat-count');
+      assert.ok((await C.page.locator('.table-seat-count').innerText()).includes('0/2'), 'La sala compartida no mostró 0/2 asientos');
+      await C.page.locator('[data-tl-bet="10"]').click();
+      await C.page.locator('[data-tl-join]').click();
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      await D.page.evaluate(() => window.__taberna.openTableLobby('connect4'));
+      await D.page.waitForSelector('.table-seat-count');
+      await D.page.locator('[data-tl-join]').click();
       try {
-        await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+        await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.players?.length === 2, null, { timeout: 8000 });
       } catch (err) {
         const diag = await C.page.evaluate(() => ({
           joined: window.__taberna.app.net.joined,
@@ -931,12 +938,30 @@ async function main() {
             race: window.__taberna.room?.race?.state,
             duel: window.__taberna.room?.duel && { finished: window.__taberna.room.duel.finished },
             champion: window.__taberna.room?.champion?.name,
+            tables: window.__taberna.room?.tables,
           },
         }));
         throw new Error(`board diag ${JSON.stringify(diag)}`);
       }
       await D.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
-      await C.page.evaluate(() => window.__taberna.boardStart());
+      const shared = await C.page.evaluate(() => ({
+        table: window.__taberna.room?.tables?.connect4,
+        overlay: document.querySelector('#minigame-layer .board-center')?.innerText || '',
+        inviteBtn: !!document.querySelector('#minigame-layer [data-invite]'),
+      }));
+      assert.equal(shared.table?.count, 2, 'La sala compartida no registró los 2 asientos');
+      assert.equal(shared.table?.max, 2);
+      assert.ok(shared.table?.players?.some((p) => p.name === 'Brasa') && shared.table.players.some((p) => p.name === 'Tilo'));
+      assert.ok(shared.overlay.includes('2/2'), `La mesa no mostró 2/2 asientos: ${shared.overlay}`);
+      assert.equal(shared.inviteBtn, true, 'Falta el botón Invitar a Jugar en el lobby de la mesa');
+      await C.page.waitForTimeout(11200);
+      const stillLobby = await C.page.evaluate(() => ({
+        phase: window.__taberna.app.minigames.board?.state?.phase,
+        bots: (window.__taberna.app.minigames.board?.state?.players || []).filter((p) => p.bot).length,
+      }));
+      assert.equal(stillLobby.phase, 'lobby', 'Conecta 4 arrancó solo antes de que el anfitrión iniciara');
+      assert.equal(stillLobby.bots, 0, 'Conecta 4 metió un bot automáticamente');
+      await C.page.evaluate(() => window.__taberna.boardStart('connect4'));
       await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'playing', null, { timeout: 8000 });
       for (let i = 0; i < 7; i++) {
         const snap = await C.page.evaluate(() => ({
@@ -1006,11 +1031,28 @@ async function main() {
       await C.page.waitForTimeout(500);
     });
     await step('El Impostor de la Taberna completa pistas y votación', async () => {
-      await C.page.evaluate(() => window.__taberna.joinBoard('impostor', 10));
-      await D.page.evaluate(() => window.__taberna.joinBoard('impostor', 10));
-      await E.page.evaluate(() => window.__taberna.joinBoard('impostor', 10));
+      await C.page.evaluate(() => window.__taberna.openTableLobby('impostor'));
+      await C.page.waitForSelector('.table-seat-count');
+      await C.page.locator('[data-tl-join]').click();
       await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
-      await C.page.evaluate(() => window.__taberna.boardStart());
+      await D.page.evaluate(() => window.__taberna.openTableLobby('impostor'));
+      await D.page.waitForSelector('.table-seat-count');
+      await D.page.locator('[data-tl-join]').click();
+      await E.page.evaluate(() => window.__taberna.openTableLobby('impostor'));
+      await E.page.waitForSelector('.table-seat-count');
+      await E.page.locator('[data-tl-join]').click();
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.players?.length === 3, null, { timeout: 8000 });
+      await E.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      const shared = await C.page.evaluate(() => ({
+        table: window.__taberna.room?.tables?.impostor,
+        overlay: document.querySelector('#minigame-layer .board-center')?.innerText || '',
+      }));
+      assert.equal(shared.table?.count, 3, 'La mesa compartida no registró los 3 jugadores');
+      assert.equal(shared.table?.max, 12);
+      assert.ok(shared.overlay.includes('3/12'), `La mesa no mostró 3/12 asientos: ${shared.overlay}`);
+      await C.page.locator('#minigame-layer [data-ready]').click();
+      await D.page.locator('#minigame-layer [data-ready]').click();
+      await E.page.locator('#minigame-layer [data-ready]').click();
       await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'clues', null, { timeout: 8000 });
       const players = [C, D, E];
       for (let i = 0; i < 30; i++) {
@@ -1103,6 +1145,55 @@ async function main() {
       await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
       await D.page.evaluate(() => window.__taberna.app.ui.closeModal());
     });
+    await step('la carta de perfil y la lista de amigos ofrecen Invitar a Jugar', async () => {
+      const dId = await D.page.evaluate(() => window.__taberna.profileId);
+      await C.page.evaluate((id) => window.__taberna.app.ui.openProfileCard({ id, name: 'Tilo', char: 'cielo', pet: 'cat-black-0', online: true }), dId);
+      await C.page.waitForTimeout(350);
+      assert.equal(await C.page.locator('.profile-card').count(), 1);
+      assert.ok(await C.page.locator('[data-pc-invite]').count() >= 1, 'La carta de perfil no tiene el botón Invitar a Jugar');
+      await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await C.page.evaluate(() => window.__taberna.openFriends());
+      await C.page.waitForSelector('.friend-row');
+      assert.ok(await C.page.locator('[data-finvite]').count() >= 1, 'La lista de amigos no tiene el botón Invitar a Jugar');
+      await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await shot(C.page, '21g-invitar-a-jugar-botones');
+    });
+    await step('la invitación directa llega a un amigo en su isla y lo sienta en la mesa', async () => {
+      await D.page.evaluate(() => window.__taberna.app.goIslandFromTavern());
+      await D.page.waitForFunction(() => window.__taberna.zone === 'island', null, { timeout: 10000 });
+      await C.page.evaluate(() => window.__taberna.openFriends());
+      await C.page.waitForSelector('[data-finvite]');
+      await C.page.locator('[data-finvite]').first().click();
+      await C.page.waitForTimeout(300);
+      assert.equal(await C.page.locator('[data-pick-game]').count(), 6, 'El selector de invitación no ofrece las 6 mesas');
+      await C.page.locator('[data-pick-game="blackjack"]').click();
+      await D.page.waitForSelector('.game-invite-card', { timeout: 8000 });
+      const popup = await D.page.locator('.game-invite-card').innerText();
+      const popupHTML = await D.page.locator('.game-invite-card').textContent();
+      assert.ok(popup.includes('Aceptar y Unirse') || popupHTML.includes('Aceptar y Unirse'), 'El aviso no ofrece Aceptar y Unirse');
+      assert.ok(popup.includes('Rechazar') || popupHTML.includes('Rechazar'), 'El aviso no ofrece Rechazar');
+      await shot(D.page, '21h-invitacion-directa-isla');
+      await D.page.locator('.game-invite-card [data-game-accept]').click();
+      await D.page.waitForFunction(() => window.__taberna.zone === 'tavern', null, { timeout: 12000 });
+      await D.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.inGame === true, null, { timeout: 10000 });
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.players?.length === 2, null, { timeout: 10000 });
+      const joined = await D.page.evaluate(() => ({
+        table: window.__taberna.room?.tables?.blackjack,
+        board: window.__taberna.app.minigames.board?.state,
+        zone: window.__taberna.zone,
+        code: window.__taberna.roomCode,
+      }));
+      assert.equal(joined.zone, 'tavern', 'El amigo no fue teletransportado a la taberna');
+      assert.equal(joined.table?.count, 2, 'La mesa compartida no registró al amigo invitado');
+      assert.equal(joined.table?.max, 6);
+      assert.equal(joined.board?.game, 'blackjack');
+      assert.ok(joined.table?.players?.some((p) => p.name === 'Tilo'), 'El amigo no quedó sentado en la mesa');
+      assert.ok(joined.code, 'La sala de la invitación no está disponible');
+      await shot(C.page, '21i-amigo-sentado-por-invitacion');
+      await C.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+      await D.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+      await C.page.waitForTimeout(500);
+    });
     await step('el ranking global registra las victorias reales', async () => {
       await C.page.waitForTimeout(500);
       const ranking = await C.page.evaluate(() => window.__taberna.getRanking());
@@ -1191,14 +1282,24 @@ async function main() {
       assert.match(pub.code, /^[A-Z]{4}$/);
       assert.ok(pub.label.toLowerCase().includes('pública'));
       await shot(P.page, '22-taberna-publica');
-      await step('una mesa vacía se cubre con un bot tras 10 segundos', async () => {
+      await step('una mesa sin jugadores no arranca sola y el bot solo entra a mano', async () => {
         await P.page.evaluate(() => window.__taberna.joinBoard('connect4', 0));
         await P.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+        await P.page.waitForTimeout(11200);
+        const waiting = await P.page.evaluate(() => ({
+          phase: window.__taberna.app.minigames.board?.state?.phase,
+          bots: (window.__taberna.app.minigames.board?.state?.players || []).filter((p) => p.bot).length,
+          table: window.__taberna.room?.tables?.connect4,
+        }));
+        assert.equal(waiting.phase, 'lobby', 'La mesa arrancó sola sin jugadores');
+        assert.equal(waiting.bots, 0, 'Un bot se sentó automáticamente antes de tiempo');
+        assert.equal(waiting.table?.count, 1, 'La sala compartida no mostró el asiento ocupado');
+        await P.page.evaluate(() => window.__taberna.boardBot('connect4'));
         await P.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'playing', null, { timeout: 16000 });
         const board = await P.page.evaluate(() => window.__taberna.app.minigames.board.state);
-        assert.ok(board.players.some((p) => p.bot), 'El bot no se sentó en la mesa');
+        assert.ok(board.players.some((p) => p.bot), 'El bot manual no se sentó en la mesa');
         assert.equal(board.players.filter((p) => p.bot).length >= 1, true);
-        await shot(P.page, '22b-bot-mesa');
+        await shot(P.page, '22b-bot-mesa-manual');
         await P.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
         await P.page.waitForTimeout(400);
       });
