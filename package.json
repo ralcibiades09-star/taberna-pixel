@@ -1,0 +1,28 @@
+{
+  "name": "taberna-pixel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sala de juegos social multijugador en pixel art. Isla propia, taberna en vivo, mascotas y minijuegos.",
+  "scripts": {
+    "dev": "node server.js --dev",
+    "build:assets": "node scripts/build-assets.mjs",
+    "assets:inspect": "node scripts/build-assets.mjs --keep-raw",
+    "build": "npm run build:assets && vite build",
+    "start": "node server.js",
+    "verify": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0",
+    "pngjs": "^7.0.0",
+    "vite": "^6.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

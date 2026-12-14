@@ -1,0 +1,353 @@
+import { clamp, hashInt, petXpNeeded } from './utils.js';
+
+const KEY = 'taberna-pixel-save-v1';
+
+export const UPGRADE_BASE = {
+  garden: { price: 45, max: 4 },
+  forage: { price: 50, max: 3 },
+  boots: { price: 60, max: 3 },
+  lucky: { price: 70, max: 3 },
+  room: { price: 80, max: 3 },
+  chest: { price: 65, max: 3 },
+};
+
+const STARTER_INVENTORY = {
+  'rug-long': 1,
+  'plant-tall': 1,
+  chair: 1,
+};
+
+function freshData() {
+  return {
+    v: 1,
+    profile: null,
+    coins: 90,
+    pet: { xp: 0, level: 1, lastPetAt: 0, lastFeedAt: 0 },
+    upgrades: { garden: 0, forage: 0, boots: 0, lucky: 0, room: 0, chest: 0 },
+    inventory: { ...STARTER_INVENTORY },
+    placed: { island: [], cabin: [] },
+    plots: null,
+    chestReadyAt: 0,
+    stats: { harvests: 0, races: 0, duels: 0, wins: 0, petLevels: 0 },
+    lastRoom: null,
+    muted: false,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+}
+
+function migrate(raw) {
+  const base = freshData();
+  if (!raw || typeof raw !== 'object') return base;
+  const data = {
+    ...base,
+    ...raw,
+    pet: { ...base.pet, ...(raw.pet || {}) },
+    upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
+    inventory: { ...base.inventory, ...(raw.inventory || {}) },
+    placed: {
+      island: Array.isArray(raw.placed?.island) ? raw.placed.island : [],
+      cabin: Array.isArray(raw.placed?.cabin) ? raw.placed.cabin : [],
+    },
+    stats: { ...base.stats, ...(raw.stats || {}) },
+  };
+  if (!data.profile || !data.profile.char || !data.profile.pet) data.profile = null;
+  return data;
+}
+
+class SaveStore {
+  constructor() {
+    this.data = freshData();
+    this.listeners = new Set();
+  }
+
+  load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) this.data = migrate(JSON.parse(raw));
+    } catch (err) {
+      console.warn('No pude leer la partida guardada:', err);
+      this.data = freshData();
+    }
+    return this.data;
+  }
+
+  persist() {
+    this.data.updatedAt = Date.now();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.data));
+    } catch (err) {
+      console.warn('No pude guardar la partida:', err);
+    }
+    this.listeners.forEach((fn) => fn(this.data));
+  }
+
+  onChange(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  hasProfile() {
+    return !!(this.data.profile && this.data.profile.name);
+  }
+
+  setProfile(profile) {
+    this.data.profile = {
+      name: String(profile.name || 'Tabernero').slice(0, 18),
+      char: profile.char || 'sprout',
+      pet: profile.pet || 'cat-orange-0',
+    };
+    this.persist();
+  }
+
+  initializeWorld() {
+    if (!this.data.plots) {
+      const t = Date.now();
+      this.data.plots = [
+        { kind: 'tomato', plantedAt: t - 40000 },
+        { kind: 'wheat', plantedAt: t - 28000 },
+        { kind: 'wheat', plantedAt: t - 6000 },
+        null,
+        null, null, null, null,
+      ];
+    }
+    this.persist();
+  }
+
+  /* Monedas --------------------------------------------------------- */
+  addCoins(n) {
+    this.data.coins = Math.max(0, Math.floor(this.data.coins + n));
+    this.persist();
+    return this.data.coins;
+  }
+
+  spend(n) {
+    if (this.data.coins < n) return false;
+    this.data.coins -= n;
+    this.persist();
+    return true;
+  }
+
+  /* Mascota --------------------------------------------------------- */
+  petLevel() {
+    return this.data.pet.level;
+  }
+
+  petXp() {
+    return this.data.pet.xp;
+  }
+
+  petXpNeeded() {
+    return petXpNeeded(this.data.pet.level);
+  }
+
+  forageMult() {
+    return 1 + 0.25 * (this.data.upgrades.forage || 0);
+  }
+
+  addPetXp(amount, source = '') {
+    const mult = source === 'pet' || source === 'feed' ? this.forageMult() : 1;
+    const gained = Math.max(1, Math.round(amount * mult));
+    this.data.pet.xp += gained;
+    let levelUps = 0;
+    while (this.data.pet.level < 30 && this.data.pet.xp >= petXpNeeded(this.data.pet.level)) {
+      this.data.pet.xp -= petXpNeeded(this.data.pet.level);
+      this.data.pet.level++;
+      levelUps++;
+    }
+    if (this.data.pet.level >= 30) this.data.pet.xp = Math.min(this.data.pet.xp, petXpNeeded(30) - 1);
+    if (levelUps) this.data.stats.petLevels += levelUps;
+    this.persist();
+    return { gained, levelUps, level: this.data.pet.level };
+  }
+
+  canPet(cooldown = 1300) {
+    return Date.now() - (this.data.pet.lastPetAt || 0) >= cooldown;
+  }
+
+  markPet() {
+    this.data.pet.lastPetAt = Date.now();
+    this.persist();
+  }
+
+  petSpeedBonus() {
+    return 1 + Math.min(0.22, (this.data.pet.level - 1) * 0.018);
+  }
+
+  /* Mejoras --------------------------------------------------------- */
+  upgradeLevel(id) {
+    return this.data.upgrades[id] || 0;
+  }
+
+  upgradeMax(id) {
+    return UPGRADE_BASE[id]?.max || 0;
+  }
+
+  upgradeCost(id) {
+    const base = UPGRADE_BASE[id]?.price || 50;
+    const lvl = this.upgradeLevel(id);
+    return Math.round(base * (1 + lvl * 0.85));
+  }
+
+  buyUpgrade(id) {
+    const max = this.upgradeMax(id);
+    if (this.upgradeLevel(id) >= max) return { ok: false, error: 'Ya está al máximo.' };
+    const cost = this.upgradeCost(id);
+    if (!this.spend(cost)) return { ok: false, error: 'No tienes suficientes monedas.' };
+    this.data.upgrades[id] = this.upgradeLevel(id) + 1;
+    this.persist();
+    return { ok: true, cost, level: this.data.upgrades[id] };
+  }
+
+  speedMult() {
+    return 1 + 0.08 * (this.data.upgrades.boots || 0);
+  }
+
+  harvestMult() {
+    return 1 + 0.2 * (this.data.upgrades.lucky || 0);
+  }
+
+  plotCount() {
+    return 4 + (this.data.upgrades.garden || 0);
+  }
+
+  furnitureCap() {
+    return 6 + 6 * (this.data.upgrades.room || 0);
+  }
+
+  chestReward() {
+    return 25 + 15 * (this.data.upgrades.chest || 0);
+  }
+
+  chestReady() {
+    return Date.now() >= (this.data.chestReadyAt || 0);
+  }
+
+  claimChest() {
+    if (!this.chestReady()) return 0;
+    const r = this.chestReward();
+    this.data.chestReadyAt = Date.now() + 90000;
+    this.data.coins += r;
+    this.persist();
+    return r;
+  }
+
+  chestRemaining() {
+    return Math.max(0, (this.data.chestReadyAt || 0) - Date.now());
+  }
+
+  /* Inventario y muebles ------------------------------------------- */
+  itemCount(id) {
+    return this.data.inventory[id] || 0;
+  }
+
+  addItem(id, qty = 1) {
+    this.data.inventory[id] = (this.data.inventory[id] || 0) + qty;
+    this.persist();
+  }
+
+  takeItem(id, qty = 1) {
+    if (this.itemCount(id) < qty) return false;
+    this.data.inventory[id] -= qty;
+    if (this.data.inventory[id] <= 0) delete this.data.inventory[id];
+    this.persist();
+    return true;
+  }
+
+  placed(zone) {
+    return this.data.placed[zone] || [];
+  }
+
+  placedCount(zone) {
+    return this.placed(zone).length;
+  }
+
+  placeFurniture(zone, itemId, x, y) {
+    if (this.itemCount(itemId) <= 0) return { ok: false, error: 'No tienes ese mueble.' };
+    if (this.placedCount(zone) >= this.furnitureCap()) return { ok: false, error: 'Tu sala está llena. Mejora «Sala ampliada».' };
+    if (!this.takeItem(itemId)) return { ok: false, error: 'No tienes ese mueble.' };
+    const item = { uid: `${itemId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, itemId, x: Math.round(x), y: Math.round(y) };
+    this.data.placed[zone].push(item);
+    this.persist();
+    return { ok: true, item };
+  }
+
+  pickupFurniture(zone, uid) {
+    const arr = this.data.placed[zone];
+    const i = arr.findIndex((p) => p.uid === uid);
+    if (i < 0) return null;
+    const [item] = arr.splice(i, 1);
+    this.addItem(item.itemId, 1);
+    this.persist();
+    return item;
+  }
+
+  /* Parcelas -------------------------------------------------------- */
+  ensurePlots() {
+    this.initializeWorld();
+    const count = this.plotCount();
+    if (!Array.isArray(this.data.plots)) this.data.plots = [];
+    while (this.data.plots.length < 8) this.data.plots.push(null);
+    return this.data.plots.slice(0, count);
+  }
+
+  plot(slot) {
+    return this.data.plots?.[slot] || null;
+  }
+
+  plant(slot, kind = 'wheat') {
+    if (slot >= this.plotCount()) return { ok: false };
+    if (this.data.plots[slot]) return { ok: false };
+    this.data.plots[slot] = { kind, plantedAt: Date.now() };
+    this.persist();
+    return { ok: true };
+  }
+
+  harvest(slot) {
+    const p = this.data.plots?.[slot];
+    if (!p) return { ok: false };
+    const growth = 22000;
+    if (Date.now() - p.plantedAt < growth) return { ok: false, remaining: growth - (Date.now() - p.plantedAt) };
+    const base = p.kind === 'tomato' ? 16 : 11;
+    const coins = Math.round(base * this.harvestMult());
+    this.data.plots[slot] = null;
+    this.data.coins += coins;
+    this.data.stats.harvests++;
+    this.persist();
+    return { ok: true, coins, kind: p.kind };
+  }
+
+  plotProgress(p) {
+    if (!p) return 0;
+    return clamp((Date.now() - p.plantedAt) / 22000, 0, 1);
+  }
+
+  plotReady(p) {
+    return !!p && Date.now() - p.plantedAt >= 22000;
+  }
+
+  /* Salas ----------------------------------------------------------- */
+  rememberRoom(code) {
+    this.data.lastRoom = code || null;
+    this.persist();
+  }
+
+  /* Ajustes --------------------------------------------------------- */
+  toggleMute() {
+    this.data.muted = !this.data.muted;
+    this.persist();
+    return this.data.muted;
+  }
+
+  reset() {
+    this.data = freshData();
+    this.persist();
+  }
+
+  addStat(key, n = 1) {
+    this.data.stats[key] = (this.data.stats[key] || 0) + n;
+    this.persist();
+  }
+}
+
+export const Save = new SaveStore();

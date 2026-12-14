@@ -1,0 +1,1197 @@
+import { Save } from '../core/save.js';
+import { sfx } from '../core/audio.js';
+import { escapeHTML, formatCoins, cssUrl } from '../core/utils.js';
+import { drawCharacter, drawPet } from '../game/sprites.js';
+
+const PET_BLURB = {
+  cat: 'Ronronea cuando le rascas la barbilla.',
+  chicken: 'Pequeño, valiente y siempre con hambre.',
+  cow: 'Lenta para caminar, rapidísima para querer.',
+};
+
+export class UI {
+  constructor(app) {
+    this.app = app;
+    this.el = {};
+    this.modalOpen = false;
+    this.modalCleanup = null;
+    this.currentPrompt = null;
+    this.lastZone = null;
+    this.chatOpen = false;
+    this.fadeEl = null;
+    this._bindEls();
+    this._bindEvents();
+  }
+
+  _bindEls() {
+    const ids = [
+      'boot', 'boot-status', 'boot-error', 'creator', 'menu', 'game', 'menu-canvas', 'preview-canvas',
+      'char-grid', 'pet-grid', 'name-input', 'creator-enter', 'creator-back', 'preview-char', 'preview-pet', 'creator-note',
+      'profile-char-portrait', 'profile-pet-portrait', 'profile-name', 'profile-sub', 'profile-edit',
+      'enter-island', 'open-tavern', 'join-tavern', 'how-to-btn', 'credits-btn', 'server-pill',
+      'zone-kicker', 'zone-name', 'zone-sub', 'room-plaque', 'room-code', 'room-count', 'copy-room', 'room-leave',
+      'coin-chip', 'coins', 'pet-chip', 'pet-level', 'pet-xp-fill', 'hud-pet-portrait', 'players-btn', 'players-count', 'menu-btn',
+      'act-btn', 'act-icon', 'act-label', 'pet-btn', 'bag-btn', 'chat-btn', 'context-prompt',
+      'joystick', 'joystick-knob', 'key-hint', 'chat-bar', 'chat-log', 'chat-input', 'chat-form', 'chat-close',
+      'toast-layer', 'invite-layer', 'modal-layer', 'minigame-layer', 'zone-banner', 'zone-banner-kicker',
+      'zone-banner-title', 'zone-banner-sub', 'room-banner', 'game-canvas',
+    ];
+    for (const id of ids) this.el[id] = document.getElementById(id);
+    this.el.zoneBannerTimer = null;
+  }
+
+  _bindEvents() {
+    const { el } = this;
+    el['menu-btn'].addEventListener('click', () => { sfx.click(); this.app.openPauseMenu(); });
+    el['bag-btn'].addEventListener('click', () => { sfx.open(); this.openInventory(this.app.scene); });
+    el['pet-btn'].addEventListener('click', () => { sfx.open(); this.openPetPanel(this.app.scene); });
+    el['act-btn'].addEventListener('click', () => {
+      if (el['act-btn'].disabled || !this.app._canPlay()) return;
+      sfx.click();
+      this.app.scene?.doAction();
+    });
+    el['pet-chip'].addEventListener('click', () => { sfx.open(); this.openPetPanel(this.app.scene); });
+    el['coin-chip'].addEventListener('click', () => { sfx.open(); this.openWallet(); });
+    el['players-btn'].addEventListener('click', () => { sfx.open(); this.openPlayers(this.app.scene); });
+    el['copy-room'].addEventListener('click', () => this.copyRoomCode());
+    el['room-leave'].addEventListener('click', () => { sfx.click(); this.confirmLeaveRoom(); });
+    el['chat-btn'].addEventListener('click', () => { this.toggleChat(true); });
+    el['chat-close'].addEventListener('click', () => { this.toggleChat(false); });
+    el['chat-form'].addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = el['chat-input'].value.trim();
+      if (!text) return;
+      this.app.sendChat(text);
+      el['chat-input'].value = '';
+      el['chat-input'].focus();
+    });
+    this.el['chat-bar'].querySelectorAll('[data-quick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.app.sendChat(btn.dataset.quick);
+        this.el['chat-input'].focus();
+      });
+    });
+    el['modal-layer'].addEventListener('click', (e) => {
+      if (e.target === el['modal-layer']) this.closeModal();
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Pantallas                                                          */
+  /* ------------------------------------------------------------------ */
+  setBootProgress(done, total) {
+    const pct = total ? done / total : 0;
+    const candles = this.el.boot.querySelectorAll('.candles i');
+    candles.forEach((c, i) => c.classList.toggle('on', pct >= (i + 1) / candles.length - 0.01));
+    if (this.el['boot-status']) {
+      this.el['boot-status'].textContent = done < total ? `Encendiendo las velas… ${Math.round(pct * 100)}%` : 'Ya huele a pan y a madera.';
+    }
+  }
+
+  showBootError(message) {
+    this.el['boot-error'].classList.remove('hidden');
+    this.el['boot-error'].textContent = message;
+    this.el['boot-status'].textContent = 'Algo apagó las velas.';
+  }
+
+  showBoot() { this._screen('boot'); }
+  showCreator(editing = false) { this._screen('creator'); this.renderCreator(editing); }
+  showMenu() { this._screen('menu'); this.renderMenu(); }
+  showGame() { this._screen('game'); }
+
+  _screen(name) {
+    ['boot', 'creator', 'menu', 'game'].forEach((s) => {
+      this.el[s].classList.toggle('hidden', s !== name);
+    });
+    if (this.app.isTouch && this.el['joystick']) {
+      this.el['joystick'].classList.toggle('hidden', name !== 'game');
+    }
+    this.app.onScreenChange?.(name);
+  }
+
+  renderCreator(editing = false) {
+    const app = this.app;
+    const data = Save.data;
+    const state = app.creator || {};
+    if (!state.char) state.char = data.profile?.char || 'sprout';
+    if (!state.pet) state.pet = data.profile?.pet || 'cat-orange-0';
+    if (state.name == null) state.name = data.profile?.name || '';
+    app.creator = state;
+    this.el['creator-back'].classList.toggle('hidden', !Save.hasProfile());
+
+    const chars = app.assets.manifest.characters;
+    const pets = app.assets.manifest.pets;
+    const cgrid = this.el['char-grid'];
+    cgrid.innerHTML = chars.map((c) => `
+      <button class="portrait-card ${state.char === c.id ? 'active' : ''}" data-char="${c.id}" type="button" role="option" aria-selected="${state.char === c.id}">
+        <img src="${cssUrl(c.portrait)}" alt="${escapeHTML(c.name)}" loading="lazy" />
+        <span>${escapeHTML(c.name)}</span>
+      </button>
+    `).join('');
+    const pgrid = this.el['pet-grid'];
+    pgrid.innerHTML = pets.map((p) => `
+      <button class="portrait-card ${state.pet === p.id ? 'active' : ''}" data-pet="${p.id}" type="button" role="option" aria-selected="${state.pet === p.id}">
+        <img src="${cssUrl(p.portrait)}" alt="${escapeHTML(p.name)}" loading="lazy" />
+        <span>${escapeHTML(p.name)}</span>
+      </button>
+    `).join('');
+    cgrid.querySelectorAll('[data-char]').forEach((b) => b.addEventListener('click', () => {
+      state.char = b.dataset.char;
+      sfx.click();
+      this.renderCreator(editing);
+    }));
+    pgrid.querySelectorAll('[data-pet]').forEach((b) => b.addEventListener('click', () => {
+      state.pet = b.dataset.pet;
+      sfx.click();
+      this.renderCreator(editing);
+    }));
+
+    const charDef = app.assets.character(state.char);
+    const petDef = app.assets.pet(state.pet);
+    this.el['preview-char'].textContent = charDef.name;
+    this.el['preview-pet'].textContent = petDef.name;
+    this.el['name-input'].value = state.name || '';
+    this.el['name-input'].placeholder = this._randomName();
+    this.el['creator-note'].textContent = `${petDef.blurb || PET_BLURB[petDef.kind] || 'Una compañía inseparable.'}`;
+    this.el['creator-enter'].innerHTML = Save.hasProfile() ? 'Guardar y volver a la taberna <span class="arr" aria-hidden="true">→</span>' : 'Abrir mi carta y entrar <span class="arr" aria-hidden="true">→</span>';
+    if (!this._creatorBound) {
+      this._creatorBound = true;
+      this.el['name-input'].addEventListener('input', (e) => { app.creator.name = e.target.value.slice(0, 18); });
+      this.el['creator-enter'].addEventListener('click', () => this.submitCreator());
+      this.el['creator-back'].addEventListener('click', () => { sfx.close(); this.app.backFromCreator(); });
+      document.querySelectorAll('.choice-tab').forEach((tab) => tab.addEventListener('click', () => {
+        document.querySelectorAll('.choice-tab').forEach((t) => {
+          t.classList.toggle('active', t === tab);
+          t.setAttribute('aria-selected', t === tab);
+        });
+        document.querySelectorAll('.choice-panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === tab.dataset.tab));
+        sfx.click();
+      }));
+    }
+    this.startPreview();
+  }
+
+  _randomName() {
+    const names = ['Tilo', 'Nube', 'Rumí', 'Aedo', 'Alba', 'Faro', 'Miel', 'Ceniza', 'Lirio', 'Taza', 'Brasa', 'Musgo'];
+    return names[Math.floor(Math.random() * names.length)];
+  }
+
+  submitCreator() {
+    const app = this.app;
+    const state = app.creator;
+    const name = (this.el['name-input'].value || '').trim() || this._randomName();
+    Save.setProfile({ name, char: state.char, pet: state.pet });
+    Save.initializeWorld();
+    sfx.join();
+    this.stopPreview();
+    app.afterCreator();
+  }
+
+  startPreview() {
+    if (this._previewRAF) cancelAnimationFrame(this._previewRAF);
+    const canvas = this.el['preview-canvas'];
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const app = this.app;
+    const start = performance.now();
+    const draw = (now) => {
+      if (this.el.creator.classList.contains('hidden')) { this._previewRAF = null; return; }
+      const t = (now - start) / 1000;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      // fondo de taberna
+      ctx.fillStyle = '#241a2c';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#2f2136';
+      ctx.fillRect(0, h * 0.62, w, h * 0.38);
+      ctx.fillStyle = '#3a2832';
+      for (let y = h * 0.62; y < h; y += 18) ctx.fillRect(0, y, w, 2);
+      for (let i = 0; i < 20; i++) {
+        const x = (i * 97) % w;
+        ctx.fillStyle = i % 3 ? '#31233a' : '#38273f';
+        ctx.fillRect(x, h * 0.62, 30, h * 0.38);
+      }
+      // halo
+      const grd = ctx.createRadialGradient(w / 2, h * 0.55, 8, w / 2, h * 0.55, w * 0.45);
+      grd.addColorStop(0, 'rgba(255, 196, 99, 0.2)');
+      grd.addColorStop(1, 'rgba(255, 196, 99, 0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, w, h);
+      // polvo
+      for (let i = 0; i < 14; i++) {
+        const x = (i * 67 + Math.sin(t * 0.4 + i) * 10) % w;
+        const y = (h * 0.5 + Math.sin(t * 0.7 + i * 2.1) * 50) % h;
+        ctx.globalAlpha = 0.18 + 0.13 * Math.sin(t * 2 + i);
+        ctx.fillStyle = '#ffd98a';
+        ctx.fillRect(x, y, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+      // pedestal
+      ctx.fillStyle = '#1b1424';
+      ctx.fillRect(w * 0.22, h * 0.8, w * 0.56, 10);
+      ctx.fillStyle = '#4a2d22';
+      ctx.fillRect(w * 0.25, h * 0.8, w * 0.5, 5);
+      const charDef = app.assets.character(app.creator.char);
+      const petDef = app.assets.pet(app.creator.pet);
+      drawCharacter(ctx, app.assets, charDef, w * 0.43, h * 0.8, 'down', 0, { moving: false, scale: 4, bob: Math.sin(t * 2) * 1.2, shadowW: 24 });
+      drawPet(ctx, app.assets, petDef, w * 0.64, h * 0.81, 'down', Math.floor(t * 2) % 4, {
+        moving: false, scale: 4, bob: Math.sin(t * 2.2 + 1) * 1, shadowW: 18,
+      });
+      // corazones
+      if (Math.floor(t * 2) % 5 === 0) {
+        ctx.fillStyle = '#e97d8c';
+        ctx.fillRect(w * 0.63 + 14, h * 0.63, 2, 2);
+        ctx.fillRect(w * 0.63 + 16, h * 0.62, 2, 2);
+      }
+      this._previewRAF = requestAnimationFrame(draw);
+    };
+    this._previewRAF = requestAnimationFrame(draw);
+  }
+
+  stopPreview() {
+    if (this._previewRAF) cancelAnimationFrame(this._previewRAF);
+    this._previewRAF = null;
+  }
+
+  renderMenu() {
+    const app = this.app;
+    const charDef = app.assets.character(Save.data.profile?.char || 'sprout');
+    const petDef = app.assets.pet(Save.data.profile?.pet || 'cat-orange-0');
+    this.el['profile-char-portrait'].src = cssUrl(charDef.portrait);
+    this.el['profile-pet-portrait'].src = cssUrl(petDef.portrait);
+    this.el['profile-name'].textContent = Save.data.profile?.name || 'Tabernero';
+    this.el['profile-sub'].textContent = `Con ${petDef.name} · Nivel ${Save.petLevel()}`;
+    this.refreshStats();
+    this.el['enter-island'].onclick = () => { sfx.join(); app.enterIsland(); };
+    this.el['open-tavern'].onclick = () => { sfx.open(); this.openTavernDialog(); };
+    this.el['join-tavern'].onclick = () => { sfx.open(); this.openJoinDialog(); };
+    this.el['profile-edit'].onclick = () => { sfx.open(); app.editProfile(); };
+    this.el['how-to-btn'].onclick = () => { sfx.open(); this.openHowTo(); };
+    this.el['credits-btn'].onclick = () => { sfx.open(); this.openCredits(); };
+  }
+
+  setServerPill(text) {
+    if (this.el['server-pill']) this.el['server-pill'].textContent = text;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* HUD                                                                */
+  /* ------------------------------------------------------------------ */
+  setZone({ kicker, name, sub }) {
+    this.el['zone-kicker'].textContent = kicker;
+    this.el['zone-name'].textContent = name;
+    this.el['zone-sub'].textContent = sub;
+  }
+
+  setRoom({ code, count, max, hostId }) {
+    this.el['room-plaque'].classList.remove('hidden');
+    this.el['room-code'].textContent = code;
+    this.el['room-count'].textContent = `${count} / ${max}`;
+    this.el['players-btn'].classList.remove('hidden');
+    this.el['players-count'].textContent = count;
+    this.el['players-btn'].title = `${count} jugadores`;
+  }
+
+  hideRoom() {
+    this.el['room-plaque'].classList.add('hidden');
+    this.el['players-btn'].classList.add('hidden');
+  }
+
+  refreshPlayersCount() {
+    const scene = this.app.scene;
+    const n = scene?.remotes ? scene.remotes.size + 1 : 1;
+    this.el['players-count'].textContent = n;
+    if (!this.el['room-count'].classList.contains('hidden')) {
+      this.el['room-count'].textContent = `${n} / ${scene?.room?.max || 8}`;
+    }
+  }
+
+  refreshStats() {
+    const coins = formatCoins(Save.data.coins);
+    document.querySelectorAll('[data-coins]').forEach((el) => { el.textContent = coins; });
+    const level = Save.petLevel();
+    this.el['pet-level'].textContent = level;
+    const need = Save.petXpNeeded();
+    const fill = Math.max(0, Math.min(1, Save.petXp() / need));
+    this.el['pet-xp-fill'].style.width = `${fill * 100}%`;
+    const petDef = this.app.assets.pet(Save.data.profile?.pet || 'cat-orange-0');
+    if (petDef) this.el['hud-pet-portrait'].src = cssUrl(petDef.portrait);
+    this.el['pet-chip'].title = `${petDef?.name || 'Mascota'} · Nivel ${level} · ${Save.petXp()}/${need} ♥`;
+  }
+
+  setPrompt({ label, sub, key = this.app.isTouch ? 'TOCA' : 'E', icon = '✦', onAct }) {
+    key = this.app.isTouch ? 'TOCA' : key;
+    this.currentPrompt = { label, sub, key, icon, onAct };
+    const el = this.el['context-prompt'];
+    el.classList.remove('hidden');
+    el.innerHTML = `<span class="prompt-icon" aria-hidden="true">${escapeHTML(icon)}</span><span><b>${escapeHTML(label)}</b>${sub ? ` <span class="prompt-sub">${escapeHTML(sub)}</span>` : ''}</span><span class="key">${escapeHTML(key)}</span>`;
+    el.onclick = () => { sfx.click(); onAct?.(); };
+  }
+
+  updatePromptSub(sub) {
+    if (!this.currentPrompt) return;
+    this.currentPrompt.sub = sub;
+    const el = this.el['context-prompt'].querySelector('.prompt-sub');
+    if (el) el.textContent = sub || '';
+  }
+
+  clearPrompt() {
+    this.currentPrompt = null;
+    this.el['context-prompt'].classList.add('hidden');
+    this.el['context-prompt'].innerHTML = '';
+  }
+
+  setAction({ label, icon = '✦', enabled = true }) {
+    this.el['act-label'].textContent = label || 'Acción';
+    this.el['act-icon'].textContent = icon;
+    this.el['act-btn'].disabled = !enabled;
+  }
+
+  toggleChat(open) {
+    if (!this.app.isInTavern()) return;
+    this.chatOpen = open;
+    this.el['chat-bar'].classList.toggle('hidden', !open);
+    if (open) {
+      this.app.input?.setEnabled(false);
+      setTimeout(() => this.el['chat-input'].focus(), 30);
+    } else {
+      this.el['chat-input'].blur();
+      this.app.syncInputState?.();
+    }
+  }
+
+  setChatUI(enabled) {
+    this.el['chat-log'].classList.toggle('hidden', !enabled);
+    this.el['chat-btn'].classList.toggle('hidden', !enabled);
+    if (!enabled) {
+      this.el['chat-bar'].classList.add('hidden');
+      this.chatOpen = false;
+    }
+  }
+
+  addChatLine(name, text, system = false) {
+    const log = this.el['chat-log'];
+    if (!log) return;
+    const line = document.createElement('div');
+    line.className = `chat-line${system ? ' system' : ''}`;
+    line.innerHTML = system ? escapeHTML(text) : `<b>${escapeHTML(name)}</b> ${escapeHTML(text)}`;
+    log.appendChild(line);
+    while (log.children.length > 6) log.firstElementChild.remove();
+  }
+
+  addChatSystem(text) { this.addChatLine('', text, true); }
+
+  clearChat() {
+    const log = this.el['chat-log'];
+    if (log) log.innerHTML = '';
+    const input = this.el['chat-input'];
+    if (input) { input.value = ''; input.blur(); }
+    this.el['chat-bar']?.classList.add('hidden');
+    this.chatOpen = false;
+  }
+
+  clearInvites() {
+    const layer = this.el['invite-layer'];
+    if (layer) layer.innerHTML = '';
+  }
+
+  showZoneBanner(kicker, title, sub, ms = 3200) {
+    const el = this.el['zone-banner'];
+    this.el['zone-banner-kicker'].textContent = kicker || '';
+    this.el['zone-banner-title'].textContent = title || '';
+    this.el['zone-banner-sub'].textContent = sub || '';
+    el.classList.remove('hidden');
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+    clearTimeout(this.el.zoneBannerTimer);
+    this.el.zoneBannerTimer = setTimeout(() => el.classList.add('hidden'), ms);
+  }
+
+  copyRoomCode() {
+    const code = this.el['room-code'].textContent;
+    if (!code || code === '—') return;
+    const done = () => {
+      this.toast(`Código ${code} copiado. Compártelo con quien quieras.`, 'good');
+      sfx.coin();
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).then(done).catch(() => this._fallbackCopy(code, done));
+    } else {
+      this._fallbackCopy(code, done);
+    }
+  }
+
+  _fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch { this.toast(`El código es ${text}`, 'info'); }
+    ta.remove();
+  }
+
+  showRoomBanner(html) {
+    const el = this.el['room-banner'];
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+    clearTimeout(this._roomBannerTimer);
+    this._roomBannerTimer = setTimeout(() => el.classList.add('hidden'), 3500);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Toasts                                                             */
+  /* ------------------------------------------------------------------ */
+  toast(text, type = 'info', duration = 3400) {
+    const layer = this.el['toast-layer'];
+    if (!layer) return;
+    const el = document.createElement('div');
+    el.className = `toast ${type === 'bad' ? 'bad' : type === 'good' ? 'good' : type === 'warn' ? 'warn' : ''}`;
+    const icon = type === 'bad' ? '✕' : type === 'good' ? '✓' : type === 'warn' ? '!' : '✦';
+    el.innerHTML = `<span class="toast-icon">${icon}</span><span>${escapeHTML(text)}</span>`;
+    layer.appendChild(el);
+    while (layer.children.length > 3) layer.firstElementChild.remove();
+    setTimeout(() => {
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 240);
+    }, duration);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Modales                                                            */
+  /* ------------------------------------------------------------------ */
+  openModal(opts = {}) {
+    this.closeModal();
+    this.modalOpen = true;
+    this.app.onModalOpen?.(true);
+    const layer = this.el['modal-layer'];
+    layer.classList.remove('hidden');
+    const widthClass = opts.wide ? 'modal-wide' : opts.narrow ? 'modal-narrow' : '';
+    layer.innerHTML = `
+      <div class="modal ${widthClass}" role="document">
+        <button class="modal-close" type="button" aria-label="Cerrar">×</button>
+        <header class="modal-head">
+          <div class="modal-head-copy">
+            ${opts.kicker ? `<p class="modal-kicker">${escapeHTML(opts.kicker)}</p>` : ''}
+            <h2 class="modal-title" id="modal-title">${escapeHTML(opts.title || '')}</h2>
+            ${opts.sub ? `<p class="modal-sub">${escapeHTML(opts.sub)}</p>` : ''}
+          </div>
+        </header>
+        <div class="modal-body"></div>
+        <footer class="modal-foot"></footer>
+      </div>
+    `;
+    const modal = layer.querySelector('.modal');
+    modal.setAttribute('aria-labelledby', 'modal-title');
+    const body = modal.querySelector('.modal-body');
+    if (opts.body instanceof HTMLElement) body.appendChild(opts.body);
+    else if (typeof opts.body === 'string') body.innerHTML = opts.body;
+    const foot = modal.querySelector('.modal-foot');
+    const actions = opts.actions || [{ label: 'Cerrar', kind: 'secondary', close: true }];
+    for (const a of actions) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `btn ${a.kind === 'primary' ? 'btn-primary' : a.kind === 'ghost' ? 'btn-ghost' : 'btn-secondary'}`;
+      b.innerHTML = a.label;
+      b.disabled = !!a.disabled;
+      b.addEventListener('click', () => {
+        sfx.click();
+        if (a.onClick) a.onClick({ modal, body, foot, close: () => this.closeModal() });
+        if (a.close) this.closeModal();
+      });
+      foot.appendChild(b);
+    }
+    if (!actions.length) foot.remove();
+    modal.querySelector('.modal-close').addEventListener('click', () => { sfx.close(); this.closeModal(); });
+    if (opts.onClose) this.modalCleanup = opts.onClose;
+    setTimeout(() => {
+      const focusable = modal.querySelector('input, button, [tabindex]');
+      focusable?.focus({ preventScroll: true });
+    }, 40);
+    return { modal, body, foot, close: () => this.closeModal() };
+  }
+
+  closeModal() {
+    if (!this.modalOpen) return;
+    this.modalOpen = false;
+    const layer = this.el['modal-layer'];
+    layer.classList.add('hidden');
+    layer.innerHTML = '';
+    try { this.modalCleanup?.(); } catch {}
+    this.modalCleanup = null;
+    this.app.onModalOpen?.(false);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tienda, mochila, mascota, jugadores                                 */
+  /* ------------------------------------------------------------------ */
+  openShop(scene) {
+    const app = this.app;
+    let tab = 'furniture';
+    const render = () => {
+      const coins = Save.data.coins;
+      const shop = app.assets.manifest.shop;
+      const food = app.assets.manifest.food || [];
+      const upgrades = app.assets.manifest.upgrades;
+      let bodyHTML = `<div class="tabs">
+        <button class="tab ${tab === 'furniture' ? 'active' : ''}" data-tab="furniture" type="button">Muebles</button>
+        <button class="tab ${tab === 'magic' ? 'active' : ''}" data-tab="magic" type="button">Magia</button>
+        <button class="tab ${tab === 'food' ? 'active' : ''}" data-tab="food" type="button">Comida</button>
+        <button class="tab ${tab === 'upgrades' ? 'active' : ''}" data-tab="upgrades" type="button">Mejoras del hogar</button>
+      </div>`;
+      if (tab === 'furniture' || tab === 'magic') {
+        const magic = tab === 'magic';
+        const list = shop.filter((item) => (item.category === 'Magia') === magic);
+        bodyHTML += `<div class="shop-grid">`;
+        for (const item of list) {
+          const owned = Save.itemCount(item.id);
+          const can = coins >= item.price;
+          bodyHTML += `
+            <div class="shop-item" data-item="${item.id}">
+              <div class="shop-thumb"><img src="${cssUrl(item.sprite)}" alt="" loading="lazy" /></div>
+              <div class="shop-copy">
+                <strong>${escapeHTML(item.name)}</strong>
+                <span>${escapeHTML(item.blurb || '')}</span>
+                <span class="shop-price"><img src="/assets/props/coin.png" alt="" />${item.price}${owned ? ` · tienes ${owned}` : ''}</span>
+              </div>
+              <button class="shop-buy" type="button" data-buy="${item.id}" ${can ? '' : 'disabled'}>Comprar</button>
+            </div>`;
+        }
+        bodyHTML += `</div><p class="shop-hint">${magic ? 'Calderos, pociones, cristales y antorchas: la decoración que hace que una taberna parezca mágica.' : 'Los muebles van a tu mochila. Ábrela y pulsa «Colocar» para ponerlos en tu isla o cabaña.'}</p>`;
+      } else if (tab === 'food') {
+        bodyHTML += `<div class="shop-grid">`;
+        for (const item of food) {
+          const owned = Save.itemCount(item.id);
+          const can = coins >= item.price;
+          bodyHTML += `
+            <div class="shop-item food-item" data-item="${item.id}">
+              <div class="shop-thumb food-thumb"><img src="${cssUrl(item.sprite)}" alt="" loading="lazy" /></div>
+              <div class="shop-copy">
+                <strong>${escapeHTML(item.name)} <span class="food-tag">${escapeHTML(item.category || 'Comida')}</span></strong>
+                <span>${escapeHTML(item.blurb || '')}</span>
+                <span class="shop-price"><img src="/assets/props/coin.png" alt="" />${item.price} · +${item.hearts || 8} ♥${owned ? ` · tienes ${owned}` : ''}</span>
+              </div>
+              <button class="shop-buy" type="button" data-buy-food="${item.id}" ${can ? '' : 'disabled'}>Comprar</button>
+            </div>`;
+        }
+        bodyHTML += `</div><p class="shop-hint">Compra comida y bebida para tu mascota. Cuantos más corazones, más rápido sube de nivel. Se guarda en la mochila.</p>`;
+      } else {
+        bodyHTML += `<div class="upgrade-list">`;
+        for (const up of upgrades) {
+          const lvl = Save.upgradeLevel(up.id);
+          const max = Save.upgradeMax(up.id);
+          const cost = Save.upgradeCost(up.id);
+          const can = coins >= cost;
+          const pips = Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+          bodyHTML += `
+            <div class="upgrade-row" data-upgrade="${up.id}">
+              <div class="upgrade-icon"><img src="${cssUrl(up.icon)}" alt="" /></div>
+              <div class="upgrade-copy">
+                <strong>${escapeHTML(up.name)} <span class="pips" aria-label="Nivel ${lvl} de ${max}">${pips}</span></strong>
+                <p>${escapeHTML(up.blurb || '')}</p>
+                <span class="owned-tag">${lvl > 0 ? `Nivel ${lvl} · activo` : 'Aún no mejorado'}</span>
+              </div>
+              <div class="upgrade-action">
+                ${lvl >= max ? `<span class="upgrade-max">Máximo</span>` : `<span class="shop-price"><img src="/assets/props/coin.png" alt="" />${cost}</span><button class="shop-buy" type="button" data-upgrade-buy="${up.id}" ${can ? '' : 'disabled'}>Mejorar</button>`}
+              </div>
+            </div>`;
+        }
+        bodyHTML += `</div><p class="shop-hint">Las mejoras son permanentes y se guardan en tu mochila. Cada nivel suma su efecto al anterior.</p>`;
+      }
+      const { body } = this.openModal({
+        kicker: 'La mercader de la isla',
+        title: 'Tienda de la taberna',
+        sub: `Tienes ${formatCoins(coins)} monedas. Compra con cabeza y decora con el corazón.`,
+        wide: true,
+        body: bodyHTML,
+        actions: [
+          { label: 'Abrir mochila', kind: 'secondary', onClick: () => this.openInventory(scene) },
+          { label: 'Cerrar', kind: 'ghost', close: true },
+        ],
+      });
+      body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; sfx.click(); render(); }));
+      body.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
+        const item = shop.find((s) => s.id === b.dataset.buy);
+        if (!item) return;
+        if (!Save.spend(item.price)) { sfx.error(); this.toast('No tienes suficientes monedas.', 'bad'); return; }
+        Save.addItem(item.id, 1);
+        sfx.coin();
+        this.refreshStats();
+        this.toast(`${item.name} añadido a tu mochila.`, 'good');
+        render();
+      }));
+      body.querySelectorAll('[data-buy-food]').forEach((b) => b.addEventListener('click', () => {
+        const item = food.find((f) => f.id === b.dataset.buyFood);
+        if (!item) return;
+        if (!Save.spend(item.price)) { sfx.error(); this.toast('No tienes suficientes monedas.', 'bad'); return; }
+        Save.addItem(item.id, 1);
+        sfx.coin();
+        this.refreshStats();
+        this.toast(`${item.name} guardado en la mochila. +${item.hearts} ♥ al alimentar.`, 'good');
+        render();
+      }));
+      body.querySelectorAll('[data-upgrade-buy]').forEach((b) => b.addEventListener('click', () => {
+        const id = b.dataset.upgradeBuy;
+        const res = Save.buyUpgrade(id);
+        if (!res.ok) { sfx.error(); this.toast(res.error, 'bad'); return; }
+        sfx.level();
+        this.refreshStats();
+        const up = app.assets.manifest.upgrades.find((u) => u.id === id);
+        this.toast(`«${up?.name}» sube a nivel ${res.level}.`, 'good');
+        if (id === 'garden') scene?.rebuildPlotInteractions?.();
+        render();
+      }));
+    };
+    render();
+  }
+
+  openInventory(scene) {
+    const app = this.app;
+    let tab = 'items';
+    const render = () => {
+      const inv = Save.data.inventory;
+      const shop = app.assets.manifest.shop;
+      const food = app.assets.manifest.food || [];
+      const upgrades = app.assets.manifest.upgrades;
+      const zone = scene?.area || 'island';
+      const placed = Save.placed(zone);
+      let bodyHTML = `<div class="tabs">
+        <button class="tab ${tab === 'items' ? 'active' : ''}" data-tab="items" type="button">Muebles</button>
+        <button class="tab ${tab === 'food' ? 'active' : ''}" data-tab="food" type="button">Despensa</button>
+        <button class="tab ${tab === 'upgrades' ? 'active' : ''}" data-tab="upgrades" type="button">Mejoras</button>
+        <button class="tab ${tab === 'placed' ? 'active' : ''}" data-tab="placed" type="button">Colocados</button>
+      </div>`;
+      if (tab === 'items') {
+        const keys = Object.keys(inv).filter((k) => inv[k] > 0 && shop.some((s) => s.id === k));
+        bodyHTML += `<div class="inv-grid">`;
+        if (!keys.length) bodyHTML += `<div class="inv-empty">Tu mochila está vacía. La mercader de la isla tiene muebles preciosos.</div>`;
+        for (const id of keys) {
+          const item = shop.find((s) => s.id === id) || { name: id, sprite: 'props/crate.png' };
+          bodyHTML += `<div class="inv-cell"><img src="${cssUrl(item.sprite)}" alt="" /><span>${escapeHTML(item.name)}</span><b>${inv[id]}</b>${scene?.beginPlacement && (scene.area === 'island' || scene.area === 'cabin') ? `<button type="button" data-place="${id}">Colocar</button>` : ''}</div>`;
+        }
+        bodyHTML += `</div><p class="shop-hint">En tu isla o cabaña puedes colocar muebles desde aquí. También puedes recogerlos acercándote y usando la acción.</p>`;
+      } else if (tab === 'food') {
+        const keys = Object.keys(inv).filter((k) => inv[k] > 0 && food.some((f) => f.id === k));
+        bodyHTML += `<div class="inv-grid food-inv-grid">`;
+        if (!keys.length) bodyHTML += `<div class="inv-empty">La despensa está vacía. Compra comida y bebida en la tienda para alimentar a tu mascota.</div>`;
+        for (const id of keys) {
+          const item = food.find((f) => f.id === id);
+          if (!item) continue;
+          bodyHTML += `<div class="inv-cell food-cell"><img src="${cssUrl(item.sprite)}" alt="" /><span>${escapeHTML(item.name)}</span><b>+${item.hearts} ♥ · x${inv[id]}</b>${scene?.feedPetWith ? `<button type="button" data-eat-food="${id}">Dar de comer</button>` : ''}</div>`;
+        }
+        bodyHTML += `</div><p class="shop-hint">Los corazones alimentan a tu mascota y la hacen subir de nivel más rápido. También puedes darle de comer desde su ficha.</p>`;
+      } else if (tab === 'upgrades') {
+        bodyHTML += `<div class="upgrade-list">`;
+        for (const up of upgrades) {
+          const lvl = Save.upgradeLevel(up.id);
+          const max = Save.upgradeMax(up.id);
+          const pips = Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+          bodyHTML += `<div class="upgrade-row">
+            <div class="upgrade-icon"><img src="${cssUrl(up.icon)}" alt="" /></div>
+            <div class="upgrade-copy"><strong>${escapeHTML(up.name)} <span class="pips">${pips}</span></strong><p>${escapeHTML(up.blurb || '')}</p><span class="owned-tag">${lvl > 0 ? `Nivel ${lvl} · ${this._upgradeEffect(up.id, lvl)}` : 'Sin mejorar'}</span></div>
+            <div class="upgrade-action"><span class="upgrade-max">${lvl}/${max}</span></div>
+          </div>`;
+        }
+        bodyHTML += `</div><p class="shop-hint">Estas son tus mejoras permanentes. Puedes subirlas en la tienda de la isla.</p>`;
+      } else {
+        bodyHTML += `<p class="shop-hint">${placed.length} de ${Save.furnitureCap()} muebles colocados en ${zone === 'cabin' ? 'la cabaña' : 'la isla'}.</p><div class="player-list">`;
+        if (!placed.length) bodyHTML += `<div class="inv-empty">Aún no has colocado ningún mueble aquí.</div>`;
+        for (const p of placed) {
+          const item = shop.find((s) => s.id === p.itemId);
+          if (!item) continue;
+          bodyHTML += `<div class="player-row"><img src="${cssUrl(item.sprite)}" alt="" /><div class="pcopy"><strong>${escapeHTML(item.name)}</strong><span>Colocado en tu ${zone === 'cabin' ? 'cabaña' : 'isla'}</span></div><button class="btn btn-secondary" type="button" data-pickup="${p.uid}">Recoger</button></div>`;
+        }
+        bodyHTML += `</div>`;
+      }
+      const { body } = this.openModal({
+        kicker: 'Tu mochila de cuero',
+        title: 'Mochila y mejoras',
+        sub: `${formatCoins(Save.data.coins)} monedas · ${Save.petLevel()} niveles de mascota · ${Object.values(inv).reduce((a, b) => a + b, 0)} muebles guardados.`,
+        wide: true,
+        body: bodyHTML,
+        actions: [
+          { label: 'Ir a la tienda', kind: 'secondary', onClick: () => this.openShop(scene) },
+          { label: 'Cerrar', kind: 'ghost', close: true },
+        ],
+      });
+      body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; sfx.click(); render(); }));
+      body.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', () => {
+        scene?.beginPlacement(b.dataset.place);
+        this.closeModal();
+      }));
+      body.querySelectorAll('[data-pickup]').forEach((b) => b.addEventListener('click', () => {
+        scene?.pickupPlaced(b.dataset.pickup);
+      }));
+      body.querySelectorAll('[data-eat-food]').forEach((b) => b.addEventListener('click', () => {
+        scene?.feedPetWith(b.dataset.eatFood);
+        render();
+      }));
+    };
+    render();
+  }
+
+  _upgradeEffect(id, lvl) {
+    switch (id) {
+      case 'garden': return `${4 + lvl} parcelas`;
+      case 'forage': return `+${lvl * 25}% cariño`;
+      case 'boots': return `+${lvl * 8}% velocidad`;
+      case 'lucky': return `+${lvl * 20}% monedas al cosechar`;
+      case 'room': return `${6 + lvl * 6} muebles por zona`;
+      case 'chest': return `+${lvl * 15} monedas del cofre`;
+      default: return '';
+    }
+  }
+
+  openPetPanel(scene) {
+    const petDef = this.app.assets.pet(Save.data.profile?.pet || 'cat-orange-0');
+    const render = () => {
+      const level = Save.petLevel();
+      const xp = Save.petXp();
+      const need = Save.petXpNeeded();
+      const ownedFood = (this.app.assets.manifest.food || []).filter((f) => Save.itemCount(f.id) > 0);
+      const foodHTML = ownedFood.length
+        ? `<div class="pet-food-grid">${ownedFood.map((f) => `
+            <button class="pet-food" type="button" data-feed-food="${f.id}" title="${escapeHTML(f.blurb || '')}">
+              <img src="${cssUrl(f.sprite)}" alt="" />
+              <span>${escapeHTML(f.name)}</span>
+              <b>+${f.hearts} ♥ · x${Save.itemCount(f.id)}</b>
+            </button>`).join('')}</div>`
+        : `<p class="shop-hint">No llevas comida encima. La mercader de la isla vende manzanas, pan, tartas, cerveza y mucho más.</p>`;
+      const bodyHTML = `
+        <div class="pet-panel">
+          <div class="pet-portrait-big"><img src="${cssUrl(petDef.portrait)}" alt="${escapeHTML(petDef.name)}" /></div>
+          <div class="pet-stats">
+            <h3>${escapeHTML(petDef.name)}</h3>
+            <p>${escapeHTML(petDef.blurb || PET_BLURB[petDef.kind] || 'Tu compañía inseparable.')}</p>
+            <div class="xp-track"><i style="width:${Math.min(100, (xp / need) * 100)}%"></i></div>
+            <div class="xp-caption"><span>Nivel ${level}</span><span>${xp} / ${need} ♥</span></div>
+            <div class="pet-actions">
+              <button class="btn btn-secondary" type="button" id="pet-pat">Acariciar <span aria-hidden="true">♥</span></button>
+              <button class="btn btn-primary" type="button" id="pet-feed">Dar de comer · 6 <img src="/assets/props/coin.png" alt="" style="width:11px;height:11px;vertical-align:-1px" /></button>
+            </div>
+          </div>
+        </div>
+        <h4 class="pet-food-title">Despensa de la mascota</h4>
+        ${foodHTML}
+        <div class="pet-note"><b>Bonus de velocidad:</b> +${Math.round((Save.petSpeedBonus() - 1) * 100)}% en la carrera. <b>Cariño:</b> +${Math.round((Save.forageMult() - 1) * 100)}% con la mochila de forraje. La comida rica da muchos más corazones.</div>
+      `;
+      const { modal, body } = this.openModal({
+        kicker: 'Tu mascota',
+        title: 'Compañía de aventuras',
+        sub: 'Acaríciala con cariño o dale algo rico. Las mascotas también corren en la taberna.',
+        body: bodyHTML,
+        actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+      });
+      body.querySelector('#pet-pat').addEventListener('click', () => { scene.petPet(); render(); });
+      body.querySelector('#pet-feed').addEventListener('click', () => { scene.feedPet(); render(); });
+      body.querySelectorAll('[data-feed-food]').forEach((b) => b.addEventListener('click', () => {
+        scene.feedPetWith(b.dataset.feedFood);
+        render();
+      }));
+      if (modal) this.refreshStats();
+    };
+    render();
+  }
+
+  openWallet() {
+    const body = `<p class="credits-copy">Tienes <b>${formatCoins(Save.data.coins)} monedas</b>. Cosecha tu huerto, abre el cofre, acaricia a los animalitos del bosque y gana carreras o duelos en la taberna.</p>
+      <div class="shop-hint">Las monedas se guardan en tu navegador. No se pierden al cerrar la pestaña.</div>`;
+    this.openModal({ kicker: 'Bolsillo', title: 'Tus monedas', body, actions: [{ label: 'Cerrar', kind: 'ghost', close: true }] });
+  }
+
+  openPlayers(scene) {
+    const app = this.app;
+    if (!scene || scene.key !== 'tavern') {
+      this.toast('Los jugadores solo se reúnen en la taberna.', 'info');
+      return;
+    }
+    const render = () => {
+      const me = Save.data.profile?.name || 'Tú';
+      let html = `<p class="shop-hint">Toca a cualquiera para invitarlo a un duelo o a una carrera. Sala <b>${escapeHTML(scene.room?.code || '—')}</b>.</p><div class="player-list">`;
+      html += `<div class="player-row"><img src="${cssUrl(app.assets.character(Save.data.profile?.char).portrait)}" alt="" /><div class="pcopy"><strong>${escapeHTML(me)} <span class="you-tag">TÚ</span></strong><span>${escapeHTML(app.assets.pet(Save.data.profile?.pet).name)} · Nivel ${Save.petLevel()}</span></div></div>`;
+      for (const r of scene.remotes.values()) {
+        html += `<div class="player-row"><img src="${cssUrl(app.assets.character(r.char).portrait)}" alt="" /><div class="pcopy"><strong>${escapeHTML(r.name)} ${scene.room?.hostId === r.id ? '<span class="host-star">✦ anfitrión</span>' : ''}</strong><span>${escapeHTML(app.assets.pet(r.petId).name)} · Nivel ${r.petLevel}</span></div><button class="btn btn-secondary" type="button" data-duel="${r.id}">Duelo</button><button class="btn btn-primary" type="button" data-race="${r.id}">Carrera</button></div>`;
+      }
+      html += `</div>`;
+      if (!scene.remotes.size) html += `<div class="shop-hint">Aún no hay nadie más. Comparte el código de 4 letras para que entren.</div>`;
+      const { body } = this.openModal({
+        kicker: `Sala ${scene.room?.code || '—'}`,
+        title: 'Gente de la taberna',
+        sub: 'Invita a un duelo de reflejos o a una carrera de mascotas.',
+        body: html,
+        actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+      });
+      body.querySelectorAll('[data-duel]').forEach((b) => b.addEventListener('click', () => {
+        this.app.invitePlayer(b.dataset.duel, 'duel');
+      }));
+      body.querySelectorAll('[data-race]').forEach((b) => b.addEventListener('click', () => {
+        this.app.invitePlayer(b.dataset.race, 'race');
+      }));
+    };
+    render();
+  }
+
+  openPlayerActions(scene, remote) {
+    const app = this.app;
+    const body = `
+      <div class="pet-panel" style="grid-template-columns:96px 1fr">
+        <div class="pet-portrait-big" style="width:96px;height:96px"><img src="${cssUrl(app.assets.character(remote.char).portrait)}" alt="" style="width:84px;height:84px" /></div>
+        <div class="pet-stats"><h3>${escapeHTML(remote.name)}</h3><p>Va acompañado de ${escapeHTML(app.assets.pet(remote.petId).name)} (nivel ${remote.petLevel}). ¿A qué jugamos?</p></div>
+      </div>`;
+    this.openModal({
+      kicker: 'Encuentro en la taberna',
+      title: 'Invitar a jugar',
+      body,
+      actions: [
+        { label: '⚔ Duelo de reflejos', kind: 'primary', onClick: () => { this.closeModal(); app.invitePlayer(remote.id, 'duel'); } },
+        { label: '➜ Carrera de mascotas', kind: 'secondary', onClick: () => { this.closeModal(); app.invitePlayer(remote.id, 'race'); } },
+        { label: 'Cerrar', kind: 'ghost', close: true },
+      ],
+    });
+  }
+
+  openTableMenu(scene) {
+    this.openModal({
+      kicker: 'Mesa de cartas',
+      title: '¿A qué jugamos?',
+      sub: 'Duelo de reflejos o Conecta 4 Rápido. Las apuestas son opcionales y se pagan al terminar.',
+      body: `<div class="room-lobby">
+        <button class="room-choice" type="button" data-table-duel><img src="/assets/props/table-cards.png" alt="" /><div><strong>Duelo de Reflejos</strong><span>2 jugadores · pulsa cuando suene la señal.</span></div><em>⚔</em></button>
+        <button class="room-choice" type="button" data-table-c4><img src="/assets/props/table.png" alt="" /><div><strong>Conecta 4 Rápido</strong><span>2 jugadores · turnos de 20 segundos · apuesta monedas.</span></div><em>●</em></button>
+      </div>`,
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+    document.querySelector('[data-table-duel]')?.addEventListener('click', () => { sfx.click(); this.closeModal(); this.openDuelPicker(scene); });
+    document.querySelector('[data-table-c4]')?.addEventListener('click', () => { sfx.click(); this.openBoardLobby(scene, 'connect4'); });
+  }
+
+  openBoardLobby(scene, game) {
+    const meta = {
+      connect4: { title: 'Conecta 4 Rápido', kicker: 'Mesa de fichas', sub: 'Dos jugadores por turnos de 20 segundos. Conecta cuatro en línea y llévate la apuesta.', icon: '●' },
+      rps: { title: 'Piedra, Papel, Tijera o Hechizo', kicker: 'Mesa de cartas', sub: 'Dos jugadores al mejor de 3. El hechizo vence a piedra y tijera; el papel lo absorbe.', icon: '✦' },
+      blackjack: { title: 'Blackjack del Tabernero', kicker: 'Mesa de Rufián', sub: 'De 1 a 6 jugadores contra Rufián. Pide cartas, plántate y acerca al 21.', icon: '♥' },
+      impostor: { title: 'El Impostor de la Taberna', kicker: 'Mesa redonda', sub: 'De 3 a 12 jugadores. Una palabra secreta, pistas por turno y una votación al calabozo.', icon: '?' },
+    }[game];
+    if (!meta) return;
+    let bet = 0;
+    const render = () => {
+      this.openModal({
+        kicker: meta.kicker,
+        title: meta.title,
+        sub: meta.sub,
+        body: `<div class="board-lobby">
+          <p class="shop-hint">Apuesta opcional: si ganas recibes el doble; si pierdes, la pierdes. Con apuesta 0 sigues ganando monedas de la casa.</p>
+          <div class="bet-row">
+            ${[0, 10, 20, 50].map((n) => `<button class="bet-chip ${bet === n ? 'active' : ''}" type="button" data-bet="${n}">${n === 0 ? 'Sin apuesta' : `${n} monedas`}</button>`).join('')}
+          </div>
+          <div class="inv-empty" style="margin-top:8px">Sala <b>${escapeHTML(this.app.net.roomCode || '—')}</b>. Comparte el código para llenar la mesa.</div>
+        </div>`,
+        actions: [
+          { label: 'Sentarme', kind: 'primary', onClick: () => this.app.joinBoard(game, bet) },
+          { label: 'Cancelar', kind: 'ghost', close: true },
+        ],
+      });
+      document.querySelectorAll('[data-bet]').forEach((b) => b.addEventListener('click', () => { bet = Number(b.dataset.bet); sfx.click(); render(); }));
+    };
+    render();
+  }
+
+  openDuelPicker(scene) {
+    const app = this.app;
+    if (!scene?.remotes?.size) {
+      this.openModal({
+        kicker: 'Mesa de duelos',
+        title: 'Falta un rival',
+        sub: 'El duelo de reflejos es para 2 jugadores. Comparte el código de la sala.',
+        body: `<div class="inv-empty">Sala actual: <b>${escapeHTML(scene?.room?.code || '—')}</b><br>Cuando entre alguien, toca su personaje o abre la lista de jugadores para retarlo.</div>`,
+        actions: [
+          { label: 'Copiar código', kind: 'primary', onClick: () => this.copyRoomCode() },
+          { label: 'Cerrar', kind: 'ghost', close: true },
+        ],
+      });
+      return;
+    }
+    const rows = [...scene.remotes.values()].map((r) => `<div class="player-row"><img src="${cssUrl(app.assets.character(r.char).portrait)}" alt="" /><div class="pcopy"><strong>${escapeHTML(r.name)}</strong><span>${escapeHTML(app.assets.pet(r.petId).name)} · Nivel ${r.petLevel}</span></div><button class="btn btn-primary" type="button" data-duel="${r.id}">Retar</button></div>`).join('');
+    const { body } = this.openModal({
+      kicker: 'Mesa de duelos',
+      title: 'Elige rival',
+      sub: 'El primero que pulse cuando suene la señal gana la ronda. Mejor de 3.',
+      body: `<div class="player-list">${rows}</div>`,
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+    body.querySelectorAll('[data-duel]').forEach((b) => b.addEventListener('click', () => { this.closeModal(); app.invitePlayer(b.dataset.duel, 'duel'); }));
+  }
+
+  openRaceLobby(scene) {
+    this.app.joinRaceLobby();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Diálogos de taberna                                                */
+  /* ------------------------------------------------------------------ */
+  openTavernDialog() {
+    const app = this.app;
+    if (app.net.joined) {
+      this.openModal({
+        kicker: 'La Taberna Central',
+        title: 'Estás dentro',
+        sub: 'Tu sala privada está abierta. Comparte el código o vuelve a la barra.',
+        body: `<div class="inv-empty">Sala <b>${escapeHTML(app.net.roomCode || '—')}</b>.<br>Puedes invitar a otros jugadores tocándolos en la taberna.</div>`,
+        actions: [
+          { label: 'Volver a la taberna', kind: 'primary', close: true },
+          { label: 'Salir de la sala', kind: 'secondary', onClick: () => this.confirmLeaveRoom() },
+        ],
+      });
+      return;
+    }
+    this.openModal({
+      kicker: 'Zona 2 · Sala privada',
+      title: 'La Taberna Central',
+      sub: 'Abre una sala de 4 letras y comparte el código. Hasta 8 jugadores con sus mascotas.',
+      body: `<div class="room-lobby">
+        <button class="room-choice" type="button" id="create-room"><img src="/assets/props/bar.png" alt="" /><div><strong>Abrir una sala nueva</strong><span>Recibirás un código de 4 letras para invitar a quien quieras.</span></div><em>→</em></button>
+        <button class="room-choice" type="button" id="join-code"><img src="/assets/props/signpost.png" alt="" /><div><strong>Entrar con un código</strong><span>¿Te han pasado una sala? Escribe sus 4 letras.</span></div><em>→</em></button>
+      </div>`,
+      actions: [{ label: 'Ahora no', kind: 'ghost', close: true }],
+    });
+    document.getElementById('create-room')?.addEventListener('click', () => { sfx.click(); this.createRoom(); });
+    document.getElementById('join-code')?.addEventListener('click', () => { sfx.click(); this.openJoinDialog(); });
+  }
+
+  openJoinDialog() {
+    this.openModal({
+      kicker: 'Sala privada',
+      title: 'Entrar con código',
+      sub: 'Pide el código de 4 letras a quien abrió la taberna.',
+      narrow: true,
+      body: `<form class="join-form" id="join-room-form">
+        <label class="join-label" for="join-code-input">Código de sala</label>
+        <input class="join-input" id="join-code-input" type="text" maxlength="4" inputmode="text" autocomplete="off" spellcheck="false" placeholder="ABCD" />
+        <p class="join-error" id="join-error"></p>
+      </form>`,
+      actions: [
+        { label: 'Entrar', kind: 'primary', onClick: () => this.submitJoin() },
+        { label: 'Cancelar', kind: 'ghost', close: true },
+      ],
+    });
+    const input = document.getElementById('join-code-input');
+    input?.addEventListener('input', (e) => {
+      e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    });
+    setTimeout(() => input?.focus(), 50);
+    input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.submitJoin(); } });
+  }
+
+  submitJoin() {
+    const input = document.getElementById('join-code-input');
+    const code = input?.value?.trim().toUpperCase();
+    if (!code || code.length !== 4) {
+      document.getElementById('join-error').textContent = 'El código tiene 4 letras, sin números.';
+      sfx.error();
+      return;
+    }
+    sfx.join();
+    this.app.net.joinRoom(code);
+  }
+
+  createRoom() {
+    sfx.join();
+    this.app.net.createRoom();
+  }
+
+  showRoomWaiting(code) {
+    this.openModal({
+      kicker: 'Sala creada',
+      title: 'La taberna está abierta',
+      sub: 'Comparte este código de 4 letras. La sala acepta hasta 8 jugadores.',
+      narrow: true,
+      body: `<div style="text-align:center">
+        <p style="font-family:var(--display);font-size:64px;letter-spacing:0.25em;margin:6px 0 2px;color:var(--wine)">${escapeHTML(code)}</p>
+        <button class="btn btn-secondary" id="copy-wait-code" type="button">Copiar código</button>
+        <p class="shop-hint" style="justify-content:center;text-align:left">Cuando alguien entre con tu código aparecerá en la taberna con su mascota.</p>
+      </div>`,
+      actions: [{ label: 'Entrar a la taberna', kind: 'primary', onClick: () => this.closeModal() }],
+    });
+    document.getElementById('copy-wait-code')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText(code).then(() => this.toast(`Código ${code} copiado.`, 'good')).catch(() => this.toast(`El código es ${code}`, 'info'));
+    });
+  }
+
+  toggleChatOnPlayerList() {}
+
+  confirmLeaveRoom() {
+    this.openModal({
+      kicker: 'Cerrar la puerta',
+      title: '¿Salir de la taberna?',
+      sub: 'Volverás al menú principal. Tu isla y tus monedas seguirán ahí.',
+      narrow: true,
+      actions: [
+        { label: 'Quedarme', kind: 'secondary', close: true },
+        { label: 'Salir', kind: 'primary', onClick: () => { this.closeModal(); this.app.leaveTavern(); } },
+      ],
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Invitaciones                                                       */
+  /* ------------------------------------------------------------------ */
+  showInvite({ id, game, from }) {
+    const layer = this.el['invite-layer'];
+    const div = document.createElement('div');
+    div.className = 'invite-card';
+    div.dataset.invite = id;
+    const title = game === 'duel' ? 'Un duelo de reflejos' : 'Una carrera de mascotas';
+    const petDef = this.app.assets.pet(from.pet);
+    div.innerHTML = `
+      <div class="invite-top"><img src="${cssUrl(this.app.assets.character(from.char).portrait)}" alt="" />
+        <p><b>${escapeHTML(from.name)}</b> te invita a algo.<br><span style="color:rgba(59,44,51,.55)">Va con ${escapeHTML(petDef.name)} · Nv. ${from.petLevel}</span></p>
+      </div>
+      <h4>${title}</h4>
+      <small>${game === 'duel' ? '2 jugadores · mejor de 3 rondas' : '2 a 8 jugadores · gana quien más rápido toque'}</small>
+      <div class="invite-actions">
+        <button class="btn btn-primary" type="button" data-accept>Aceptar</button>
+        <button class="btn btn-secondary" type="button" data-decline>Ahora no</button>
+      </div>`;
+    layer.appendChild(div);
+    if (layer.children.length > 3) layer.firstElementChild.remove();
+    sfx.invite();
+    const remove = () => div.remove();
+    div.querySelector('[data-accept]').addEventListener('click', () => {
+      this.app.net.respondInvite(id, true);
+      remove();
+    });
+    div.querySelector('[data-decline]').addEventListener('click', () => {
+      this.app.net.respondInvite(id, false);
+      remove();
+    });
+    setTimeout(() => { if (div.isConnected) { remove(); this.toast('La invitación expiró.', 'warn'); } }, 29000);
+  }
+
+  removeInvite(id) {
+    if (!id) return;
+    this.el['invite-layer'].querySelector(`[data-invite="${id}"]`)?.remove();
+  }
+
+  removeInviteByGame(game) {
+    this.el['invite-layer'].querySelectorAll('.invite-card').forEach((c) => {
+      if (game === 'race' || game === 'duel') c.remove();
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Ayuda, créditos, pausa                                             */
+  /* ------------------------------------------------------------------ */
+  openHowTo() {
+    this.openModal({
+      kicker: 'Cómo se juega',
+      title: 'Una taberna, dos vidas',
+      wide: true,
+      body: `<ul class="help-list">
+        <li><span class="help-key">WASD</span><span><b>Muévete</b> con el teclado o con el joystick táctil. En PC también puedes hacer clic en el suelo para andar.</span></li>
+        <li><span class="help-key">E</span><span><b>Interactúa</b> con lo que te rodea: parcelas, cofre, puerta, mascota, barra, carteles. En móvil usa el botón grande de acción.</span></li>
+        <li><span class="help-key">♥</span><span><b>Cuida a tu mascota:</b> acaríciala y dale de comer para subir de nivel. El nivel da un pequeño impulso en las carreras.</span></li>
+        <li><span class="help-key">✿</span><span><b>Cosecha:</b> planta en tus parcelas, espera unos segundos y recoge monedas. Compra muebles y mejoras en el puesto de la isla.</span></li>
+        <li><span class="help-key">⌂</span><span><b>Decora:</b> abre la mochila, pulsa «Colocar» y toca el suelo. Acércate a un mueble para recogerlo.</span></li>
+        <li><span class="help-key">ABCD</span><span><b>La taberna</b> usa salas privadas de 4 letras. Comparte el código; hasta 8 jugadores con sus mascotas.</span></li>
+        <li><span class="help-key">⚔</span><span><b>Duelo de reflejos:</b> toca a un jugador o la mesa de cartas para retarlo. Pulsa cuando aparezca «¡DESENVaina!»; si pulsas antes, pierdes la ronda.</span></li>
+        <li><span class="help-key">➜</span><span><b>Carrera de mascotas:</b> apúntate en el cartel de la derecha. Todos a la vez, toca el botón (o Espacio) para correr.</span></li>
+        <li><span class="help-key">Enter</span><span><b>Chatea</b> en la taberna. Tus mensajes aparecen en burbujas sobre tu cabeza.</span></li>
+      </ul>`,
+      actions: [{ label: 'Entendido', kind: 'primary', close: true }],
+    });
+  }
+
+  openCredits() {
+    this.openModal({
+      kicker: 'Créditos y licencias',
+      title: 'Hecho con cariño',
+      body: `<div class="credits-copy">
+        <p><b>Taberna Pixel</b> es una sala de juegos social hecha con Vite, Express y Socket.io. Todo el arte de juego proviene de paquetes de itch.io del usuario, recortados y normalizados con un pipeline propio.</p>
+        <h4>Arte</h4>
+        <p><b>Sprout Lands – Basic pack</b>, por Cup Nooble. Personajes, tilesets, muebles, cultivos, animales y casa. Licencia del paquete: uso en proyectos no comerciales, con crédito. <a href="https://cupnooble.carrd.co" target="_blank" rel="noopener">cupnooble.carrd.co</a>. No se redistribuye el paquete original.</p>
+        <p><b>Cats Download</b> y <b>Minifolks Forest Animals</b>: packs de sprites de itch.io usados para las mascotas y los animalitos del bosque. Crédito a sus autores originales.</p>
+        <p>La taberna, la chimenea, la barra, las mesas de juego y los recoloridos de personajes son piezas originales creadas para este proyecto con la paleta de Sprout Lands.</p>
+        <h4>Fuentes</h4>
+        <p>Jersey 10 y Karla, de Google Fonts, bajo SIL Open Font License.</p>
+        <h4>Código</h4>
+        <p>Servidor autoritativo de salas, minijuegos y sincronización en tiempo real. Sin cuentas ni base de datos: tu isla vive en tu navegador.</p>
+        <p style="margin-top:12px">Assets originales – From: Sprout Lands – By: Cup Nooble.</p>
+      </div>`,
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+  }
+
+  openPauseMenu() {
+    const app = this.app;
+    const inTavern = app.isInTavern();
+    const scene = app.scene;
+    const mute = Save.data.muted;
+    const body = `<div class="pause-list">
+      <button class="pause-btn" type="button" id="pause-resume"><span class="pause-icon">▶</span><div><strong>Seguir jugando</strong><span>Volver a la isla o a la taberna.</span></div></button>
+      ${inTavern ? `<button class="pause-btn" type="button" id="pause-island"><span class="pause-icon">⌂</span><div><strong>Ir a mi mundito</strong><span>Sal de la sala y vuelve a tu isla.</span></div></button>` : `<button class="pause-btn" type="button" id="pause-tavern"><span class="pause-icon">♪</span><div><strong>Ir a la taberna</strong><span>Abrir o unirte a una sala privada.</span></div></button>`}
+      <button class="pause-btn" type="button" id="pause-bag"><span class="pause-icon">▣</span><div><strong>Mochila y mejoras</strong><span>Muebles, niveles de mejora y objetos guardados.</span></div></button>
+      <button class="pause-btn" type="button" id="pause-pet"><span class="pause-icon">♥</span><div><strong>Tu mascota</strong><span>Nivel, cariño y comida.</span></div></button>
+      <button class="pause-btn" type="button" id="pause-how"><span class="pause-icon">?</span><div><strong>Cómo se juega</strong><span>Controles, oficios y minijuegos.</span></div></button>
+      <button class="pause-btn" type="button" id="pause-sound"><span class="pause-icon">${mute ? '♪' : '♫'}</span><div><strong>Sonido: ${mute ? 'apagado' : 'encendido'}</strong><span>Efectos sintetizados, sin descargas.</span></div></button>
+      <button class="pause-btn" type="button" id="pause-menu"><span class="pause-icon">↩</span><div><strong>Volver al menú</strong><span>Tu progreso queda guardado.</span></div></button>
+    </div>
+    <p class="pause-note">Sala ${escapeHTML(app.net.roomCode || '—')} · ${formatCoins(Save.data.coins)} monedas · Nivel ${Save.petLevel()}</p>`;
+    this.openModal({
+      kicker: inTavern ? 'La Taberna Central' : 'Mi Mundito',
+      title: 'Un respiro',
+      body,
+      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+    });
+    const closeFirst = (fn) => { this.closeModal(); fn(); };
+    document.getElementById('pause-resume')?.addEventListener('click', () => this.closeModal());
+    document.getElementById('pause-island')?.addEventListener('click', () => closeFirst(() => app.goIslandFromTavern()));
+    document.getElementById('pause-tavern')?.addEventListener('click', () => closeFirst(() => this.openTavernDialog()));
+    document.getElementById('pause-bag')?.addEventListener('click', () => closeFirst(() => this.openInventory(scene)));
+    document.getElementById('pause-pet')?.addEventListener('click', () => closeFirst(() => this.openPetPanel(scene)));
+    document.getElementById('pause-how')?.addEventListener('click', () => closeFirst(() => this.openHowTo()));
+    document.getElementById('pause-sound')?.addEventListener('click', () => {
+      closeFirst(() => {
+        const m = Save.toggleMute();
+        app.setMuted(m);
+        this.toast(m ? 'Sonido apagado.' : 'Sonido encendido.', 'info');
+      });
+    });
+    document.getElementById('pause-menu')?.addEventListener('click', () => closeFirst(() => app.leaveToMenu()));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Transiciones                                                       */
+  /* ------------------------------------------------------------------ */
+  fadeTo(cb, ms = 220) {
+    if (!this.fadeEl) {
+      const el = document.createElement('div');
+      el.className = 'fade-overlay';
+      document.getElementById('app').appendChild(el);
+      this.fadeEl = el;
+    }
+    this.fadeEl.classList.add('dark');
+    setTimeout(() => {
+      cb?.();
+      setTimeout(() => this.fadeEl.classList.remove('dark'), 40);
+    }, ms);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Minijuegos / capas                                                 */
+  /* ------------------------------------------------------------------ */
+  setMinigameOpen(open) {
+    this.el['minigame-layer'].classList.toggle('hidden', !open);
+    if (!open) this.el['minigame-layer'].innerHTML = '';
+  }
+
+  setPlacementMode(on) {
+    this.el['game'].classList.toggle('placing', !!on);
+  }
+
+  showPetCelebration(level) {
+    this.showZoneBanner('Nivel de mascota', `¡Nivel ${level}!`, 'Tu compañero se siente más fuerte y veloz.', 2600);
+  }
+
+  _sparkle() {}
+}

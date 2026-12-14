@@ -1,0 +1,752 @@
+#!/usr/bin/env node
+/**
+ * Verificación end-to-end de Taberna Pixel con Playwright.
+ *
+ * Uso:
+ *   npm run build
+ *   npm run verify
+ *
+ * Opcional:
+ *   VERIFY_URL=http://localhost:3000 npm run verify   (usa un servidor ya levantado)
+ *   CHROMIUM=/ruta/a/chromium npm run verify
+ */
+import { chromium } from 'playwright-core';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+
+const ROOT = process.cwd();
+const SHOTS = path.join(ROOT, 'scripts/verify-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const CHROMIUM_CANDIDATES = [
+  process.env.CHROMIUM,
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/snap/bin/chromium',
+].filter(Boolean);
+const executablePath = CHROMIUM_CANDIDATES.find((p) => fs.existsSync(p));
+if (!executablePath) {
+  console.error('✗ No encuentro Chromium. Define CHROMIUM=/ruta/a/chromium.');
+  process.exit(1);
+}
+if (!fs.existsSync(path.join(ROOT, 'dist/index.html'))) {
+  console.error('✗ Falta dist/. Ejecuta `npm run build` primero.');
+  process.exit(1);
+}
+
+let serverProcess = null;
+const PORT = 3217;
+let BASE = process.env.VERIFY_URL || `http://127.0.0.1:${PORT}`;
+const results = [];
+const failures = [];
+
+function ok(name, detail = '') {
+  results.push({ name, detail });
+  console.log(`  ✓ ${name}${detail ? ` · ${detail}` : ''}`);
+}
+function fail(name, err) {
+  failures.push({ name, err });
+  console.error(`  ✗ ${name}: ${err?.message || err}`);
+}
+async function step(name, fn) {
+  try { await fn(); ok(name); } catch (err) { fail(name, err); }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function ensureServer() {
+  if (process.env.VERIFY_URL) return;
+  serverProcess = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  serverProcess.stdout.on('data', (d) => { log += d; });
+  serverProcess.stderr.on('data', (d) => { log += d; });
+  for (let i = 0; i < 50; i++) {
+    try {
+      const res = await fetch(`${BASE}/healthz`);
+      if (res.ok) return;
+    } catch {}
+    await sleep(200);
+  }
+  throw new Error(`El servidor no arrancó:\n${log}`);
+}
+
+async function makeUser(browser, { name, char = 'sprout', pet = 'cat-orange-0', mobile = false }) {
+  const context = await browser.newContext({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    deviceScaleFactor: mobile ? 2 : 1,
+    isMobile: mobile,
+    hasTouch: mobile,
+    locale: 'es-MX',
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__taberna?.ready === true, null, { timeout: 25000 });
+  if (await page.locator('#creator').isVisible()) {
+    await page.locator(`[data-char="${char}"]`).click();
+    await page.locator('[data-tab="pet"]').click();
+    await page.locator(`[data-pet="${pet}"]`).click();
+    await page.fill('#name-input', name);
+    await page.click('#creator-enter');
+    await page.waitForTimeout(450);
+  }
+  return { context, page, errors };
+}
+
+async function measureFps(page) {
+  return page.evaluate(() => new Promise((resolve) => {
+    let frames = 0;
+    const start = performance.now();
+    const tick = () => {
+      frames++;
+      const dt = performance.now() - start;
+      if (dt < 1500) requestAnimationFrame(tick);
+      else resolve(Math.round((frames * 1000) / dt));
+    };
+    requestAnimationFrame(tick);
+  }));
+}
+
+async function shot(page, name) {
+  await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+}
+
+async function main() {
+  console.log('▶ Taberna Pixel · verificación Playwright');
+  await ensureServer();
+  console.log(`  servidor: ${BASE}`);
+  const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const contexts = [];
+  try {
+    /* ---------------- Escritorio: isla, economía y mascota ---------------- */
+    const A = await makeUser(browser, { name: 'Nube', char: 'menta', pet: 'cat-white-0' });
+    contexts.push(A.context);
+    const page = A.page;
+    await step('el menú principal aparece tras crear la carta', async () => {
+      assert.equal(await page.evaluate(() => window.__taberna.screen), 'menu');
+      await shot(page, '01-menu-desktop');
+    });
+    await step('se entra a Mi Mundito', async () => {
+      await page.click('#enter-island');
+      await page.waitForFunction(() => window.__taberna.zone === 'island');
+      await page.waitForTimeout(700);
+      await shot(page, '02-isla');
+    });
+    await step('la isla se mantiene cerca de 60 FPS', async () => {
+      const fps = await measureFps(page);
+      assert.ok(fps >= 50, `FPS insuficientes: ${fps}`);
+      ok('FPS medidos', `${fps} fps`);
+    });
+    await step('personajes y mascotas miran hacia donde caminan', async () => {
+      const mapping = await page.evaluate(() => {
+        const m = window.__taberna.app.assets.manifest;
+        return {
+          chars: m.characters.map((c) => ({ id: c.id, left: c.walk?.left, right: c.walk?.right })),
+          pets: m.pets.map((p) => ({ id: p.id, left: p.rowsMap?.left, right: p.rowsMap?.right })),
+        };
+      });
+      for (const c of mapping.chars) assert.equal(c.left, 2, `${c.id} debe usar la fila izquierda correcta`);
+      for (const c of mapping.chars) assert.equal(c.right, 3, `${c.id} debe usar la fila derecha correcta`);
+      for (const p of mapping.pets) assert.ok(p.left < p.right, `${p.id} tiene filas de mascota invertidas`);
+      await page.keyboard.down('ArrowLeft');
+      await page.waitForTimeout(320);
+      await page.keyboard.up('ArrowLeft');
+      await page.waitForTimeout(80);
+      assert.equal(await page.evaluate(() => window.__taberna.scene.player.dir), 'left');
+      await page.keyboard.down('ArrowRight');
+      await page.waitForTimeout(320);
+      await page.keyboard.up('ArrowRight');
+      await page.waitForTimeout(80);
+      assert.equal(await page.evaluate(() => window.__taberna.scene.player.dir), 'right');
+      await shot(page, '02b-direccion-personaje');
+    });
+    await step('se cosecha una parcela y se ganan monedas', async () => {
+      const before = await page.evaluate(() => window.__taberna.coins);
+      await page.evaluate(() => window.__taberna.teleport(446, 296));
+      await page.waitForTimeout(300);
+      await page.keyboard.press('e');
+      await page.waitForTimeout(500);
+      const state = await page.evaluate(() => ({ coins: window.__taberna.coins, plot: window.__taberna.Save.data.plots[0] }));
+      assert.ok(state.coins > before, 'Las monedas no aumentaron');
+      assert.equal(state.plot, null);
+      await shot(page, '03-cosecha');
+    });
+    await step('se compra una mejora de huerto y un mueble', async () => {
+      await page.evaluate(() => window.__taberna.teleport(216, 270));
+      await page.waitForTimeout(250);
+      await page.keyboard.press('e');
+      await page.waitForTimeout(450);
+      await page.getByRole('button', { name: 'Mejoras del hogar' }).click();
+      await page.waitForTimeout(250);
+      await shot(page, '04-tienda-mejoras');
+      await page.locator('[data-upgrade-buy="garden"]').click();
+      await page.waitForTimeout(350);
+      await page.getByRole('button', { name: 'Muebles', exact: true }).click();
+      await page.locator('[data-buy="chair"]').click();
+      await page.waitForTimeout(350);
+      const s = await page.evaluate(() => ({ u: window.__taberna.Save.data.upgrades.garden, inv: window.__taberna.Save.data.inventory.chair, coins: window.__taberna.coins }));
+      assert.equal(s.u, 1);
+      assert.ok(s.inv >= 2);
+      await page.screenshot({ path: path.join(SHOTS, '05-tienda-muebles.png') });
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+    await step('el inventario muestra las mejoras y los muebles', async () => {
+      await page.click('#bag-btn');
+      await page.waitForTimeout(350);
+      await page.getByRole('button', { name: 'Mejoras', exact: true }).click();
+      await page.waitForTimeout(250);
+      const text = await page.locator('.modal').innerText();
+      assert.ok(text.includes('Parcela de cultivo'));
+      assert.ok(text.includes('Nivel 1'));
+      await shot(page, '06-mochila-mejoras');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+    await step('la mascota sube de nivel al alimentarla', async () => {
+      await page.click('#pet-btn');
+      await page.waitForTimeout(300);
+      for (let i = 0; i < 3; i++) {
+        await page.locator('#pet-feed').click();
+        await page.waitForTimeout(300);
+      }
+      const level = await page.evaluate(() => window.__taberna.petLevel);
+      assert.ok(level >= 2, `Nivel de mascota inesperado: ${level}`);
+      await shot(page, '07-mascota-nivel');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+    await step('la tienda vende comidas y la mascota gana corazones', async () => {
+      await page.evaluate(() => window.__taberna.Save.addCoins(500));
+      const xpBefore = await page.evaluate(() => window.__taberna.Save.petXp() + window.__taberna.petLevel * 1000);
+      await page.evaluate(() => window.__taberna.openShop());
+      await page.waitForTimeout(300);
+      await page.getByRole('button', { name: 'Comida', exact: true }).click();
+      await page.waitForTimeout(250);
+      assert.equal(await page.locator('[data-buy-food]').count() > 20, true);
+      await page.locator('[data-buy-food="food-apple"]').click();
+      await page.locator('[data-buy-food="food-steak"]').click();
+      await page.waitForTimeout(300);
+      const inv = await page.evaluate(() => ({ apple: window.__taberna.Save.itemCount('food-apple'), steak: window.__taberna.Save.itemCount('food-steak') }));
+      assert.ok(inv.apple >= 1 && inv.steak >= 1, 'No se compraron las comidas');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await page.waitForTimeout(250);
+      await page.click('#pet-btn');
+      await page.waitForTimeout(300);
+      await page.locator('[data-feed-food="food-steak"]').click();
+      await page.waitForTimeout(300);
+      const after = await page.evaluate(() => ({
+        steak: window.__taberna.Save.itemCount('food-steak'),
+        xp: window.__taberna.Save.petXp() + window.__taberna.petLevel * 1000,
+      }));
+      assert.equal(after.steak, inv.steak - 1);
+      assert.ok(after.xp > xpBefore, 'La comida no dio corazones');
+      await shot(page, '07b-comida-mascota');
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+    await step('los muebles nuevos se compran y se colocan', async () => {
+      await page.evaluate(() => window.__taberna.openShop());
+      await page.waitForTimeout(300);
+      await page.getByRole('button', { name: 'Magia', exact: true }).click();
+      await page.waitForTimeout(250);
+      assert.equal(await page.locator('[data-buy="cauldron-big"]').count(), 1);
+      await page.locator('[data-buy="cauldron-big"]').click();
+      await page.waitForTimeout(300);
+      await page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await page.click('#bag-btn');
+      await page.waitForTimeout(300);
+      await page.locator('[data-place="cauldron-big"]').click();
+      await page.waitForTimeout(300);
+      const spot = await page.evaluate(() => {
+        const sc = window.__taberna.scene;
+        for (let y = 320; y >= 220; y -= 16) {
+          for (let x = 260; x <= 430; x += 16) {
+            if (!sc.validatePlacement(x, y)) continue;
+            const s = sc.worldToScreen(x, y);
+            if (s.x > 0.12 && s.x < 0.86 && s.y > 0.16 && s.y < 0.80) return { x, y, s };
+          }
+        }
+        return null;
+      });
+      assert.ok(spot, 'No encontré hueco para el caldero');
+      await page.mouse.click(spot.s.x * 1440, spot.s.y * 900);
+      await page.waitForTimeout(500);
+      const placed = await page.evaluate(() => window.__taberna.Save.data.placed.island.map((p) => p.itemId));
+      assert.ok(placed.includes('cauldron-big'), 'El caldero no quedó colocado');
+      await shot(page, '08b-caldero-colocado');
+    });
+    await step('se coloca un mueble comprado en la isla', async () => {
+      await page.click('#bag-btn');
+      await page.waitForTimeout(300);
+      await page.locator('[data-place="chair"]').click();
+      await page.waitForTimeout(300);
+      const spot = await page.evaluate(() => {
+        const sc = window.__taberna.scene;
+        for (const [x, y] of [[330, 290], [300, 320], [380, 300], [320, 300], [280, 330]]) {
+          if (!sc.placement) return { error: 'sin modo colocación' };
+          if (!sc.validatePlacement(x, y)) continue;
+          const s = sc.worldToScreen(x, y);
+          if (s.x > 0.12 && s.x < 0.86 && s.y > 0.16 && s.y < 0.80) return { x, y, s };
+        }
+        return null;
+      });
+      assert.ok(spot && !spot.error, 'No encontré un hueco válido para colocar el mueble');
+      await page.mouse.click(spot.s.x * 1440, spot.s.y * 900);
+      await page.waitForTimeout(500);
+      const placed = await page.evaluate(() => window.__taberna.Save.data.placed.island.length);
+      assert.ok(placed >= 1, `Muebles colocados inesperados: ${placed}`);
+      await shot(page, '08-mueble-colocado');
+    });
+    await step('se entra y se sale de la cabaña', async () => {
+      await page.evaluate(() => { window.__taberna.scene.cancelPlacement?.(); window.__taberna.teleport(368, 232); });
+      await page.waitForTimeout(300);
+      await page.keyboard.press('e');
+      await page.waitForTimeout(1100);
+      assert.equal(await page.evaluate(() => window.__taberna.scene.area), 'cabin');
+      await shot(page, '09-cabana');
+      await page.evaluate(() => window.__taberna.teleport(240, 280));
+      await page.waitForTimeout(300);
+      await page.keyboard.press('e');
+      await page.waitForTimeout(1100);
+      assert.equal(await page.evaluate(() => window.__taberna.scene.area), 'island');
+      // Cierra la isla para medir la taberna con una sola pestaña activa.
+      await A.context.close();
+    });
+
+    /* ---------------- Escritorio: taberna multijugador ---------------- */
+    const C = await makeUser(browser, { name: 'Brasa', char: 'rosa', pet: 'cat-orange-0' });
+    contexts.push(C.context);
+    const D = await makeUser(browser, { name: 'Tilo', char: 'cielo', pet: 'cat-black-0' });
+    contexts.push(D.context);
+    let roomCode = '';
+    await step('se abre y comparte una sala privada', async () => {
+      await C.page.click('#open-tavern');
+      await C.page.waitForTimeout(200);
+      await C.page.click('#create-room');
+      await C.page.waitForFunction(() => !!window.__taberna.roomCode, null, { timeout: 10000 });
+      roomCode = await C.page.evaluate(() => window.__taberna.roomCode);
+      assert.match(roomCode, /^[A-Z]{4}$/);
+      await shot(C.page, '10-taberna-sala');
+    });
+    await step('otro jugador entra con el código de 4 letras', async () => {
+      await D.page.click('#join-tavern');
+      await D.page.waitForTimeout(200);
+      await D.page.fill('#join-code-input', roomCode);
+      await D.page.locator('#join-room-form').press('Enter');
+      await D.page.waitForFunction(() => window.__taberna.zone === 'tavern', null, { timeout: 10000 });
+      await C.page.waitForFunction(() => window.__taberna.room?.players?.length >= 2, null, { timeout: 8000 });
+      await D.page.waitForFunction(() => window.__taberna.room?.players?.length >= 2, null, { timeout: 8000 });
+      const positions = await D.page.evaluate(() => {
+        const sc = window.__taberna.scene;
+        return { me: { x: sc.player.x, y: sc.player.y }, remotes: [...sc.remotes.values()].map((r) => ({ x: r.x, y: r.y })) };
+      });
+      assert.equal(positions.remotes.length, 1);
+      assert.ok(Math.hypot(positions.me.x - positions.remotes[0].x, positions.me.y - positions.remotes[0].y) > 8);
+      await shot(C.page, '11-taberna-dos-jugadores');
+    });
+    await step('el movimiento se sincroniza en vivo', async () => {
+      const before = await D.page.evaluate(() => [...window.__taberna.scene.remotes.values()][0].x);
+      await C.page.keyboard.down('d');
+      await C.page.waitForTimeout(1100);
+      await C.page.keyboard.up('d');
+      await D.page.waitForTimeout(450);
+      const after = await D.page.evaluate(() => [...window.__taberna.scene.remotes.values()][0].x);
+      assert.ok(Math.abs(after - before) > 20, `No se movió: ${before} -> ${after}`);
+      await shot(D.page, '12-sincronizacion');
+    });
+    await step('el chat muestra burbuja sobre la cabeza', async () => {
+      await C.page.click('#chat-btn');
+      await C.page.waitForTimeout(200);
+      await C.page.fill('#chat-input', '¡Hola Tilo! ¿Duelo?');
+      await C.page.keyboard.press('Enter');
+      await D.page.waitForTimeout(700);
+      const chat = await D.page.evaluate(() => ({
+        lines: [...document.querySelectorAll('.chat-line')].map((l) => l.textContent),
+        bubbles: [...window.__taberna.scene.bubbles.entries()],
+      }));
+      assert.ok(chat.lines.some((l) => l.includes('¡Hola Tilo!')));
+      assert.ok(chat.bubbles.some(([id, b]) => b.text.includes('¡Hola Tilo!')));
+      await shot(D.page, '13-chat-burbuja');
+    });
+    await step('tocar a otro jugador abre la invitación directa', async () => {
+      if (await C.page.evaluate(() => window.__taberna.app.ui.chatOpen)) {
+        await C.page.evaluate(() => window.__taberna.app.ui.toggleChat(false));
+      }
+      await C.page.waitForTimeout(500);
+      const pos = await C.page.evaluate(() => {
+        const sc = window.__taberna.scene;
+        const r = [...sc.remotes.values()][0];
+        return sc.worldToScreen(r.x, r.y - 12);
+      });
+      await C.page.locator('#game-canvas').click({ position: { x: pos.x * 1440, y: pos.y * 900 } });
+      await C.page.waitForTimeout(450);
+      assert.ok((await C.page.locator('.modal-title').innerText()).includes('Invitar a jugar'));
+      await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
+    });
+    await step('el duelo de reflejos se juega completo y da monedas', async () => {
+      const coinsBefore = await C.page.evaluate(() => window.__taberna.coins);
+      await C.page.click('#players-btn');
+      await C.page.waitForTimeout(250);
+      await C.page.locator('[data-duel]').first().click();
+      await D.page.waitForTimeout(500);
+      assert.equal(await D.page.locator('.invite-card').count(), 1);
+      await D.page.click('.invite-card [data-accept]');
+      await C.page.waitForTimeout(800);
+      assert.equal(await C.page.locator('.mg-title').innerText(), 'Duelo de Reflejos');
+      assert.equal(await D.page.locator('.mg-title').innerText(), 'Duelo de Reflejos');
+      for (let i = 0; i < 3; i++) {
+        const finished = await C.page.evaluate(() => !!window.__taberna.app.minigames.duel?.state?.finished);
+        if (finished) break;
+        await C.page.waitForTimeout(1000);
+        for (let n = 0; n < 45; n++) {
+          const btn = C.page.locator('[data-press]');
+          if (await btn.count()) {
+            const txt = await btn.textContent().catch(() => '');
+            if (txt?.includes('DESENVAINA')) {
+              await btn.dispatchEvent('pointerdown');
+              break;
+            }
+          }
+          await C.page.waitForTimeout(90);
+        }
+        await C.page.waitForTimeout(2600);
+      }
+      await C.page.waitForFunction(() => !!window.__taberna.app.minigames.duel?.state?.finished, null, { timeout: 12000 });
+      const state = await C.page.evaluate(() => window.__taberna.app.minigames.duel.state);
+      assert.equal(state.finished, true);
+      const coinsAfter = await C.page.evaluate(() => window.__taberna.coins);
+      assert.ok(coinsAfter > coinsBefore);
+      await shot(C.page, '14-duelo-resultado');
+      await C.page.locator('[data-leave]').click();
+      await D.page.locator('[data-leave]').click().catch(() => {});
+      await C.page.waitForTimeout(500);
+    });
+    await step('la carrera de mascotas se juega y reparte monedas', async () => {
+      await C.page.evaluate(() => window.__taberna.app.joinRaceLobby());
+      await C.page.waitForTimeout(400);
+      await D.page.evaluate(() => window.__taberna.app.joinRaceLobby());
+      await D.page.waitForTimeout(600);
+      assert.equal(await C.page.locator('.mg-title').innerText(), 'Carrera de Mascotas');
+      assert.equal(await D.page.locator('.mg-title').innerText(), 'Carrera de Mascotas');
+      await C.page.locator('[data-ready]').click();
+      await D.page.locator('[data-ready]').click();
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.race?.state?.state === 'running', null, { timeout: 12000 });
+      const coinsBefore = await C.page.evaluate(() => window.__taberna.coins);
+      for (let i = 0; i < 130; i++) {
+        const st = await C.page.evaluate(() => window.__taberna.app.minigames.race?.state?.state);
+        if (st === 'finished') break;
+        await C.page.locator('[data-tap]').dispatchEvent('pointerdown').catch(() => {});
+        await C.page.waitForTimeout(90);
+      }
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.race?.state?.state === 'finished', null, { timeout: 12000 });
+      const after = await C.page.evaluate(() => ({ coins: window.__taberna.coins, state: window.__taberna.app.minigames.race.state }));
+      assert.ok(after.coins > coinsBefore);
+      assert.equal(after.state.finished ?? true, true);
+      await shot(C.page, '15-carrera-resultado');
+      await C.page.locator('[data-leave]').click();
+      await D.page.locator('[data-leave]').click().catch(() => {});
+      await C.page.waitForTimeout(600);
+    });
+    let E = null;
+    await step('se sienta un tercer jugador para los juegos de mesa', async () => {
+      E = await makeUser(browser, { name: 'Musgo', char: 'soldier', pet: 'cat-black-0' });
+      contexts.push(E.context);
+      await E.page.click('#join-tavern');
+      await E.page.waitForTimeout(200);
+      await E.page.fill('#join-code-input', roomCode);
+      await E.page.locator('#join-room-form').press('Enter');
+      await E.page.waitForFunction(() => window.__taberna.zone === 'tavern', null, { timeout: 12000 });
+      await C.page.waitForFunction(() => window.__taberna.room?.players?.length >= 3, null, { timeout: 8000 });
+      await E.page.waitForTimeout(400);
+      assert.equal(await E.page.evaluate(() => window.__taberna.app.assets.character('soldier').name), 'Soldado');
+      await shot(C.page, '15b-tres-jugadores');
+    });
+    await step('Conecta 4 Rápido se juega por turnos y paga la apuesta', async () => {
+      const coinsBefore = await C.page.evaluate(() => window.__taberna.coins);
+      await C.page.evaluate(() => window.__taberna.joinBoard('connect4', 10));
+      await D.page.evaluate(() => window.__taberna.joinBoard('connect4', 10));
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      await D.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      await C.page.evaluate(() => window.__taberna.boardStart());
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'playing', null, { timeout: 8000 });
+      for (let i = 0; i < 7; i++) {
+        const snap = await C.page.evaluate(() => ({
+          turn: window.__taberna.app.minigames.board?.state?.turnId,
+          you: window.__taberna.youId,
+        }));
+        const mover = snap.turn === snap.you ? C : D;
+        await mover.page.evaluate((col) => window.__taberna.c4Drop(col), i % 2 === 0 ? 0 : 1);
+        await sleep(220);
+      }
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'finished', null, { timeout: 8000 });
+      const state = await C.page.evaluate(() => ({
+        winner: window.__taberna.app.minigames.board?.state?.winnerId,
+        you: window.__taberna.youId,
+        coins: window.__taberna.coins,
+      }));
+      assert.equal(state.winner, state.you, 'Conecta 4 no coronó al ganador esperado');
+      assert.ok(state.coins > coinsBefore, 'La apuesta de Conecta 4 no pagó');
+      const cells = await C.page.evaluate(() => window.__taberna.app.minigames.board?.state?.cells || []);
+      assert.ok(cells.some((v) => v === 0) && cells.some((v) => v === 1), 'El tablero no guardó las fichas');
+      assert.ok(await C.page.locator('.c4-cell.seat-a, .c4-cell.seat-b').count() >= 7, 'Las fichas no se pintaron');
+      await shot(C.page, '15c-conecta4');
+      await C.page.locator('#minigame-layer [data-leave]').click();
+      await D.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+      await C.page.waitForTimeout(500);
+    });
+    await step('Piedra, Papel, Tijera o Hechizo se juega al mejor de 3', async () => {
+      const coinsBefore = await D.page.evaluate(() => window.__taberna.coins);
+      await C.page.evaluate(() => window.__taberna.joinBoard('rps', 10));
+      await D.page.evaluate(() => window.__taberna.joinBoard('rps', 10));
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      await C.page.evaluate(() => window.__taberna.boardStart());
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'choosing', null, { timeout: 8000 });
+      for (let i = 0; i < 12; i++) {
+        const phase = await C.page.evaluate(() => window.__taberna.app.minigames.board?.state?.phase);
+        if (phase === 'finished') break;
+        if (phase === 'choosing') {
+          await C.page.evaluate(() => window.__taberna.rpsChoose('spell'));
+          await D.page.evaluate(() => window.__taberna.rpsChoose('paper'));
+        }
+        await sleep(700);
+      }
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'finished', null, { timeout: 12000 });
+      const state = await D.page.evaluate(() => ({ winner: window.__taberna.app.minigames.board?.state?.winnerId, you: window.__taberna.youId, coins: window.__taberna.coins }));
+      assert.equal(state.winner, state.you, 'RPS no dio la victoria a papel sobre hechizo');
+      assert.ok(state.coins > coinsBefore, 'La apuesta de RPS no pagó');
+      await shot(C.page, '15d-rps');
+      await C.page.locator('#minigame-layer [data-leave]').click();
+      await D.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+      await C.page.waitForTimeout(500);
+    });
+    await step('Blackjack del Tabernero reparte, planta y resuelve', async () => {
+      await C.page.evaluate(() => window.__taberna.joinBoard('blackjack', 10));
+      await D.page.evaluate(() => window.__taberna.joinBoard('blackjack', 10));
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      await C.page.evaluate(() => window.__taberna.boardStart());
+      await C.page.waitForFunction(() => ['playing', 'finished', 'result'].includes(window.__taberna.app.minigames.board?.state?.phase), null, { timeout: 8000 });
+      await C.page.evaluate(() => window.__taberna.bjStand());
+      await D.page.evaluate(() => window.__taberna.bjStand());
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'finished', null, { timeout: 12000 });
+      const state = await C.page.evaluate(() => window.__taberna.app.minigames.board?.state);
+      assert.equal(state.phase, 'finished');
+      assert.ok(state.dealerRevealed, 'El crupier no reveló sus cartas');
+      await shot(C.page, '15e-blackjack');
+      await C.page.locator('#minigame-layer [data-leave]').click();
+      await D.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+      await C.page.waitForTimeout(500);
+    });
+    await step('El Impostor de la Taberna completa pistas y votación', async () => {
+      await C.page.evaluate(() => window.__taberna.joinBoard('impostor', 10));
+      await D.page.evaluate(() => window.__taberna.joinBoard('impostor', 10));
+      await E.page.evaluate(() => window.__taberna.joinBoard('impostor', 10));
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+      await C.page.evaluate(() => window.__taberna.boardStart());
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'clues', null, { timeout: 8000 });
+      const players = [C, D, E];
+      for (let i = 0; i < 30; i++) {
+        const snap = await C.page.evaluate(() => ({
+          phase: window.__taberna.app.minigames.board?.state?.phase,
+          turn: window.__taberna.app.minigames.board?.state?.turnId,
+          you: window.__taberna.youId,
+          ids: (window.__taberna.app.minigames.board?.state?.players || []).map((p) => p.id),
+        }));
+        if (snap.phase === 'finished') break;
+        if (snap.phase === 'clues' && snap.turn) {
+          const mover = players.find((p) => p.page && true);
+          let target = null;
+          for (const p of players) {
+            const id = await p.page.evaluate(() => window.__taberna.youId);
+            if (id === snap.turn) target = p;
+          }
+          await target?.page.evaluate((n) => window.__taberna.impostorClue(`pista ${n}`), i + 1);
+        } else if (snap.phase === 'voting') {
+          for (const p of players) {
+            const targetId = await p.page.evaluate((ids) => {
+              const me = window.__taberna.youId;
+              return ids.find((id) => id !== me);
+            }, snap.ids);
+            await p.page.evaluate((id) => window.__taberna.impostorVote(id), targetId);
+          }
+        }
+        await sleep(450);
+      }
+      await C.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'finished', null, { timeout: 12000 });
+      const state = await C.page.evaluate(() => window.__taberna.app.minigames.board?.state);
+      assert.equal(state.phase, 'finished');
+      assert.ok(state.outcome?.impostorName, 'El Impostor no reveló su identidad');
+      await shot(C.page, '15f-impostor');
+      await C.page.locator('#minigame-layer [data-leave]').click();
+      await D.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+      await E.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+      await C.page.waitForTimeout(500);
+      await E.context.close();
+    });
+    await step('la taberna de escritorio sigue a 60 FPS', async () => {
+      await D.context.close();
+      await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
+      await C.page.waitForTimeout(500);
+      const fps = await measureFps(C.page);
+      assert.ok(fps >= 50, `FPS insuficientes: ${fps}`);
+      ok('FPS taberna', `${fps} fps`);
+    });
+    for (const [label, ctx] of [['Nube', A], ['Brasa', C], ['Tilo', D], ['Musgo', E]].filter(([, ctx]) => ctx)) {
+      await step(`sin errores de consola (${label})`, async () => {
+        assert.deepEqual(ctx.errors, []);
+      });
+    }
+    await C.context.close();
+
+    /* ---------------- Móvil ---------------- */
+    const M = await makeUser(browser, { name: 'Luna', char: 'oro', pet: 'cat-white-0', mobile: true });
+    contexts.push(M.context);
+    let mobileRoomCode = '';
+    await step('el menú móvil no se solapa y no desborda', async () => {
+      await shot(M.page, '16-menu-movil');
+      const sizes = await M.page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: innerWidth }));
+      assert.ok(sizes.sw <= sizes.cw + 1, 'Hay desbordamiento horizontal');
+    });
+    await step('el joystick móvil mueve al personaje', async () => {
+      await M.page.click('#enter-island');
+      await M.page.waitForFunction(() => window.__taberna.zone === 'island');
+      await M.page.waitForTimeout(700);
+      assert.notEqual(await M.page.evaluate(() => getComputedStyle(document.getElementById('joystick')).display), 'none');
+      const before = await M.page.evaluate(() => ({ x: window.__taberna.scene.player.x, y: window.__taberna.scene.player.y }));
+      const box = await M.page.locator('#joystick').boundingBox();
+      assert.ok(box);
+      await M.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await M.page.mouse.down();
+      await M.page.mouse.move(box.x + box.width / 2 + 42, box.y + box.height / 2 + 4, { steps: 5 });
+      await M.page.waitForTimeout(900);
+      assert.equal(await M.page.evaluate(() => window.__taberna.scene.player.dir), 'right');
+      await M.page.mouse.move(box.x + box.width / 2 - 42, box.y + box.height / 2 + 4, { steps: 5 });
+      await M.page.waitForTimeout(700);
+      assert.equal(await M.page.evaluate(() => window.__taberna.scene.player.dir), 'left');
+      await M.page.mouse.up();
+      await M.page.waitForTimeout(300);
+      const after = await M.page.evaluate(() => ({ x: window.__taberna.scene.player.x, y: window.__taberna.scene.player.y }));
+      assert.ok(Math.hypot(after.x - before.x, after.y - before.y) > 12);
+      await shot(M.page, '17-isla-movil');
+    });
+    await step('la taberna móvil carga a zoom interior y sin errores', async () => {
+      await M.page.click('#menu-btn');
+      await M.page.waitForTimeout(300);
+      await M.page.click('#pause-tavern');
+      await M.page.waitForTimeout(400);
+      await M.page.click('#create-room');
+      await M.page.waitForFunction(() => window.__taberna.zone === 'tavern', null, { timeout: 12000 });
+      await M.page.waitForTimeout(700);
+      const v = await M.page.evaluate(() => ({ zoom: window.__taberna.scene.view.zoom, room: window.__taberna.roomCode, sw: document.documentElement.scrollWidth, cw: innerWidth }));
+      assert.equal(v.zoom, 3);
+      assert.match(v.room, /^[A-Z]{4}$/);
+      assert.ok(v.sw <= v.cw + 1);
+      mobileRoomCode = v.room;
+      await shot(M.page, '18-taberna-movil');
+    });
+    await step('el chat móvil envía mensajes', async () => {
+      await M.page.click('#chat-btn');
+      await M.page.waitForTimeout(200);
+      await M.page.fill('#chat-input', 'Hola desde el móvil');
+      await M.page.keyboard.press('Enter');
+      await M.page.waitForTimeout(400);
+      const lines = await M.page.evaluate(() => [...document.querySelectorAll('.chat-line')].map((l) => l.textContent));
+      assert.ok(lines.some((l) => l.includes('Hola desde el móvil')));
+      await shot(M.page, '19-chat-movil');
+    });
+    await step('la experiencia móvil mantiene 60 FPS', async () => {
+      if (await M.page.evaluate(() => window.__taberna.app.ui.chatOpen)) {
+        await M.page.evaluate(() => window.__taberna.app.ui.toggleChat(false));
+      }
+      await M.page.waitForTimeout(400);
+      const fps = await measureFps(M.page);
+      assert.ok(fps >= 50, `FPS móviles insuficientes: ${fps}`);
+      ok('FPS móvil', `${fps} fps`);
+    });
+    await step('el multijugador también funciona en el móvil', async () => {
+      const E = await makeUser(browser, { name: 'Faro', char: 'noche', pet: 'cat-gold-0' });
+      contexts.push(E.context);
+      await E.page.click('#join-tavern');
+      await E.page.waitForTimeout(200);
+      await E.page.fill('#join-code-input', mobileRoomCode);
+      await E.page.locator('#join-room-form').press('Enter');
+      await E.page.waitForFunction(() => window.__taberna.zone === 'tavern', null, { timeout: 12000 });
+      await M.page.waitForFunction(() => window.__taberna.room?.players?.length >= 2, null, { timeout: 8000 });
+      await M.page.waitForTimeout(500);
+      const remote = await M.page.evaluate(() => [...window.__taberna.scene.remotes.values()].map((r) => ({ name: r.name, x: r.x, y: r.y })));
+      assert.equal(remote.length, 1);
+      assert.equal(remote[0].name, 'Faro');
+      const before = remote[0].x;
+      await E.page.keyboard.down('d');
+      await E.page.waitForTimeout(900);
+      await E.page.keyboard.up('d');
+      await M.page.waitForTimeout(500);
+      const after = await M.page.evaluate(() => [...window.__taberna.scene.remotes.values()][0].x);
+      assert.ok(Math.abs(after - before) > 15);
+      await E.page.click('#chat-btn');
+      await E.page.waitForTimeout(150);
+      await E.page.fill('#chat-input', 'Hola desde el escritorio');
+      await E.page.keyboard.press('Enter');
+      await M.page.waitForTimeout(700);
+      const bubbles = await M.page.evaluate(() => [...window.__taberna.scene.bubbles.values()].map((b) => b.text));
+      assert.ok(bubbles.some((t) => t.includes('Hola desde el escritorio')));
+      await shot(M.page, '20-multijugador-movil');
+      await step('un juego de mesa corre a 60 FPS en el móvil', async () => {
+        await M.page.evaluate(() => window.__taberna.joinBoard('connect4', 0));
+        await E.page.evaluate(() => window.__taberna.joinBoard('connect4', 0));
+        await M.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'lobby', null, { timeout: 8000 });
+        await M.page.evaluate(() => window.__taberna.boardStart());
+        await M.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'playing', null, { timeout: 8000 });
+        for (let i = 0; i < 7; i++) {
+          const snap = await M.page.evaluate(() => ({
+            turn: window.__taberna.app.minigames.board?.state?.turnId,
+            you: window.__taberna.youId,
+          }));
+          const mover = snap.turn === snap.you ? M : E;
+          await mover.page.evaluate((col) => window.__taberna.c4Drop(col), i % 2 === 0 ? 0 : 1);
+          await sleep(220);
+        }
+        await M.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'finished', null, { timeout: 8000 });
+        const fps = await measureFps(M.page);
+        assert.ok(fps >= 50, `FPS móvil en mesa insuficientes: ${fps}`);
+        ok('FPS mesa móvil', `${fps} fps`);
+        await shot(M.page, '20b-conecta4-movil');
+        await M.page.locator('#minigame-layer [data-leave]').click();
+        await E.page.locator('#minigame-layer [data-leave]').click().catch(() => {});
+        await M.page.waitForTimeout(400);
+      });
+      await step('sin errores de consola (Faro)', async () => {
+        assert.deepEqual(E.errors, []);
+      });
+      await E.context.close();
+    });
+    await step('sin errores de consola (móvil)', async () => {
+      assert.deepEqual(M.errors, []);
+    });
+  } finally {
+    for (const ctx of contexts) await ctx.close().catch(() => {});
+    await browser.close().catch(() => {});
+    if (serverProcess) serverProcess.kill('SIGTERM');
+  }
+
+  console.log('\n──────── Resumen ────────');
+  console.log(`Pasos correctos: ${results.length}`);
+  if (results.length) for (const r of results) console.log(`  ✓ ${r.name}${r.detail ? ` (${r.detail})` : ''}`);
+  if (failures.length) {
+    console.error(`\nFallos: ${failures.length}`);
+    for (const f of failures) console.error(`  ✗ ${f.name}: ${f.err?.stack || f.err}`);
+    process.exitCode = 1;
+  } else {
+    console.log('\n✓ Todo verificado. Capturas en scripts/verify-shots/');
+  }
+}
+
+main().catch((err) => {
+  console.error('✗ Error inesperado:', err);
+  if (serverProcess) serverProcess.kill('SIGTERM');
+  process.exit(1);
+});

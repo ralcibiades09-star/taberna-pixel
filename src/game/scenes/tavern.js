@@ -1,0 +1,545 @@
+import { BaseScene } from '../base-scene.js';
+import { Save } from '../../core/save.js';
+import { sfx } from '../../core/audio.js';
+import { clamp, dist, lerp, rand } from '../../core/utils.js';
+import { buildRoomGround, drawWallPanels, drawBeams } from '../terrain.js';
+import { drawCharacter, drawPet, animFrame, nameTag, speechBubble, pixelShadow, drawSprite, drawGlow } from '../sprites.js';
+
+const T = 16;
+const W = 640;
+const H = 384;
+
+export class TavernScene extends BaseScene {
+  constructor(app, room) {
+    super(app, { key: 'tavern', w: W, h: H, speed: 76, spawn: { x: 320, y: 238 }, zoom: 3 });
+    this.showPlayerName = true;
+    this.cameraBias = 0.72;
+    this.mobileZoom = 3;
+    this.room = room || { players: [], code: '—', hostId: null };
+    this.ownId = app.net.youId || null;
+    this.remotes = new Map();
+    this.netTimer = 0;
+    this.syncedToMe = false;
+    this.doorCooldown = Date.now() + 800;
+    this.candleSpots = [];
+    this.chandeliers = [];
+    this.glowSpots = [];
+    this.bubbles = new Map();
+    this.tavernGlow = 0;
+    this.dustTimer = 0;
+    this.ambientTimer = 0;
+    this.buildTavern();
+    this.syncRoom(this.room);
+    this.app.ui.setChatUI(true);
+    this.app.ui.setZone({ kicker: 'Zona 2', name: 'La Taberna Central', sub: 'Sala privada · chimenea y juego' });
+    this.snapCamera();
+  }
+
+  buildTavern() {
+    const tw = Math.ceil(W / T);
+    const th = Math.ceil(H / T);
+    this.walkable = new Uint8Array(tw * th);
+    for (let ty = 0; ty < th; ty++) {
+      for (let tx = 0; tx < tw; tx++) {
+        if (tx >= 1 && tx <= tw - 2 && ty >= 4 && ty <= 21) this.walkable[ty * tw + tx] = 1;
+      }
+    }
+    this.ground = buildRoomGround(this.assets, W, H, { wallTiles: 3, sideWalls: true, stoneBorder: false });
+    const g = this.ground.getContext('2d');
+    // ventanas / paneles del fondo
+    drawWallPanels(g, this.assets, W, 0, 1);
+    drawBeams(g, W, 46);
+    // franja de piedra junto a la barra
+    g.fillStyle = 'rgba(129,139,131,0.18)';
+    g.fillRect(16, 64, W - 32, 120);
+
+    // Decoración de suelo
+    this.mapDecor.push({ sprite: 'props/dancefloor.png', x: 300, y: 212, sortY: -9999, shadow: false });
+    this.mapDecor.push({ sprite: 'props/rug-red.png', x: 116, y: 282, sortY: -9998 });
+    this.mapDecor.push({ sprite: 'props/rug-green.png', x: 436, y: 338, sortY: -9997 });
+
+    // Barra
+    this.objects.push({ sprite: 'props/bar.png', x: 436, y: 156, sortY: 156, shadowW: 90, shadowAlpha: 0.18 });
+    this.solids.push({ x: 350, y: 130, w: 168, h: 28 });
+    this.candleSpots.push({ x: 372, y: 128 }, { x: 432, y: 128 }, { x: 492, y: 128 });
+    // taburetes
+    for (const x of [366, 392, 418, 444, 470, 496, 520]) {
+      this.objects.push({ sprite: 'objects/furniture/furn-stool.png', x, y: 178, sortY: 178, shadowW: 8 });
+      this.solids.push({ x: x - 5, y: 172, w: 10, h: 6 });
+    }
+
+    // Chimenea y alfombra
+    this.objects.push({ sprite: 'props/fireplace.png', x: 88, y: 232, sortY: 232, shadowW: 44 });
+    this.solids.push({ x: 58, y: 214, w: 60, h: 18 });
+    this.objects.push({ sprite: 'objects/furniture/furn-plant-tall.png', x: 36, y: 298, sortY: 298, shadowW: 9 });
+    this.solids.push({ x: 30, y: 292, w: 12, h: 6 });
+    this.firePos = { x: 88, y: 204 };
+
+    // Mesas
+    this.addTable(208, 282, true);
+    this.addTable(438, 292, false);
+    this.addTable(548, 238, false);
+    this.addTable(152, 352, false);
+
+    // Cartel de la carrera
+    this.objects.push({ sprite: 'props/race-board.png', x: 500, y: 250, sortY: 250, shadowW: 26 });
+    this.solids.push({ x: 490, y: 244, w: 20, h: 8 });
+    // Cajas y barriles
+    for (const [sprite, x, y, sw] of [
+      ['props/barrel.png', 344, 134, 12],
+      ['props/barrel.png', 362, 134, 12],
+      ['props/crate.png', 338, 158, 12],
+      ['props/crate.png', 606, 142, 12],
+      ['props/barrel.png', 606, 186, 12],
+    ]) {
+      this.objects.push({ sprite, x, y, sortY: y, shadowW: sw });
+      this.solids.push({ x: x - 7, y: y - 7, w: 14, h: 8 });
+    }
+    // Plantas
+    for (const [x, y] of [[36, 366], [604, 340], [372, 74], [116, 74]]) {
+      this.objects.push({ sprite: 'objects/furniture/furn-plant-leaf.png', x, y, sortY: y, shadowW: 10 });
+    }
+
+    // Decoración nueva: caldero, pociones, cristales, libreros, alfombras y antorchas.
+    const newDecor = [
+      ['props/new/cauldron-big.png', 148, 224, 14, true],
+      ['props/new/potion-shelf.png', 560, 116, 10, true],
+      ['props/new/bookshelf-tall.png', 250, 112, 10, true],
+      ['props/new/bookshelf.png', 300, 112, 10, true],
+      ['props/new/crystal-blue.png', 168, 204, 6, false],
+      ['props/new/crystal-purple.png', 184, 208, 6, false],
+      ['props/new/crystal-green.png', 200, 204, 6, false],
+      ['props/new/torch-stand.png', 336, 196, 8, true],
+      ['props/new/torch-stand.png', 596, 236, 8, true],
+      ['props/new/lantern-stand.png', 622, 300, 8, true],
+      ['props/new/large-plant.png', 46, 314, 6, false],
+      ['props/new/table-map.png', 250, 188, 16, true],
+      ['props/new/rug-purple.png', 380, 242, 18, false],
+      ['props/new/rug-blue.png', 512, 190, 18, false],
+    ];
+    for (const [sprite, x, y, sw, solid] of newDecor) {
+      this.objects.push({ sprite, x, y, sortY: y, shadowW: sw, shadowAlpha: 0.18 });
+      if (solid) this.solids.push({ x: x - 7, y: y - 6, w: 14, h: 6 });
+      if (/torch|lantern|cauldron|crystal/.test(sprite)) {
+        this.glowSpots.push({
+          x, y: y - (/torch-stand/.test(sprite) ? 20 : /lantern/.test(sprite) ? 16 : 8),
+          r: /cauldron/.test(sprite) ? 34 : /crystal/.test(sprite) ? 18 : 24,
+          alpha: /cauldron/.test(sprite) ? 0.22 : 0.16,
+        });
+      }
+    }
+    // árboles decorativos en las esquinas del fondo
+    this.objects.push({ sprite: 'props/new/tree-birch.png', x: 62, y: 98, sortY: 98, shadowW: 18 });
+    this.objects.push({ sprite: 'props/new/bush-0.png', x: 620, y: 360, sortY: 360, shadowW: 12 });
+
+    // Puerta de salida al fondo
+    this.objects.push({
+      draw: (ctx) => {
+        ctx.fillStyle = '#2b1d26';
+        ctx.fillRect(288, 344, 64, 40);
+        ctx.fillStyle = '#4a2d22';
+        ctx.fillRect(294, 350, 52, 34);
+        ctx.fillStyle = '#6b422b';
+        ctx.fillRect(298, 354, 44, 30);
+        ctx.fillStyle = '#3a2832';
+        ctx.fillRect(316, 362, 8, 3);
+        ctx.fillStyle = '#f2ce6b';
+        ctx.fillRect(334, 370, 3, 3);
+        ctx.fillStyle = '#f3e9c6';
+        ctx.font = '7px "Jersey 10", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SALIDA', 320, 375);
+      },
+      sortY: 388,
+    });
+
+    // Luces colgantes
+    this.chandeliers = [{ x: 280, y: 58 }, { x: 486, y: 58 }];
+    this.candleSpots.push({ x: 208, y: 266 }, { x: 438, y: 276 }, { x: 548, y: 222 }, { x: 152, y: 336 }, { x: 596, y: 200 });
+
+    // NPC tabernero
+    this.bartender = { x: 436, y: 118, char: 'oro', name: 'Rufián' };
+    this.tables = [
+      { x: 208, y: 282, kind: 'cards' },
+      { x: 438, y: 292, kind: 'table' },
+      { x: 548, y: 238, kind: 'table' },
+      { x: 152, y: 352, kind: 'table' },
+    ];
+
+    this.glowSpots.push(
+      { x: this.firePos.x, y: this.firePos.y + 2, r: 58, alpha: 0.24 },
+      { x: 280, y: 84, r: 42, alpha: 0.18 },
+      { x: 486, y: 84, r: 42, alpha: 0.18 },
+    );
+    for (const c of this.candleSpots) this.glowSpots.push({ x: c.x, y: c.y, r: 18, alpha: 0.12 });
+
+    this.interactables = [
+      {
+        id: 'pet', x: () => this.pet.x, y: () => this.pet.y, dynamic: true, radius: 30, priority: 1, icon: '♥',
+        label: `Acariciar a ${this.app.petName()}`,
+        sub: () => Save.canPet() ? 'La taberna entera sonríe.' : 'Está muy a gusto entre la gente.',
+        action: () => this.petPet(),
+      },
+      {
+        id: 'bar', x: 436, y: 158, radius: 44, priority: 3, icon: '♪',
+        label: 'Pedir una bebida en la barra', sub: 'Rufián sirve algo caliente y espumoso.',
+        action: () => this.orderDrink(),
+      },
+      {
+        id: 'table-cards', x: 208, y: 276, radius: 38, priority: 4, icon: '⚔',
+        label: 'Mesa de cartas', sub: 'Duelo de reflejos · Conecta 4 Rápido · apuestas opcionales.',
+        action: () => this.app.ui.openTableMenu(this),
+      },
+      {
+        id: 'impostor', x: 438, y: 286, radius: 36, priority: 3, icon: '?',
+        label: 'El Impostor de la Taberna', sub: '3 a 12 jugadores · pistas, secretos y calabozo.',
+        action: () => this.app.ui.openBoardLobby(this, 'impostor'),
+      },
+      {
+        id: 'rps', x: 548, y: 232, radius: 36, priority: 3, icon: '✦',
+        label: 'Piedra, Papel, Tijera o Hechizo', sub: '2 jugadores · mejor de 3 con cartas y apuesta.',
+        action: () => this.app.ui.openBoardLobby(this, 'rps'),
+      },
+      {
+        id: 'blackjack', x: 152, y: 346, radius: 36, priority: 3, icon: '♥',
+        label: 'Blackjack del Tabernero', sub: '1 a 6 jugadores contra Rufián · apuesta monedas.',
+        action: () => this.app.ui.openBoardLobby(this, 'blackjack'),
+      },
+      {
+        id: 'race', x: 500, y: 242, radius: 40, priority: 4, icon: '➜',
+        label: 'Apuntarse a la carrera de mascotas', sub: '2 a 8 jugadores · gana quien más rápido toque.',
+        action: () => this.app.ui.openRaceLobby(this),
+      },
+      {
+        id: 'fire', x: 88, y: 232, radius: 38, priority: 2, icon: '♨',
+        label: 'Calentarse junto a la chimenea', sub: 'El fuego crepita y la madera huele a bosque.',
+        action: () => this.warmUp(),
+      },
+      {
+        id: 'door', x: 320, y: 354, radius: 32, priority: 3, icon: '➜',
+        label: 'Salir de la taberna', sub: 'Volver a tu isla.',
+        action: () => this.app.ui.confirmLeaveRoom(),
+      },
+    ];
+    this.buildPetSpawn();
+  }
+
+  addTable(x, y, cards) {
+    this.objects.push({
+      sprite: cards ? 'props/table-cards.png' : 'props/table.png',
+      x, y, sortY: y, shadowW: cards ? 40 : 30,
+    });
+    const w = cards ? 46 : 34;
+    this.solids.push({ x: x - w / 2, y: y - 15, w, h: 15 });
+    this.objects.push({ sprite: 'objects/furniture/furn-chair-a.png', x: x - 32, y: y + 2, sortY: y + 2, shadowW: 8 });
+    this.objects.push({ sprite: 'objects/furniture/furn-chair-b.png', x: x + 32, y: y + 2, sortY: y + 2, shadowW: 8 });
+    this.solids.push({ x: x - 39, y: y - 2, w: 12, h: 5 });
+    this.solids.push({ x: x + 27, y: y - 2, w: 12, h: 5 });
+    this.candleSpots.push({ x: x - 3, y: y - 24 });
+  }
+
+  buildPetSpawn() {
+    const spawn = this.app.net.spawn || { x: 320, y: 238 };
+    this.player.x = spawn.x;
+    this.player.y = spawn.y;
+    this.pet.x = spawn.x - 18;
+    this.pet.y = spawn.y + 4;
+    this.pet.dir = 'right';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Red                                                                */
+  /* ------------------------------------------------------------------ */
+  syncRoom(room) {
+    this.room = room;
+    this.ownId = this.app.net.youId;
+    const seen = new Set();
+    if (!this.syncedToMe) {
+      const me = room.players?.find((p) => p.id === this.ownId);
+      if (me) {
+        this.player.x = me.x;
+        this.player.y = me.y;
+        this.pet.x = me.x - 18;
+        this.pet.y = me.y + 4;
+        this.syncedToMe = true;
+        this.snapCamera();
+      }
+    }
+    for (const p of room.players || []) {
+      if (p.id === this.ownId) continue;
+      seen.add(p.id);
+      let r = this.remotes.get(p.id);
+      if (!r) {
+        r = {
+          id: p.id, name: p.name, char: p.char, petId: p.pet, petLevel: p.petLevel,
+          x: p.x, y: p.y, tx: p.x, ty: p.y, dir: p.dir, moving: p.moving,
+          animT: rand(0, 4), bubble: null,
+          petX: p.x - 18, petY: p.y + 4, petDir: p.dir, petMoving: false, petAnim: rand(0, 4),
+          lastSeen: performance.now(),
+        };
+        this.remotes.set(p.id, r);
+      } else {
+        r.tx = p.x;
+        r.ty = p.y;
+        r.dir = p.dir;
+        r.moving = p.moving;
+        r.name = p.name;
+        r.char = p.char;
+        r.petId = p.pet;
+        r.petLevel = p.petLevel;
+        r.lastSeen = performance.now();
+        if (p.bubble) {
+          if (!r.bubble || r.bubble.ts !== p.bubble.ts) r.bubble = { text: p.bubble.text, ts: performance.now() / 1000 };
+        }
+      }
+    }
+    for (const id of [...this.remotes.keys()]) {
+      if (!seen.has(id)) this.remotes.delete(id);
+    }
+    this.app.ui.setRoom({ code: room.code, count: room.players?.length || 1, max: room.max || 8, hostId: room.hostId });
+    this.app.ui.refreshPlayersCount?.();
+  }
+
+  updateExtra(dt) {
+    for (const r of this.remotes.values()) {
+      const k = Math.min(1, dt * 12);
+      const dx = r.tx - r.x;
+      const dy = r.ty - r.y;
+      const moving = Math.hypot(dx, dy) > 0.4 || r.moving;
+      r.x += dx * k;
+      r.y += dy * k;
+      r.moving = moving;
+      if (moving) r.animT += dt;
+      else r.animT += dt * 0.5;
+      // mascota acompañante derivada
+      const side = r.dir === 'left' ? 18 : r.dir === 'right' ? -18 : (r.petX < r.x ? -16 : 16);
+      const tx = r.x + side;
+      const ty = r.y + 2;
+      const pd = Math.hypot(tx - r.petX, ty - r.petY);
+      if (pd > 2) {
+        r.petX = lerp(r.petX, tx, Math.min(1, dt * 6));
+        r.petY = lerp(r.petY, ty, Math.min(1, dt * 6));
+        r.petMoving = pd > 6;
+        r.petAnim += dt;
+        r.petDir = Math.abs(tx - r.petX) > Math.abs(ty - r.petY) ? (tx > r.petX ? 'right' : 'left') : (ty > r.petY ? 'down' : 'up');
+        if (r.petMoving && this.time - (r.petStep || 0) > 0.45) {
+          r.petStep = this.time;
+          this.particles.dust(r.petX, r.petY + 2, '#d6bd88');
+        }
+      } else {
+        r.petMoving = false;
+        r.petDir = (r.dir === 'left' || r.dir === 'right') ? r.dir : (r.petDir || 'right');
+      }
+    }
+    // red
+    this.netTimer += dt;
+    if (this.netTimer > 0.05 && this.app.net.joined) {
+      this.netTimer = 0;
+      this.app.net.sendMove(this.player.x, this.player.y, this.player.dir, this.player.moving);
+      this.app.net.hasMoved = true;
+    }
+    // brasas y polvo
+    if (Math.random() < dt * 10) {
+      this.particles.sparkle(this.firePos.x - 10 + rand(-8, 8), this.firePos.y + 18, Math.random() > 0.5 ? '#e9a73c' : '#f2ce6b', 1);
+    }
+    if (Math.random() < dt * 1.1) {
+      this.particles.spawnBurst('spark', rand(40, W - 40), rand(90, H - 60), { count: 1, speedMin: 1, speedMax: 4, ttlMin: 0.6, ttlMax: 1.4, gravity: -2, color: 'rgba(255,220,150,.5)' });
+    }
+    // polvo dorado flotando entre las vigas
+    this.dustTimer += dt;
+    if (this.dustTimer > 0.22) {
+      this.dustTimer = 0;
+      this.particles.mote(rand(30, W - 30), rand(80, H - 70), 'rgba(255,222,150,.5)');
+    }
+    if (Math.random() < dt * 0.5) {
+      this.particles.leaves(rand(30, W - 30), 70, 1);
+    }
+    // mantener orden de la lista de jugadores
+    if (this._uiTimer == null) this._uiTimer = 0;
+    this._uiTimer += dt;
+    if (this._uiTimer > 0.5) {
+      this._uiTimer = 0;
+      this.app.ui.refreshPlayersCount?.();
+    }
+  }
+
+  extraDrawables() {
+    const list = [];
+    for (const r of this.remotes.values()) {
+      list.push({
+        y: r.y,
+        draw: (ctx) => {
+          const def = this.assets.character(r.char);
+          drawCharacter(ctx, this.assets, def, Math.round(r.x), Math.round(r.y), r.dir, animFrame(r.animT, 9), {
+            moving: r.moving,
+            bob: r.moving ? 0 : Math.sin(this.time * 2 + r.x) * 0.4,
+          });
+          nameTag(ctx, r.name, r.x, r.y - 40, '#f3e9c6', this.bubbleBounds());
+          if (r.bubble) {
+            const age = performance.now() / 1000 - r.bubble.ts;
+            if (age < 7) speechBubble(ctx, r.bubble.text, r.x, r.y - 44, 26, this.bubbleBounds());
+            else r.bubble = null;
+          }
+        },
+      });
+      const petDef = this.assets.pet(r.petId);
+      list.push({
+        y: r.petY,
+        draw: (ctx) => {
+          drawPet(ctx, this.assets, petDef, Math.round(r.petX), Math.round(r.petY), r.petDir, animFrame(r.petAnim, r.petMoving ? 9 : 4), {
+            moving: r.petMoving,
+            bob: r.petMoving ? 0 : Math.sin(this.time * 2.2 + r.petX) * 0.5,
+          });
+          if (r.petLevel > 1) {
+            ctx.save();
+            ctx.globalAlpha = 0.8;
+            ctx.fillStyle = '#f2ce6b';
+            ctx.fillRect(Math.round(r.petX) - 1, Math.round(r.petY) - 28, 3, 2);
+            ctx.restore();
+          }
+        },
+      });
+    }
+    if (this.bartender) {
+      list.push({
+        y: this.bartender.y + 6,
+        draw: (ctx) => {
+          const def = this.assets.character(this.bartender.char);
+          drawCharacter(ctx, this.assets, def, Math.round(this.bartender.x), Math.round(this.bartender.y), 'down', 0, { moving: false, bob: Math.sin(this.time * 1.8) * 0.3, shadowW: 16 });
+          nameTag(ctx, this.bartender.name, this.bartender.x, this.bartender.y - 48, '#f2ce6b');
+        },
+      });
+    }
+    return list;
+  }
+
+  drawForeground(ctx) {
+    // letreros flotantes de los minijuegos
+    ctx.save();
+    ctx.font = '8px "Jersey 10", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(23,18,30,0.86)';
+    ctx.fillRect(172, 236, 74, 13);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillText('MESA DE DUELO', 209, 245);
+    ctx.fillStyle = 'rgba(23,18,30,0.86)';
+    ctx.fillRect(462, 192, 78, 13);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillText('CARRERA', 501, 201);
+    ctx.fillStyle = 'rgba(23,18,30,0.86)';
+    ctx.fillRect(400, 262, 78, 12);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillText('IMPOSTOR', 439, 271);
+    ctx.fillStyle = 'rgba(23,18,30,0.86)';
+    ctx.fillRect(512, 210, 74, 12);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillText('CARTAS', 549, 219);
+    ctx.fillStyle = 'rgba(23,18,30,0.86)';
+    ctx.fillRect(116, 324, 74, 12);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillText('BLACKJACK', 153, 333);
+    ctx.restore();
+    // fuego
+    const fire = this.assets.img(`props/fire-${Math.floor(this.time * 9) % 6}.png`);
+    if (fire) {
+      ctx.drawImage(fire, this.firePos.x - 14, this.firePos.y - 10, 28, 26);
+      this.warmGlow(ctx, this.firePos.x, this.firePos.y + 2, 54, 0.033);
+    }
+    // chimeneas de luz y velas
+    for (const c of this.chandeliers) {
+      drawSprite(ctx, this.assets.img('props/chandelier.png'), c.x, c.y, { scale: 1 });
+      this.warmGlow(ctx, c.x, c.y + 26, 64, 0.024);
+    }
+    for (const c of this.candleSpots) {
+      this.warmGlow(ctx, c.x, c.y, 22, 0.03);
+    }
+    // halos dinámicos de antorchas, calderos y cristales
+    for (const g of this.glowSpots) {
+      drawGlow(ctx, g.x, g.y, g.r, g.color || '255,196,100', g.alpha ?? 0.16, this.time);
+    }
+    // pista de baile
+    this.warmGlow(ctx, 356, 250, 74, 0.012);
+    ctx.save();
+    ctx.globalAlpha = 0.018;
+    ctx.fillStyle = '#ffb65c';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  warmGlow(ctx, x, y, r, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha * (0.85 + 0.15 * Math.sin(this.time * 4 + x));
+    ctx.fillStyle = '#ffd98a';
+    // glow pixelado en capas
+    for (let i = 3; i >= 1; i--) {
+      ctx.globalAlpha *= 0.42;
+      const rr = (r * i) / 3;
+      const blocks = Math.max(1, Math.round(rr / 8));
+      const step = (rr * 2) / blocks;
+      for (let yy = -blocks; yy <= blocks; yy++) {
+        const span = Math.round(Math.sqrt(Math.max(0, blocks * blocks - yy * yy)));
+        for (let xx = -span; xx <= span; xx++) {
+          ctx.fillRect(Math.round(x + xx * step), Math.round(y + yy * step), Math.ceil(step), Math.ceil(step));
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  orderDrink() {
+    if (this._drinkCooldown > this.time) return;
+    this._drinkCooldown = this.time + 20;
+    this.particles.sparkle(436, 132, '#f2ce6b', 10);
+    this.particles.float(436, 120, '¡Salud!', '#f2ce6b');
+    this.particles.hearts(this.pet.x, this.pet.y - 12);
+    sfx.feed();
+    const lines = [
+      'Rufián te sirve una sidra tibia. «Invita la casa», dice.',
+      'Rufián deja una jarra en la barra. «Cuida de esa mascota», sonríe.',
+      'Un brindis por la taberna. El fuego chisporrotea.',
+    ];
+    this.app.ui.toast(lines[Math.floor(Math.random() * lines.length)], 'good');
+  }
+
+  warmUp() {
+    if (this._warmCooldown > this.time) return;
+    this._warmCooldown = this.time + 40;
+    this.particles.hearts(this.pet.x, this.pet.y - 12);
+    this.app.ui.toast('Tu mascota se tumba junto al fuego y suspira.', 'good');
+    sfx.pet();
+  }
+
+  onWorldTap(wx, wy) {
+    // tocar a otro jugador
+    let hit = null;
+    let bd = 24;
+    for (const r of this.remotes.values()) {
+      const d = dist(wx, wy - 10, r.x, r.y - 14);
+      if (d < bd) { bd = d; hit = r; }
+    }
+    if (hit) {
+      this.app.ui.openPlayerActions(this, hit);
+      return true;
+    }
+    return false;
+  }
+
+  refreshInteraction() {
+    super.refreshInteraction();
+  }
+
+  handleEscape() {
+    return false;
+  }
+
+  updateHUD() {
+    if (this.remotes.size + 1 !== this._lastCount) {
+      this._lastCount = this.remotes.size + 1;
+      this.app.ui.refreshPlayersCount?.();
+    }
+  }
+
+  destroy() {
+    this.remotes.clear();
+  }
+}

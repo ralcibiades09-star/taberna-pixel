@@ -1,0 +1,189 @@
+# Taberna Pixel
+
+**Sala de juegos social multijugador en tiempo real con estética HD Pixel Art.**
+Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minijuegos en vivo. PC y móvil. Lista para Render.
+
+![Taberna Pixel](https://img.shields.io/badge/pixel%20art-HD-E9A73C) ![Vite](https://img.shields.io/badge/Vite-6-646CFF) ![Express](https://img.shields.io/badge/Express-4-2B2033) ![Socket.io](https://img.shields.io/badge/Socket.io-4-9C3B4B)
+
+## Lo que hay dentro
+
+### Zona 1 · Mi Mundito (isla y cabaña)
+
+- Isla personal con cabaña, huerto cercado, gallinero, puesto de la mercader, cofre diario y animalitos del bosque.
+- Tu personaje camina con su mascota. La mascota te sigue, se sienta, recibe caricias y comida, y sube de nivel con un bonus de velocidad para las carreras.
+- Huerto de 4 parcelas ampliable hasta 8. Siembra, espera, cosecha monedas. Las parcelas bloqueadas se ven atadas con cuerdas.
+- Tienda con muebles clásicos y del nuevo pack de interiores (calderos, pociones, cristales, libreros, mesas, alfombras, antorchas, faroles y árboles), además de 6 mejoras permanentes.
+- 64 comidas y bebidas de FreePixelFood: se compran en la pestaña «Comida» y alimentan a la mascota con corazones extra para subir de nivel más rápido.
+- Coloca muebles comprados en la isla o en la cabaña, recógelos y vuelve a colocarlos. El inventario y las mejoras se guardan en `localStorage`.
+- Iluminación cálida dinámica, sombras proyectadas, polvo dorado, luciérnagas, hojas cayendo y polvo de pasos con `imageSmoothingEnabled = false`.
+- La cabaña tiene cama, mesa, sillas, chimenea, reloj, plantas y cofre. Se entra y se sale por la puerta.
+
+### Zona 2 · La Taberna Central (hub multijugador)
+
+- Salas privadas de **4 letras**. Comparte el código y entran hasta 8 jugadores con sus mascotas.
+- Sincronización en vivo de posición, dirección, animación, personaje y mascota. Otros jugadores ven tu nombre y tu burbuja de chat.
+- Chat con burbujas sobre la cabeza, registro de conversación y frases rápidas.
+- Invitaciones directas tocando a otro jugador o desde la lista de gente: duelo o carrera.
+- **Carrera de Mascotas** (2–8 jugadores): lobby con listos, cuenta atrás, pista, toques para correr, clasificación y monedas. Las mascotas miran siempre hacia la meta.
+- **Duelo de Reflejos / Desenfunde** (2 jugadores, mejor de 3): señal secreta, reacción, salidas en falso y marcador en vivo.
+- **Conecta 4 Rápido** (2 jugadores): turnos de 20 segundos, tablero compartido y apuesta opcional.
+- **Piedra, Papel, Tijera o Hechizo** (2 jugadores): cartas ilustradas al mejor de 3, con hechizo que vence a piedra y tijera, y papel que lo absorbe.
+- **Blackjack / 21 del Tabernero** (1–6 jugadores): todos contra Rufián, con pedir carta, plantarse y pagos según la apuesta.
+- **El Impostor de la Taberna** (3–12 jugadores): categorías variadas, palabra secreta, pistas por turno y votación para mandar a alguien al calabozo.
+- Barra con Rufián, chimenea, mesas de juego, pista central y cartel de carreras. Todos los minijuegos son server-authoritative y aceptan apuestas opcionales de monedas.
+
+## Controles
+
+| Acción | PC | Móvil |
+| --- | --- | --- |
+| Mover | `WASD` / flechas / clic en el suelo | Joystick virtual |
+| Interactuar | `E` o `Espacio` | Botón grande de acción |
+| Chat | `Enter` o botón Chat | Botón Chat |
+| Menú / pausa | `M` o botón ☰ / `Esc` | Botón ☰ |
+| Correr en la carrera | `Espacio` o botón | Botón `¡CORRE!` |
+| Desenvainar | `Espacio` o botón | Botón / toque |
+
+El canvas usa `imageSmoothingEnabled = false` y zoom entero (3× escritorio, 2× isla móvil, 3× interiores móviles). El HUD es DOM para que el texto sea legible en cualquier pantalla.
+
+## Stack
+
+- **Vite** (cliente vanilla ES modules, sin framework) + **canvas 2D**.
+- **Express** para servir `dist/` y el health check `/healthz`.
+- **Socket.io** con salas, snapshots a 15 Hz, inputs a 20 Hz y lógica autoritativa de minijuegos.
+- **pngjs** para el pipeline de assets.
+- **Playwright** para la verificación end-to-end.
+- Sin base de datos: el progreso de la isla vive en el navegador. Las salas son efímeras.
+
+## Arrancar en local
+
+```bash
+npm install
+npm run dev        # Vite middleware + Socket.io en http://localhost:3000
+```
+
+Para producción:
+
+```bash
+npm run build      # recorta assets, genera manifest y compila Vite
+npm start          # Express + Socket.io en http://localhost:3000
+```
+
+### Scripts
+
+| Script | Qué hace |
+| --- | --- |
+| `npm run dev` | Servidor único con Vite en middleware mode. |
+| `npm run build` | Pipeline de assets (borra `raw/`) + build de Vite. |
+| `npm start` | Servidor de producción sobre `dist/`. |
+| `npm run assets:inspect` | Vuelve a recortar assets **conservando** `public/assets/raw/`. |
+| `npm run verify` | Suite Playwright de escritorio y móvil. |
+
+## Pipeline de assets
+
+`scripts/build-assets.mjs` lee los paquetes originales de `public/assets/raw/`:
+
+```text
+public/assets/raw/
+├── personajes/            # Mini* (Outline y Without outline) + .aseprite
+├── mascotas/Cats Download/
+└── mundo/Sprout Lands - Sprites - Basic pack/
+```
+
+El script:
+
+1. Recorta `Basic Charakter Spritesheet` y genera **8 recolores** con paletas propias + retratos cuadrados.
+2. Normaliza los gatos del pack de Cats a **4 direcciones × 8 frames** (caminar + reposo) y crea retratos de perfil.
+3. Normaliza pollo y vaca de Sprout Lands a 4 direcciones × 8 frames, con volteo horneado para la izquierda.
+4. Recorta muebles, cofres, cultivos, bioma, árboles, vallas, puente, gallinero y casa.
+5. Usa los Mini* como **criaturas del bosque** ambientales, con sprite limpio y retrato.
+6. Genera props originales con la paleta de Sprout Lands: mesas, mesa de cartas, barra, chimenea, fuego animado, lámpara, barriles, cajas, puesto, cartel, pista de baile, alfombras, moneda, suelo de madera/piedra y tablones.
+7. Exporta `public/assets/manifest.json` con personajes, mascotas, criaturas, objetos, tienda y mejoras.
+8. Borra `public/assets/raw/` para que el repo pese poco. Si no existe `raw/`, conserva los assets ya generados.
+
+> Guarda una copia de los paquetes originales fuera del repo. El pipeline no vuelve a descargarlos. **`public/assets/` generado sí debe ir en el repositorio** (es lo que se despliega); `public/assets/raw/` está en `.gitignore` y se elimina tras el build.
+
+## Estructura
+
+```text
+.
+├── index.html
+├── server.js                 # Express, Socket.io, salas y minijuegos
+├── vite.config.js
+├── render.yaml
+├── scripts/
+│   ├── build-assets.mjs      # pipeline pngjs
+│   └── verify.mjs            # verificación Playwright
+├── public/
+│   ├── fonts/                # Jersey 10 + Karla self-hosted
+│   └── assets/               # sprites, props y manifest.json
+├── src/
+│   ├── main.js               # app, flujo de pantallas, bucle
+│   ├── net.js                # puente Socket.io
+│   ├── styles.css
+│   ├── core/                 # assets, save, audio, input, utils
+│   ├── game/
+│   │   ├── base-scene.js
+│   │   ├── terrain.js
+│   │   ├── sprites.js
+│   │   ├── particles.js
+│   │   └── scenes/island.js, tavern.js
+│   ├── shared/constants.js   # constantes compartidas con el servidor
+│   └── ui/                   # UI, diorama de menú, minijuegos
+└── dist/                     # generado por npm run build
+```
+
+## Multijugador: eventos principales
+
+Cliente → servidor: `room:create`, `room:join`, `room:leave`, `room:move`, `room:chat`, `invite:send`, `invite:respond`, `race:join`, `race:ready`, `race:start`, `race:tap`, `race:leave`, `duel:press`, `duel:leave`.
+
+Servidor → cliente: `room:entered`, `room:state`, `room:chat`, `room:notice`, `room:error`, `invite:new`, `invite:sent`, `invite:declined`, `invite:expired`, `race:state`, `duel:state`.
+
+El servidor valida límites, sanea texto, limita la tasa de chat y taps, expulsa a los jugadores al desconectarse, transfiere el anfitrión y limpia salas y timers. Los minijuegos se resuelven en el servidor (progreso de carrera, señales, reacciones y marcadores).
+
+## Despliegue en Render
+
+El repo incluye `render.yaml`:
+
+```yaml
+buildCommand: npm install --include=dev && npm run build
+startCommand: npm start
+healthCheckPath: /healthz
+```
+
+Socket.io viaja por el mismo origen que Express. No hace falta configurar CORS ni un servicio aparte. Define `PORT` automáticamente Render.
+
+## Verificación
+
+```bash
+npm run build
+npm run verify
+```
+
+La suite levanta su propio servidor, abre Chromium y comprueba:
+
+- creación de carta, menú y entrada a Mi Mundito;
+- orientación de personajes y mascotas: filas izquierda/derecha correctas y dirección al pulsar flechas;
+- FPS de la isla y de la taberna (60 fps en la ejecución de referencia);
+- cosecha, compra de mejora y mueble, inventario de mejoras, subida de nivel de mascota, compra de comida y alimentación con corazones, colocación de muebles clásicos y nuevos;
+- sala privada de 4 letras, segundo jugador, sincronización de movimiento, chat con burbuja y clic sobre un jugador;
+- duelo de reflejos, carrera de mascotas, Conecta 4, RPS Hechizo, Blackjack e Impostor completos, con apuestas y recompensas;
+- móvil: menú sin desbordes, joystick funcional, taberna a zoom 3, chat, multijugador, un juego de mesa a 60 FPS y dirección del personaje;
+- ausencia de errores de consola y capturas en `scripts/verify-shots/`.
+
+Requisitos de la verificación: `npx playwright install chromium` o un Chromium del sistema en `CHROMIUM=/ruta/a/chromium`.
+
+## Créditos y licencias
+
+Este proyecto usa paquetes de itch.io del usuario. **No se redistribuye ningún paquete original**: solo sprites recortados y normalizados dentro del juego.
+
+- **Sprout Lands – Basic pack** por **Cup Nooble**. Personajes, tilesets, muebles, cultivos, animales y casa. Crédito requerido: *Assets – From: Sprout Lands – By: Cup Nooble*. Licencia del paquete: uso en proyectos no comerciales; no NFTs ni entrenamiento de IA; no redistribuir el paquete original. [cupnooble.carrd.co](https://cupnooble.carrd.co)
+- **Cats Download**: pack de gatos pixel art de itch.io, usado para las mascotas.
+- **Minifolks Forest Animals**: pack de animalitos de itch.io, usado para las criaturas del bosque.
+- **Props originales y recoloridos** de personajes: creados para Taberna Pixel con la paleta de Sprout Lands.
+- **Jersey 10** y **Karla**: Google Fonts, SIL Open Font License.
+
+Consulta [`CREDITS.md`](CREDITS.md) para el detalle.
+
+---
+
+Hecho para jugar con amigos, con calma y con una mascota al lado.

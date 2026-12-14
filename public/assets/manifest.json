@@ -1,0 +1,3699 @@
+{
+  "version": 4,
+  "generatedAt": "2026-12-13T23:38:23.979Z",
+  "credits": [
+    "Sprout Lands — Cup Nooble (sproutlands.carrd.co)",
+    "Gatitos — pack de gatos de itch.io",
+    "Animalitos Mini — pack de personajes de itch.io",
+    "Tiny RPG Character Asset Pack — Soldier & Orc",
+    "FREE Interior Small Fantasy Builder Pack",
+    "Pixel Art Top Down Basic",
+    "FreePixelFood",
+    "Props de taberna, recoloridos y mejoras HD — Taberna Pixel"
+  ],
+  "palette": {
+    "ink": "#2B2033",
+    "paper": "#F3E9C6",
+    "wood": "#8A5B3B",
+    "amber": "#E9A73C",
+    "moss": "#6D8F55",
+    "wine": "#9C3B4B"
+  },
+  "characters": [
+    {
+      "id": "sprout",
+      "name": "Trigo",
+      "accent": "#E9E178",
+      "note": "El clásico de Sprout Lands",
+      "sheet": "characters/sprout.png",
+      "portrait": "characters/portrait-sprout.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "menta",
+      "name": "Menta",
+      "accent": "#77C8A6",
+      "note": "Un rostro nuevo para la taberna",
+      "sheet": "characters/menta.png",
+      "portrait": "characters/portrait-menta.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "lavanda",
+      "name": "Lavanda",
+      "accent": "#B9A0F0",
+      "note": "Un rostro nuevo para la taberna",
+      "sheet": "characters/lavanda.png",
+      "portrait": "characters/portrait-lavanda.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "melocoton",
+      "name": "Melocotón",
+      "accent": "#F8AC78",
+      "note": "Un rostro nuevo para la taberna",
+      "sheet": "characters/melocoton.png",
+      "portrait": "characters/portrait-melocoton.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "cielo",
+      "name": "Cielo",
+      "accent": "#7EB4E6",
+      "note": "Un rostro nuevo para la taberna",
+      "sheet": "characters/cielo.png",
+      "portrait": "characters/portrait-cielo.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "rosa",
+      "name": "Rosa",
+      "accent": "#F08CAF",
+      "note": "Un rostro nuevo para la taberna",
+      "sheet": "characters/rosa.png",
+      "portrait": "characters/portrait-rosa.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "oro",
+      "name": "Oro",
+      "accent": "#E2A846",
+      "note": "Un rostro nuevo para la taberna",
+      "sheet": "characters/oro.png",
+      "portrait": "characters/portrait-oro.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "noche",
+      "name": "Noche",
+      "accent": "#8280CD",
+      "note": "Un rostro nuevo para la taberna",
+      "sheet": "characters/noche.png",
+      "portrait": "characters/portrait-noche.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "soldier",
+      "name": "Soldado",
+      "accent": "#C8D2DE",
+      "note": "Un viajero de armadura ligera que llegó con el último cargamento.",
+      "sheet": "characters/soldier.png",
+      "portrait": "characters/portrait-soldier.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    },
+    {
+      "id": "orc",
+      "name": "Orco",
+      "accent": "#9BB36A",
+      "note": "Buen bebedor, mejor conversador y amigo de las causas perdidas.",
+      "sheet": "characters/orc.png",
+      "portrait": "characters/portrait-orc.png",
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 4,
+      "rows": 4,
+      "feet": 63,
+      "walk": {
+        "down": 0,
+        "left": 2,
+        "right": 3,
+        "up": 1
+      }
+    }
+  ],
+  "pets": [
+    {
+      "id": "cat-orange-0",
+      "name": "Naranja",
+      "accent": "#E9A33A",
+      "kind": "cat",
+      "sheet": "pets/cat-orange-0.png",
+      "portrait": "pets/portrait-cat-orange-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1,
+      "scale": 1,
+      "feet": 26,
+      "blurb": "Ronronea cuando le rascas la barbilla."
+    },
+    {
+      "id": "cat-black-0",
+      "name": "Carbón",
+      "accent": "#4A4458",
+      "kind": "cat",
+      "sheet": "pets/cat-black-0.png",
+      "portrait": "pets/portrait-cat-black-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1,
+      "scale": 1,
+      "feet": 26,
+      "blurb": "Ronronea cuando le rascas la barbilla."
+    },
+    {
+      "id": "cat-white-0",
+      "name": "Nieve",
+      "accent": "#F1E9D6",
+      "kind": "cat",
+      "sheet": "pets/cat-white-0.png",
+      "portrait": "pets/portrait-cat-white-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1,
+      "scale": 1,
+      "feet": 26,
+      "blurb": "Ronronea cuando le rascas la barbilla."
+    },
+    {
+      "id": "cat-grey-0",
+      "name": "Ceniza",
+      "accent": "#9AA0AC",
+      "kind": "cat",
+      "sheet": "pets/cat-grey-0.png",
+      "portrait": "pets/portrait-cat-grey-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1,
+      "scale": 1,
+      "feet": 26,
+      "blurb": "Ronronea cuando le rascas la barbilla."
+    },
+    {
+      "id": "cat-calico-0",
+      "name": "Calicó",
+      "accent": "#D9A36F",
+      "kind": "cat",
+      "sheet": "pets/cat-calico-0.png",
+      "portrait": "pets/portrait-cat-calico-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1,
+      "scale": 1,
+      "feet": 26,
+      "blurb": "Ronronea cuando le rascas la barbilla."
+    },
+    {
+      "id": "cat-creme-0",
+      "name": "Crema",
+      "accent": "#E8D3AE",
+      "kind": "cat",
+      "sheet": "pets/cat-creme-0.png",
+      "portrait": "pets/portrait-cat-creme-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1,
+      "scale": 1,
+      "feet": 26,
+      "blurb": "Ronronea cuando le rascas la barbilla."
+    },
+    {
+      "id": "cat-brown-0",
+      "name": "Canela",
+      "accent": "#A8744B",
+      "kind": "cat",
+      "sheet": "pets/cat-brown-0.png",
+      "portrait": "pets/portrait-cat-brown-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1,
+      "scale": 1,
+      "feet": 26,
+      "blurb": "Ronronea cuando le rascas la barbilla."
+    },
+    {
+      "id": "cat-gold-0",
+      "name": "Lentejuela",
+      "accent": "#D9B64B",
+      "kind": "cat",
+      "sheet": "pets/cat-gold-0.png",
+      "portrait": "pets/portrait-cat-gold-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1,
+      "scale": 1,
+      "feet": 26,
+      "blurb": "Ronronea cuando le rascas la barbilla."
+    },
+    {
+      "id": "chicken",
+      "name": "Pío",
+      "accent": "#E8D37A",
+      "kind": "chicken",
+      "sheet": "pets/chicken.png",
+      "portrait": "pets/portrait-chicken.png",
+      "frameW": 16,
+      "frameH": 16,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 1.04,
+      "scale": 1,
+      "feet": 15,
+      "blurb": "Pequeño, valiente y siempre con hambre."
+    },
+    {
+      "id": "cow",
+      "name": "Mimosa",
+      "accent": "#D8B8A0",
+      "kind": "cow",
+      "sheet": "pets/cow.png",
+      "portrait": "pets/portrait-cow.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "walk": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idle": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "speed": 0.97,
+      "scale": 1,
+      "feet": 30,
+      "blurb": "Lenta para caminar, rapidísima para querer."
+    }
+  ],
+  "critters": [
+    {
+      "id": "critter-bear",
+      "name": "Oso",
+      "accent": "#A8C48A",
+      "sprite": "critters/bear.png",
+      "portrait": "critters/portrait-bear.png",
+      "w": 26,
+      "h": 15,
+      "scale": 1,
+      "blurb": "Vive cerca de la cabaña y adora las migas."
+    },
+    {
+      "id": "critter-bird",
+      "name": "Petirrojo",
+      "accent": "#A8C48A",
+      "sprite": "critters/bird.png",
+      "portrait": "critters/portrait-bird.png",
+      "w": 13,
+      "h": 10,
+      "scale": 2,
+      "blurb": "Vive cerca de la cabaña y adora las migas."
+    },
+    {
+      "id": "critter-boar",
+      "name": "Jabalí",
+      "accent": "#A8C48A",
+      "sprite": "critters/boar.png",
+      "portrait": "critters/portrait-boar.png",
+      "w": 22,
+      "h": 14,
+      "scale": 1,
+      "blurb": "Vive cerca de la cabaña y adora las migas."
+    },
+    {
+      "id": "critter-bunny",
+      "name": "Conejo",
+      "accent": "#A8C48A",
+      "sprite": "critters/bunny.png",
+      "portrait": "critters/portrait-bunny.png",
+      "w": 16,
+      "h": 12,
+      "scale": 1,
+      "blurb": "Vive cerca de la cabaña y adora las migas."
+    },
+    {
+      "id": "critter-deer1",
+      "name": "Cervatillo",
+      "accent": "#A8C48A",
+      "sprite": "critters/deer1.png",
+      "portrait": "critters/portrait-deer1.png",
+      "w": 19,
+      "h": 18,
+      "scale": 1,
+      "blurb": "Vive cerca de la cabaña y adora las migas."
+    },
+    {
+      "id": "critter-deer2",
+      "name": "Ciervo",
+      "accent": "#A8C48A",
+      "sprite": "critters/deer2.png",
+      "portrait": "critters/portrait-deer2.png",
+      "w": 20,
+      "h": 21,
+      "scale": 1,
+      "blurb": "Vive cerca de la cabaña y adora las migas."
+    },
+    {
+      "id": "critter-fox",
+      "name": "Zorro",
+      "accent": "#A8C48A",
+      "sprite": "critters/fox.png",
+      "portrait": "critters/portrait-fox.png",
+      "w": 22,
+      "h": 15,
+      "scale": 1,
+      "blurb": "Vive cerca de la cabaña y adora las migas."
+    },
+    {
+      "id": "critter-wolf",
+      "name": "Lobo",
+      "accent": "#A8C48A",
+      "sprite": "critters/wolf.png",
+      "portrait": "critters/portrait-wolf.png",
+      "w": 23,
+      "h": 14,
+      "scale": 1,
+      "blurb": "Vive cerca de la cabaña y adora las migas."
+    }
+  ],
+  "objects": {
+    "furniture": [
+      {
+        "id": "rug-long",
+        "sprite": "objects/furniture/furn-rug-long.png",
+        "w": 50,
+        "h": 15
+      },
+      {
+        "id": "rug-rose",
+        "sprite": "objects/furniture/furn-rug-rose.png",
+        "w": 26,
+        "h": 15
+      },
+      {
+        "id": "rug-teal",
+        "sprite": "objects/furniture/furn-rug-teal.png",
+        "w": 26,
+        "h": 15
+      },
+      {
+        "id": "rug-blue",
+        "sprite": "objects/furniture/furn-rug-blue.png",
+        "w": 26,
+        "h": 15
+      },
+      {
+        "id": "rug-small-sun",
+        "sprite": "objects/furniture/furn-rug-small-sun.png",
+        "w": 17,
+        "h": 9
+      },
+      {
+        "id": "rug-small-mint",
+        "sprite": "objects/furniture/furn-rug-small-mint.png",
+        "w": 13,
+        "h": 9
+      },
+      {
+        "id": "rug-small-night",
+        "sprite": "objects/furniture/furn-rug-small-night.png",
+        "w": 14,
+        "h": 10
+      },
+      {
+        "id": "plant-tall",
+        "sprite": "objects/furniture/furn-plant-tall.png",
+        "w": 13,
+        "h": 29
+      },
+      {
+        "id": "plant-leaf",
+        "sprite": "objects/furniture/furn-plant-leaf.png",
+        "w": 10,
+        "h": 11
+      },
+      {
+        "id": "plant-bud",
+        "sprite": "objects/furniture/furn-plant-bud.png",
+        "w": 9,
+        "h": 14
+      },
+      {
+        "id": "bed-gold",
+        "sprite": "objects/furniture/furn-bed-gold.png",
+        "w": 16,
+        "h": 24
+      },
+      {
+        "id": "bed-mint",
+        "sprite": "objects/furniture/furn-bed-mint.png",
+        "w": 16,
+        "h": 24
+      },
+      {
+        "id": "bed-rose",
+        "sprite": "objects/furniture/furn-bed-rose.png",
+        "w": 16,
+        "h": 24
+      },
+      {
+        "id": "chair-a",
+        "sprite": "objects/furniture/furn-chair-a.png",
+        "w": 12,
+        "h": 13
+      },
+      {
+        "id": "chair-b",
+        "sprite": "objects/furniture/furn-chair-b.png",
+        "w": 12,
+        "h": 13
+      },
+      {
+        "id": "cabinet",
+        "sprite": "objects/furniture/furn-cabinet.png",
+        "w": 16,
+        "h": 33
+      },
+      {
+        "id": "chair-cushion",
+        "sprite": "objects/furniture/furn-chair-cushion.png",
+        "w": 12,
+        "h": 15
+      },
+      {
+        "id": "chair-wood",
+        "sprite": "objects/furniture/furn-chair-wood.png",
+        "w": 12,
+        "h": 15
+      },
+      {
+        "id": "chair-high",
+        "sprite": "objects/furniture/furn-chair-high.png",
+        "w": 12,
+        "h": 15
+      },
+      {
+        "id": "stool",
+        "sprite": "objects/furniture/furn-stool.png",
+        "w": 12,
+        "h": 12
+      },
+      {
+        "id": "side-table",
+        "sprite": "objects/furniture/furn-side-table.png",
+        "w": 12,
+        "h": 11
+      },
+      {
+        "id": "clock-tall",
+        "sprite": "objects/furniture/furn-clock-tall.png",
+        "w": 15,
+        "h": 17
+      },
+      {
+        "id": "clock-round",
+        "sprite": "objects/furniture/furn-clock-round.png",
+        "w": 15,
+        "h": 15
+      },
+      {
+        "id": "clock-pocket",
+        "sprite": "objects/furniture/furn-clock-pocket.png",
+        "w": 11,
+        "h": 11
+      }
+    ],
+    "biome": [
+      {
+        "id": "tree-small",
+        "sprite": "objects/biome/tree-small.png",
+        "w": 16,
+        "h": 46
+      },
+      {
+        "id": "tree-large",
+        "sprite": "objects/biome/tree-large.png",
+        "w": 28,
+        "h": 48
+      },
+      {
+        "id": "tree-hearts",
+        "sprite": "objects/biome/tree-hearts.png",
+        "w": 27,
+        "h": 47
+      },
+      {
+        "id": "mushroom-cluster",
+        "sprite": "objects/biome/mushroom-cluster.png",
+        "w": 15,
+        "h": 15
+      },
+      {
+        "id": "mushroom-red",
+        "sprite": "objects/biome/mushroom-red.png",
+        "w": 12,
+        "h": 13
+      },
+      {
+        "id": "mushroom-purple",
+        "sprite": "objects/biome/mushroom-purple.png",
+        "w": 9,
+        "h": 10
+      },
+      {
+        "id": "mushroom-lilac",
+        "sprite": "objects/biome/mushroom-lilac.png",
+        "w": 16,
+        "h": 14
+      },
+      {
+        "id": "leaf-sprig",
+        "sprite": "objects/biome/leaf-sprig.png",
+        "w": 10,
+        "h": 7
+      },
+      {
+        "id": "leaf-pair",
+        "sprite": "objects/biome/leaf-pair.png",
+        "w": 15,
+        "h": 14
+      },
+      {
+        "id": "rock-tiny",
+        "sprite": "objects/biome/rock-tiny.png",
+        "w": 12,
+        "h": 10
+      },
+      {
+        "id": "rock-moss",
+        "sprite": "objects/biome/rock-moss.png",
+        "w": 18,
+        "h": 14
+      },
+      {
+        "id": "heart",
+        "sprite": "objects/biome/heart.png",
+        "w": 9,
+        "h": 7
+      },
+      {
+        "id": "cherry",
+        "sprite": "objects/biome/cherry.png",
+        "w": 9,
+        "h": 10
+      },
+      {
+        "id": "apple",
+        "sprite": "objects/biome/apple.png",
+        "w": 15,
+        "h": 16
+      },
+      {
+        "id": "acorn",
+        "sprite": "objects/biome/acorn.png",
+        "w": 10,
+        "h": 12
+      },
+      {
+        "id": "acorn-dark",
+        "sprite": "objects/biome/acorn-dark.png",
+        "w": 12,
+        "h": 12
+      },
+      {
+        "id": "log",
+        "sprite": "objects/biome/log.png",
+        "w": 18,
+        "h": 12
+      },
+      {
+        "id": "flower-butter",
+        "sprite": "objects/biome/flower-butter.png",
+        "w": 11,
+        "h": 8
+      },
+      {
+        "id": "daisy",
+        "sprite": "objects/biome/daisy.png",
+        "w": 13,
+        "h": 11
+      },
+      {
+        "id": "sunflower",
+        "sprite": "objects/biome/sunflower.png",
+        "w": 14,
+        "h": 16
+      },
+      {
+        "id": "berry-bush",
+        "sprite": "objects/biome/berry-bush.png",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "bush",
+        "sprite": "objects/biome/bush.png",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "berry",
+        "sprite": "objects/biome/berry.png",
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "berry-pair",
+        "sprite": "objects/biome/berry-pair.png",
+        "w": 8,
+        "h": 8
+      },
+      {
+        "id": "berry-cluster",
+        "sprite": "objects/biome/berry-cluster.png",
+        "w": 18,
+        "h": 16
+      },
+      {
+        "id": "lantern-flower",
+        "sprite": "objects/biome/lantern-flower.png",
+        "w": 13,
+        "h": 14
+      },
+      {
+        "id": "pink-flower",
+        "sprite": "objects/biome/pink-flower.png",
+        "w": 11,
+        "h": 8
+      },
+      {
+        "id": "rose",
+        "sprite": "objects/biome/rose.png",
+        "w": 13,
+        "h": 11
+      },
+      {
+        "id": "sunflower-tall",
+        "sprite": "objects/biome/sunflower-tall.png",
+        "w": 18,
+        "h": 47
+      },
+      {
+        "id": "log-pile",
+        "sprite": "objects/biome/log-pile.png",
+        "w": 32,
+        "h": 14
+      },
+      {
+        "id": "log-stack",
+        "sprite": "objects/biome/log-stack.png",
+        "w": 30,
+        "h": 18
+      },
+      {
+        "id": "stone-pile",
+        "sprite": "objects/biome/stone-pile.png",
+        "w": 6,
+        "h": 11
+      },
+      {
+        "id": "pebble",
+        "sprite": "objects/biome/pebble.png",
+        "w": 18,
+        "h": 14
+      },
+      {
+        "id": "leaf-pile",
+        "sprite": "objects/biome/leaf-pile.png",
+        "w": 12,
+        "h": 10
+      },
+      {
+        "id": "lilypad",
+        "sprite": "objects/biome/lilypad.png",
+        "w": 15,
+        "h": 11
+      },
+      {
+        "id": "lilypad-small",
+        "sprite": "objects/biome/lilypad-small.png",
+        "w": 18,
+        "h": 17
+      }
+    ],
+    "crops": [
+      {
+        "id": "wheat-0",
+        "kind": "wheat",
+        "stage": 0,
+        "sprite": "objects/crops/wheat-0.png",
+        "w": 14,
+        "h": 15
+      },
+      {
+        "id": "wheat-1",
+        "kind": "wheat",
+        "stage": 1,
+        "sprite": "objects/crops/wheat-1.png",
+        "w": 15,
+        "h": 10
+      },
+      {
+        "id": "wheat-2",
+        "kind": "wheat",
+        "stage": 2,
+        "sprite": "objects/crops/wheat-2.png",
+        "w": 17,
+        "h": 14
+      },
+      {
+        "id": "wheat-3",
+        "kind": "wheat",
+        "stage": 3,
+        "sprite": "objects/crops/wheat-3.png",
+        "w": 17,
+        "h": 16
+      },
+      {
+        "id": "wheat-4",
+        "kind": "wheat",
+        "stage": 4,
+        "sprite": "objects/crops/wheat-4.png",
+        "w": 17,
+        "h": 17
+      },
+      {
+        "id": "wheat-item",
+        "kind": "wheat",
+        "stage": "item",
+        "sprite": "objects/crops/wheat-item.png",
+        "w": 16,
+        "h": 16
+      },
+      {
+        "id": "tomato-0",
+        "kind": "tomato",
+        "stage": 0,
+        "sprite": "objects/crops/tomato-0.png",
+        "w": 14,
+        "h": 15
+      },
+      {
+        "id": "tomato-1",
+        "kind": "tomato",
+        "stage": 1,
+        "sprite": "objects/crops/tomato-1.png",
+        "w": 7,
+        "h": 7
+      },
+      {
+        "id": "tomato-2",
+        "kind": "tomato",
+        "stage": 2,
+        "sprite": "objects/crops/tomato-2.png",
+        "w": 11,
+        "h": 11
+      },
+      {
+        "id": "tomato-3",
+        "kind": "tomato",
+        "stage": 3,
+        "sprite": "objects/crops/tomato-3.png",
+        "w": 15,
+        "h": 15
+      },
+      {
+        "id": "tomato-4",
+        "kind": "tomato",
+        "stage": 4,
+        "sprite": "objects/crops/tomato-4.png",
+        "w": 16,
+        "h": 16
+      },
+      {
+        "id": "tomato-item",
+        "kind": "tomato",
+        "stage": "item",
+        "sprite": "objects/crops/tomato-item.png",
+        "w": 14,
+        "h": 15
+      }
+    ],
+    "chests": [
+      {
+        "id": "chest-closed",
+        "sprite": "objects/chest-closed.png",
+        "w": 18,
+        "h": 16
+      },
+      {
+        "id": "chest-open",
+        "sprite": "objects/chest-open.png",
+        "w": 16,
+        "h": 21
+      },
+      {
+        "id": "chest-tall",
+        "sprite": "objects/chest-tall.png",
+        "w": 13,
+        "h": 21
+      }
+    ],
+    "cabin": {
+      "sprite": "objects/cabin.png",
+      "w": 80,
+      "h": 100
+    },
+    "coop": {
+      "sprite": "objects/coop.png",
+      "w": 40,
+      "h": 50
+    }
+  },
+  "props": {
+    "table": {
+      "sprite": "props/table.png"
+    },
+    "cardTable": {
+      "sprite": "props/table-cards.png"
+    },
+    "bar": {
+      "sprite": "props/bar.png"
+    },
+    "fireplace": {
+      "sprite": "props/fireplace.png",
+      "fire": [
+        "props/fire-0.png",
+        "props/fire-1.png",
+        "props/fire-2.png",
+        "props/fire-3.png",
+        "props/fire-4.png",
+        "props/fire-5.png"
+      ]
+    },
+    "chandelier": {
+      "sprite": "props/chandelier.png"
+    },
+    "barrel": {
+      "sprite": "props/barrel.png"
+    },
+    "crate": {
+      "sprite": "props/crate.png"
+    },
+    "shopStall": {
+      "sprite": "props/shop-stall.png"
+    },
+    "signpost": {
+      "sprite": "props/signpost.png"
+    },
+    "petBowl": {
+      "sprite": "props/pet-bowl.png"
+    },
+    "dancefloor": {
+      "sprite": "props/dancefloor.png"
+    },
+    "rugs": [
+      "props/rug-red.png",
+      "props/rug-green.png"
+    ]
+  },
+  "tiles": {
+    "grass": "tiles/grass.png",
+    "water": "tiles/water.png",
+    "dirt": "tiles/dirt.png",
+    "planks": "tiles/planks.png",
+    "wall": "tiles/wall-panel.png",
+    "wallDoor": "tiles/wall-door.png",
+    "roof": "tiles/roof.png",
+    "wood": [
+      "tiles/wood-0.png",
+      "tiles/wood-1.png",
+      "tiles/wood-2.png"
+    ],
+    "stone": [
+      "tiles/stone-0.png",
+      "tiles/stone-1.png"
+    ],
+    "woodBorder": "tiles/wood-border.png",
+    "stoneBorder": "tiles/stone-border.png"
+  },
+  "shop": [
+    {
+      "id": "table",
+      "name": "Mesa de roble",
+      "sprite": "props/table.png",
+      "w": 44,
+      "h": 34,
+      "price": 35,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Una mesa redonda para compartir historias.",
+      "scale": 1
+    },
+    {
+      "id": "chair",
+      "name": "Silla de taberna",
+      "sprite": "objects/furniture/furn-chair-a.png",
+      "w": 10,
+      "h": 11,
+      "price": 18,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Madera gastada por mil veladas.",
+      "scale": 2
+    },
+    {
+      "id": "stool",
+      "name": "Taburete",
+      "sprite": "objects/furniture/furn-stool.png",
+      "w": 10,
+      "h": 10,
+      "price": 14,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Para los que prefieren estar cerca de la barra.",
+      "scale": 2
+    },
+    {
+      "id": "bed-gold",
+      "name": "Cama de paja",
+      "sprite": "objects/furniture/furn-bed-gold.png",
+      "w": 14,
+      "h": 22,
+      "price": 60,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Tu mascota dormirá como un tronco.",
+      "scale": 2
+    },
+    {
+      "id": "rug-long",
+      "name": "Alfombra del hogar",
+      "sprite": "objects/furniture/furn-rug-long.png",
+      "w": 48,
+      "h": 13,
+      "price": 28,
+      "solid": false,
+      "category": "Muebles",
+      "blurb": "Un lugar cálido donde dejar las botas.",
+      "scale": 1
+    },
+    {
+      "id": "rug-red",
+      "name": "Alfombra de duelo",
+      "sprite": "props/rug-red.png",
+      "w": 64,
+      "h": 40,
+      "price": 42,
+      "solid": false,
+      "category": "Muebles",
+      "blurb": "Roja como la emoción de un buen desenfunde.",
+      "scale": 1
+    },
+    {
+      "id": "plant-tall",
+      "name": "Planta alta",
+      "sprite": "objects/furniture/furn-plant-tall.png",
+      "w": 11,
+      "h": 27,
+      "price": 24,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Le da vida a cualquier rincón.",
+      "scale": 2
+    },
+    {
+      "id": "cabinet",
+      "name": "Armario de roble",
+      "sprite": "objects/furniture/furn-cabinet.png",
+      "w": 14,
+      "h": 31,
+      "price": 55,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Guarda mantas, tazas y algún secreto.",
+      "scale": 2
+    },
+    {
+      "id": "clock",
+      "name": "Reloj de pared",
+      "sprite": "objects/furniture/furn-clock-round.png",
+      "w": 13,
+      "h": 13,
+      "price": 32,
+      "solid": false,
+      "category": "Muebles",
+      "blurb": "Marca la hora de la última ronda.",
+      "scale": 2
+    },
+    {
+      "id": "crate",
+      "name": "Cajón de madera",
+      "sprite": "props/crate.png",
+      "w": 16,
+      "h": 16,
+      "price": 16,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Para guardar la cosecha.",
+      "scale": 2
+    },
+    {
+      "id": "barrel",
+      "name": "Barril",
+      "sprite": "props/barrel.png",
+      "w": 16,
+      "h": 22,
+      "price": 22,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Huele a manzana y a verano.",
+      "scale": 2
+    },
+    {
+      "id": "pet-bowl",
+      "name": "Cuenco de mascota",
+      "sprite": "props/pet-bowl.png",
+      "w": 20,
+      "h": 10,
+      "price": 12,
+      "solid": false,
+      "category": "Muebles",
+      "blurb": "Siempre lleno, siempre vacío.",
+      "scale": 1
+    },
+    {
+      "id": "cauldron",
+      "name": "Caldero de alquimia",
+      "sprite": "props/new/cauldron.png",
+      "w": 11,
+      "h": 14,
+      "price": 42,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "Burbujea despacio y huele a hierbas raras.",
+      "scale": 2,
+      "glow": false
+    },
+    {
+      "id": "cauldron-big",
+      "name": "Caldero burbujeante",
+      "sprite": "props/new/cauldron-big.png",
+      "w": 30,
+      "h": 29,
+      "price": 78,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "El centro de toda poción decente.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "potion-red",
+      "name": "Poción de curación",
+      "sprite": "props/new/potion-red.png",
+      "w": 10,
+      "h": 14,
+      "price": 26,
+      "solid": false,
+      "category": "Magia",
+      "blurb": "Roja como una puesta de sol.",
+      "scale": 2,
+      "glow": false
+    },
+    {
+      "id": "potion-green",
+      "name": "Poción de vigor",
+      "sprite": "props/new/potion-green.png",
+      "w": 10,
+      "h": 14,
+      "price": 24,
+      "solid": false,
+      "category": "Magia",
+      "blurb": "Verde, chispeante y llena de energía.",
+      "scale": 2,
+      "glow": false
+    },
+    {
+      "id": "potion-blue",
+      "name": "Poción de maná",
+      "sprite": "props/new/potion-blue.png",
+      "w": 10,
+      "h": 14,
+      "price": 28,
+      "solid": false,
+      "category": "Magia",
+      "blurb": "Azul profundo con un brillo interior.",
+      "scale": 2,
+      "glow": false
+    },
+    {
+      "id": "potion-purple",
+      "name": "Elixir violeta",
+      "sprite": "props/new/potion-purple.png",
+      "w": 10,
+      "h": 14,
+      "price": 34,
+      "solid": false,
+      "category": "Magia",
+      "blurb": "Nadie recuerda exactamente para qué sirve.",
+      "scale": 2,
+      "glow": false
+    },
+    {
+      "id": "crystal-blue",
+      "name": "Cristal azul",
+      "sprite": "props/new/crystal-blue.png",
+      "w": 14,
+      "h": 30,
+      "price": 56,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "Un racimo de cristal que zumba bajito.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "crystal-red",
+      "name": "Cristal carmesí",
+      "sprite": "props/new/crystal-red.png",
+      "w": 14,
+      "h": 30,
+      "price": 56,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "Cálido al tacto, incluso en invierno.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "crystal-green",
+      "name": "Cristal esmeralda",
+      "sprite": "props/new/crystal-green.png",
+      "w": 14,
+      "h": 30,
+      "price": 56,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "Crece muy despacio, como una planta de piedra.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "crystal-purple",
+      "name": "Cristal amatista",
+      "sprite": "props/new/crystal-purple.png",
+      "w": 14,
+      "h": 30,
+      "price": 60,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "Refleja las velas en tonos violeta.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "crystal-orb",
+      "name": "Mesa de bola de cristal",
+      "sprite": "props/new/crystal-orb.png",
+      "w": 27,
+      "h": 30,
+      "price": 88,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "Para adivinar quién llegará tarde a la taberna.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "bookshelf",
+      "name": "Librero ancho",
+      "sprite": "props/new/bookshelf.png",
+      "w": 14,
+      "h": 30,
+      "price": 52,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Estantes llenos de libros y polvo dorado.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "bookshelf-tall",
+      "name": "Librero alto",
+      "sprite": "props/new/bookshelf-tall.png",
+      "w": 14,
+      "h": 30,
+      "price": 64,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Casi llega al techo. Casi.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "potion-shelf",
+      "name": "Estante de pociones",
+      "sprite": "props/new/potion-shelf.png",
+      "w": 14,
+      "h": 30,
+      "price": 58,
+      "solid": false,
+      "category": "Magia",
+      "blurb": "Botellas de todos los colores, ordenadas por peligro.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "table-tavern",
+      "name": "Mesa de banquete",
+      "sprite": "props/new/table-tavern.png",
+      "w": 30,
+      "h": 14,
+      "price": 62,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Con platos puestos para toda la compañía.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "table-candle",
+      "name": "Mesa con vela",
+      "sprite": "props/new/table-candle.png",
+      "w": 30,
+      "h": 14,
+      "price": 48,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Perfecta para una conversación larga.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "table-map",
+      "name": "Mesa de mapas",
+      "sprite": "props/new/table-map.png",
+      "w": 30,
+      "h": 14,
+      "price": 54,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Aquí se planean las aventuras que nunca ocurren.",
+      "scale": 1,
+      "glow": false
+    },
+    {
+      "id": "torch-stand",
+      "name": "Antorcha de pie",
+      "sprite": "props/new/torch-stand.png",
+      "w": 14,
+      "h": 29,
+      "price": 38,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "Ilumina el rincón más oscuro.",
+      "scale": 1,
+      "glow": true
+    },
+    {
+      "id": "lantern-stand",
+      "name": "Farol de hierro",
+      "sprite": "props/new/lantern-stand.png",
+      "w": 14,
+      "h": 30,
+      "price": 44,
+      "solid": true,
+      "category": "Magia",
+      "blurb": "Luz cálida con jaula de metal.",
+      "scale": 1,
+      "glow": true
+    },
+    {
+      "id": "fireplace-stone",
+      "name": "Chimenea de piedra",
+      "sprite": "props/new/fireplace-stone.png",
+      "w": 30,
+      "h": 14,
+      "price": 96,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "El corazón de cualquier taberna que se precie.",
+      "scale": 1,
+      "glow": true
+    },
+    {
+      "id": "chest-open",
+      "name": "Cofre abierto",
+      "sprite": "props/new/chest-open.png",
+      "w": 14,
+      "h": 14,
+      "price": 46,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "Vacío por fuera, lleno de posibilidades.",
+      "scale": 2,
+      "glow": false
+    },
+    {
+      "id": "tree-oak",
+      "name": "Roble frondoso",
+      "sprite": "props/new/tree-oak.png",
+      "w": 77,
+      "h": 95,
+      "price": 86,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "96 Da sombra y un poco de bosque a tu rincón.",
+      "scale": 1,
+      "canShadow": false
+    },
+    {
+      "id": "tree-elm",
+      "name": "Olmo del bosque",
+      "sprite": "props/new/tree-elm.png",
+      "w": 66,
+      "h": 92,
+      "price": 72,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "82 Da sombra y un poco de bosque a tu rincón.",
+      "scale": 1,
+      "canShadow": false
+    },
+    {
+      "id": "tree-birch",
+      "name": "Abedul claro",
+      "sprite": "props/new/tree-birch.png",
+      "w": 56,
+      "h": 82,
+      "price": 62,
+      "solid": true,
+      "category": "Muebles",
+      "blurb": "72 Da sombra y un poco de bosque a tu rincón.",
+      "scale": 1,
+      "canShadow": false
+    },
+    {
+      "id": "bush-0",
+      "name": "Arbusto redondo",
+      "sprite": "props/new/bush-0.png",
+      "w": 50,
+      "h": 44,
+      "price": 18,
+      "solid": false,
+      "category": "Muebles",
+      "blurb": "Un toque de verde para cualquier rincón.",
+      "scale": 1
+    },
+    {
+      "id": "bush-1",
+      "name": "Arbusto silvestre",
+      "sprite": "props/new/bush-1.png",
+      "w": 41,
+      "h": 47,
+      "price": 18,
+      "solid": false,
+      "category": "Muebles",
+      "blurb": "Un toque de verde para cualquier rincón.",
+      "scale": 1
+    },
+    {
+      "id": "bush-2",
+      "name": "Matorral",
+      "sprite": "props/new/bush-2.png",
+      "w": 41,
+      "h": 33,
+      "price": 18,
+      "solid": false,
+      "category": "Muebles",
+      "blurb": "Un toque de verde para cualquier rincón.",
+      "scale": 1
+    },
+    {
+      "id": "bush-3",
+      "name": "Arbusto florecido",
+      "sprite": "props/new/bush-3.png",
+      "w": 43,
+      "h": 37,
+      "price": 18,
+      "solid": false,
+      "category": "Muebles",
+      "blurb": "Un toque de verde para cualquier rincón.",
+      "scale": 1
+    }
+  ],
+  "food": [
+    {
+      "id": "food-apple",
+      "name": "Manzana roja",
+      "sprite": "props/food/food-apple.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 9,
+      "category": "Fruta",
+      "blurb": "Crujiente y dulce; la favorita de casi todas las mascotas.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-apple-worm",
+      "name": "Manzana con gusano",
+      "sprite": "props/food/food-apple-worm.png",
+      "w": 16,
+      "h": 16,
+      "price": 3,
+      "hearts": 7,
+      "category": "Fruta",
+      "blurb": "Un extra de proteína para paladares valientes.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-avocado",
+      "name": "Aguacate",
+      "sprite": "props/food/food-avocado.png",
+      "w": 16,
+      "h": 16,
+      "price": 5,
+      "hearts": 10,
+      "category": "Fruta",
+      "blurb": "Cremoso, verde y lleno de energía.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-bacon",
+      "name": "Tocino",
+      "sprite": "props/food/food-bacon.png",
+      "w": 16,
+      "h": 16,
+      "price": 8,
+      "hearts": 18,
+      "category": "Comida",
+      "blurb": "Crujiente. La taberna huele mejor cuando se fríe.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-beer",
+      "name": "Jarra de cerveza",
+      "sprite": "props/food/food-beer.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 15,
+      "category": "Bebida",
+      "blurb": "Espuma fría para brindar por los amigos.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-boar",
+      "name": "Jabalí asado",
+      "sprite": "props/food/food-boar.png",
+      "w": 16,
+      "h": 16,
+      "price": 12,
+      "hearts": 27,
+      "category": "Comida",
+      "blurb": "Un plato de cazador para una mascota con hambre.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-bread",
+      "name": "Pan de hogaza",
+      "sprite": "props/food/food-bread.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 10,
+      "category": "Comida",
+      "blurb": "Recién horneado, con corteza dorada.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-brownie",
+      "name": "Brownie",
+      "sprite": "props/food/food-brownie.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 15,
+      "category": "Postre",
+      "blurb": "Chocolate denso con un toque de sal.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-bug",
+      "name": "Bicho crocante",
+      "sprite": "props/food/food-bug.png",
+      "w": 16,
+      "h": 16,
+      "price": 2,
+      "hearts": 6,
+      "category": "Comida",
+      "blurb": "Para mascotas de paladar aventurero.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-cheese",
+      "name": "Queso curado",
+      "sprite": "props/food/food-cheese.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Comida",
+      "blurb": "Añejo, salado y perfecto con pan.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-cherry",
+      "name": "Cerezas",
+      "sprite": "props/food/food-cherry.png",
+      "w": 16,
+      "h": 16,
+      "price": 5,
+      "hearts": 11,
+      "category": "Fruta",
+      "blurb": "Un puñado pequeño y brillante.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-chicken",
+      "name": "Pollo asado",
+      "sprite": "props/food/food-chicken.png",
+      "w": 16,
+      "h": 16,
+      "price": 10,
+      "hearts": 23,
+      "category": "Comida",
+      "blurb": "Jugoso, con hierbas del bosque.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-chicken-leg",
+      "name": "Muslo de pollo",
+      "sprite": "props/food/food-chicken-leg.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 17,
+      "category": "Comida",
+      "blurb": "Se come con las manos. La mascota lo aprueba.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-cookie",
+      "name": "Galleta",
+      "sprite": "props/food/food-cookie.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 10,
+      "category": "Postre",
+      "blurb": "Con chispas de chocolate y migas por doquier.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-dragon-fruit",
+      "name": "Fruta del dragón",
+      "sprite": "props/food/food-dragon-fruit.png",
+      "w": 16,
+      "h": 16,
+      "price": 8,
+      "hearts": 18,
+      "category": "Fruta",
+      "blurb": "Exótica, rosada y llena de semillas.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-eggplant",
+      "name": "Berenjena",
+      "sprite": "props/food/food-eggplant.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 9,
+      "category": "Verdura",
+      "blurb": "Morada y brillante, recién cogida.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-eggs",
+      "name": "Huevos",
+      "sprite": "props/food/food-eggs.png",
+      "w": 16,
+      "h": 16,
+      "price": 5,
+      "hearts": 12,
+      "category": "Comida",
+      "blurb": "Dos huevos frescos del gallinero.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-fish",
+      "name": "Pescado fresco",
+      "sprite": "props/food/food-fish.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 16,
+      "category": "Comida",
+      "blurb": "Del río, con escamas plateadas.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-fish-fillet",
+      "name": "Filete de pescado",
+      "sprite": "props/food/food-fish-fillet.png",
+      "w": 16,
+      "h": 16,
+      "price": 8,
+      "hearts": 19,
+      "category": "Comida",
+      "blurb": "Sin espinas y listo para la sartén.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-fish-steak",
+      "name": "Rodaja de pescado",
+      "sprite": "props/food/food-fish-steak.png",
+      "w": 16,
+      "h": 16,
+      "price": 9,
+      "hearts": 21,
+      "category": "Comida",
+      "blurb": "Gruesa, jugosa y bien dorada.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-grub",
+      "name": "Larva",
+      "sprite": "props/food/food-grub.png",
+      "w": 16,
+      "h": 16,
+      "price": 2,
+      "hearts": 5,
+      "category": "Comida",
+      "blurb": "Un bocado para mascotas muy valientes.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-grubs",
+      "name": "Larvas",
+      "sprite": "props/food/food-grubs.png",
+      "w": 16,
+      "h": 16,
+      "price": 3,
+      "hearts": 8,
+      "category": "Comida",
+      "blurb": "Más de una, por si la primera no basta.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-honey",
+      "name": "Tarro de miel",
+      "sprite": "props/food/food-honey.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 17,
+      "category": "Postre",
+      "blurb": "Dorada, pegajosa y aromática.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-honeycomb",
+      "name": "Panal",
+      "sprite": "props/food/food-honeycomb.png",
+      "w": 16,
+      "h": 16,
+      "price": 8,
+      "hearts": 19,
+      "category": "Postre",
+      "blurb": "Cera y miel directos del bosque.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-jam",
+      "name": "Mermelada",
+      "sprite": "props/food/food-jam.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Postre",
+      "blurb": "De bayas silvestres, con trocitos.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-jerky",
+      "name": "Cecina",
+      "sprite": "props/food/food-jerky.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 16,
+      "category": "Comida",
+      "blurb": "Carne seca para llevar de aventura.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-lemon",
+      "name": "Limón",
+      "sprite": "props/food/food-lemon.png",
+      "w": 16,
+      "h": 16,
+      "price": 3,
+      "hearts": 8,
+      "category": "Fruta",
+      "blurb": "Ácido y refrescante.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-marmalade",
+      "name": "Mermelada de naranja",
+      "sprite": "props/food/food-marmalade.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 15,
+      "category": "Postre",
+      "blurb": "Amarga justo en su punto.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-melon-cantaloupe",
+      "name": "Melón cantalupo",
+      "sprite": "props/food/food-melon-cantaloupe.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Fruta",
+      "blurb": "Dulce, anaranjado y muy jugoso.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-melon-honeydew",
+      "name": "Melón verde",
+      "sprite": "props/food/food-melon-honeydew.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Fruta",
+      "blurb": "Suave y refrescante.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-melon-water",
+      "name": "Sandía",
+      "sprite": "props/food/food-melon-water.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 15,
+      "category": "Fruta",
+      "blurb": "Una rebanada enorme para compartir.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-moonshine",
+      "name": "Aguardiente de luna",
+      "sprite": "props/food/food-moonshine.png",
+      "w": 16,
+      "h": 16,
+      "price": 10,
+      "hearts": 24,
+      "category": "Bebida",
+      "blurb": "Raro, fuerte y con un brillo sospechoso.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-olive",
+      "name": "Aceituna",
+      "sprite": "props/food/food-olive.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 9,
+      "category": "Comida",
+      "blurb": "Salada, pequeña y adictiva.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-onion",
+      "name": "Cebolla",
+      "sprite": "props/food/food-onion.png",
+      "w": 16,
+      "h": 16,
+      "price": 3,
+      "hearts": 8,
+      "category": "Verdura",
+      "blurb": "Hace llorar al cocinero, no a la mascota.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-peach",
+      "name": "Melocotón",
+      "sprite": "props/food/food-peach.png",
+      "w": 16,
+      "h": 16,
+      "price": 5,
+      "hearts": 11,
+      "category": "Fruta",
+      "blurb": "Aterciopelado y dulce.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pepper-green",
+      "name": "Pimiento verde",
+      "sprite": "props/food/food-pepper-green.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 9,
+      "category": "Verdura",
+      "blurb": "Crujiente, con un final amargo.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pepper-red",
+      "name": "Pimiento rojo",
+      "sprite": "props/food/food-pepper-red.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 9,
+      "category": "Verdura",
+      "blurb": "Dulce y lleno de color.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pepperoni",
+      "name": "Pepperoni",
+      "sprite": "props/food/food-pepperoni.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Comida",
+      "blurb": "Rodajas picantes para la pizza.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pickle",
+      "name": "Pepinillo",
+      "sprite": "props/food/food-pickle.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 10,
+      "category": "Verdura",
+      "blurb": "Encurtido, ácido y crujiente.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pickled-eggs",
+      "name": "Huevos encurtidos",
+      "sprite": "props/food/food-pickled-eggs.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Comida",
+      "blurb": "Un clásico de taberna.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pie-apple",
+      "name": "Tarta de manzana",
+      "sprite": "props/food/food-pie-apple.png",
+      "w": 16,
+      "h": 16,
+      "price": 9,
+      "hearts": 21,
+      "category": "Postre",
+      "blurb": "Masa dorada y relleno de manzana.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pie-lemon",
+      "name": "Tarta de limón",
+      "sprite": "props/food/food-pie-lemon.png",
+      "w": 16,
+      "h": 16,
+      "price": 9,
+      "hearts": 21,
+      "category": "Postre",
+      "blurb": "Ácida y dulce a la vez.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pie-pumpkin",
+      "name": "Tarta de calabaza",
+      "sprite": "props/food/food-pie-pumpkin.png",
+      "w": 16,
+      "h": 16,
+      "price": 9,
+      "hearts": 22,
+      "category": "Postre",
+      "blurb": "Con especias de otoño.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pineapple",
+      "name": "Piña",
+      "sprite": "props/food/food-pineapple.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Fruta",
+      "blurb": "Tropical y chispeante.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-potato",
+      "name": "Patata",
+      "sprite": "props/food/food-potato.png",
+      "w": 16,
+      "h": 16,
+      "price": 3,
+      "hearts": 8,
+      "category": "Verdura",
+      "blurb": "La base de casi todo buen plato.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-potato-red",
+      "name": "Patata roja",
+      "sprite": "props/food/food-potato-red.png",
+      "w": 16,
+      "h": 16,
+      "price": 3,
+      "hearts": 9,
+      "category": "Verdura",
+      "blurb": "Más dulce y mantecosa.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-pretzel",
+      "name": "Pretzel",
+      "sprite": "props/food/food-pretzel.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 10,
+      "category": "Comida",
+      "blurb": "Salado, retorcido y perfecto con cerveza.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-ribs",
+      "name": "Costillas",
+      "sprite": "props/food/food-ribs.png",
+      "w": 16,
+      "h": 16,
+      "price": 12,
+      "hearts": 28,
+      "category": "Comida",
+      "blurb": "Glaseadas y asadas a fuego lento.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-roll",
+      "name": "Panecillo",
+      "sprite": "props/food/food-roll.png",
+      "w": 16,
+      "h": 16,
+      "price": 3,
+      "hearts": 8,
+      "category": "Comida",
+      "blurb": "Suave, redondo y recién hecho.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-saki",
+      "name": "Sake",
+      "sprite": "props/food/food-saki.png",
+      "w": 16,
+      "h": 16,
+      "price": 8,
+      "hearts": 18,
+      "category": "Bebida",
+      "blurb": "Servido caliente en pequeñas tazas.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-sardines",
+      "name": "Sardinas",
+      "sprite": "props/food/food-sardines.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Comida",
+      "blurb": "Pequeñas, plateadas y sabrosas.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-sashimi",
+      "name": "Sashimi",
+      "sprite": "props/food/food-sashimi.png",
+      "w": 16,
+      "h": 16,
+      "price": 11,
+      "hearts": 25,
+      "category": "Comida",
+      "blurb": "Corte fino de pescado fresco.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-sausages",
+      "name": "Salchichas",
+      "sprite": "props/food/food-sausages.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 16,
+      "category": "Comida",
+      "blurb": "Un par de salchichas de la casa.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-shrimp",
+      "name": "Camarón",
+      "sprite": "props/food/food-shrimp.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 16,
+      "category": "Comida",
+      "blurb": "Rosado y jugoso.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-steak",
+      "name": "Filete",
+      "sprite": "props/food/food-steak.png",
+      "w": 16,
+      "h": 16,
+      "price": 12,
+      "hearts": 28,
+      "category": "Comida",
+      "blurb": "El corte más generoso de la despensa.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-stein",
+      "name": "Jarra de taberna",
+      "sprite": "props/food/food-stein.png",
+      "w": 16,
+      "h": 16,
+      "price": 8,
+      "hearts": 18,
+      "category": "Bebida",
+      "blurb": "Capaz de alegrar cualquier sobremesa.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-strawberry",
+      "name": "Fresa",
+      "sprite": "props/food/food-strawberry.png",
+      "w": 16,
+      "h": 16,
+      "price": 5,
+      "hearts": 11,
+      "category": "Fruta",
+      "blurb": "Roja, brillante y aromática.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-sushi",
+      "name": "Sushi",
+      "sprite": "props/food/food-sushi.png",
+      "w": 16,
+      "h": 16,
+      "price": 11,
+      "hearts": 25,
+      "category": "Comida",
+      "blurb": "Arroz y pescado en un bocado perfecto.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-tart",
+      "name": "Tartaleta",
+      "sprite": "props/food/food-tart.png",
+      "w": 16,
+      "h": 16,
+      "price": 7,
+      "hearts": 16,
+      "category": "Postre",
+      "blurb": "Pequeña, dorada y rellena de crema.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-tomato",
+      "name": "Tomate",
+      "sprite": "props/food/food-tomato.png",
+      "w": 16,
+      "h": 16,
+      "price": 4,
+      "hearts": 9,
+      "category": "Verdura",
+      "blurb": "De la huerta, todavía tibio del sol.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-turnip",
+      "name": "Nabo",
+      "sprite": "props/food/food-turnip.png",
+      "w": 16,
+      "h": 16,
+      "price": 3,
+      "hearts": 8,
+      "category": "Verdura",
+      "blurb": "Húmedo, crujiente y terroso.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-waffles",
+      "name": "Gofres",
+      "sprite": "props/food/food-waffles.png",
+      "w": 16,
+      "h": 16,
+      "price": 6,
+      "hearts": 14,
+      "category": "Postre",
+      "blurb": "Con miel y un poco de mantequilla.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-whiskey",
+      "name": "Whisky",
+      "sprite": "props/food/food-whiskey.png",
+      "w": 16,
+      "h": 16,
+      "price": 10,
+      "hearts": 23,
+      "category": "Bebida",
+      "blurb": "Ámbar y con carácter. Para brindar despacio.",
+      "scale": 2,
+      "food": true
+    },
+    {
+      "id": "food-wine",
+      "name": "Copa de vino",
+      "sprite": "props/food/food-wine.png",
+      "w": 16,
+      "h": 16,
+      "price": 9,
+      "hearts": 20,
+      "category": "Bebida",
+      "blurb": "Tinto de la casa, suave y cálido.",
+      "scale": 2,
+      "food": true
+    }
+  ],
+  "upgrades": [
+    {
+      "id": "garden",
+      "name": "Parcela de cultivo",
+      "max": 4,
+      "price": 45,
+      "icon": "objects/crops/wheat-4.png",
+      "blurb": "Añade una parcela a tu huerto. Cada nivel añade una parcela extra."
+    },
+    {
+      "id": "forage",
+      "name": "Mochila de forraje",
+      "max": 3,
+      "price": 50,
+      "icon": "objects/grass-food.png",
+      "blurb": "Las caricias y la comida dan +25% de cariño por nivel."
+    },
+    {
+      "id": "boots",
+      "name": "Botas de gamo",
+      "max": 3,
+      "price": 60,
+      "icon": "objects/tool-hoe.png",
+      "blurb": "Te mueves un 8% más rápido por nivel en la isla."
+    },
+    {
+      "id": "lucky",
+      "name": "Amuleto de la suerte",
+      "max": 3,
+      "price": 70,
+      "icon": "objects/biome/heart.png",
+      "blurb": "Cada cosecha puede dar +20% monedas por nivel."
+    },
+    {
+      "id": "room",
+      "name": "Sala ampliada",
+      "max": 3,
+      "price": 80,
+      "icon": "props/table.png",
+      "blurb": "Puedes colocar 6 muebles más en cada zona por nivel."
+    },
+    {
+      "id": "chest",
+      "name": "Cofre de la suerte",
+      "max": 3,
+      "price": 65,
+      "icon": "props/coin.png",
+      "blurb": "El cofre diario entrega +15 monedas por nivel."
+    }
+  ],
+  "files": [
+    {
+      "path": "characters/sprout.png",
+      "bytes": 5196
+    },
+    {
+      "path": "characters/portrait-sprout.png",
+      "bytes": 530
+    },
+    {
+      "path": "characters/menta.png",
+      "bytes": 5134
+    },
+    {
+      "path": "characters/portrait-menta.png",
+      "bytes": 521
+    },
+    {
+      "path": "characters/lavanda.png",
+      "bytes": 5293
+    },
+    {
+      "path": "characters/portrait-lavanda.png",
+      "bytes": 535
+    },
+    {
+      "path": "characters/melocoton.png",
+      "bytes": 5222
+    },
+    {
+      "path": "characters/portrait-melocoton.png",
+      "bytes": 527
+    },
+    {
+      "path": "characters/cielo.png",
+      "bytes": 5353
+    },
+    {
+      "path": "characters/portrait-cielo.png",
+      "bytes": 541
+    },
+    {
+      "path": "characters/rosa.png",
+      "bytes": 5284
+    },
+    {
+      "path": "characters/portrait-rosa.png",
+      "bytes": 533
+    },
+    {
+      "path": "characters/oro.png",
+      "bytes": 5331
+    },
+    {
+      "path": "characters/portrait-oro.png",
+      "bytes": 539
+    },
+    {
+      "path": "characters/noche.png",
+      "bytes": 5236
+    },
+    {
+      "path": "characters/portrait-noche.png",
+      "bytes": 529
+    },
+    {
+      "path": "pets/cat-orange-0.png",
+      "bytes": 10631
+    },
+    {
+      "path": "pets/portrait-cat-orange-0.png",
+      "bytes": 614
+    },
+    {
+      "path": "pets/cat-black-0.png",
+      "bytes": 9572
+    },
+    {
+      "path": "pets/portrait-cat-black-0.png",
+      "bytes": 551
+    },
+    {
+      "path": "pets/cat-white-0.png",
+      "bytes": 10021
+    },
+    {
+      "path": "pets/portrait-cat-white-0.png",
+      "bytes": 577
+    },
+    {
+      "path": "pets/cat-grey-0.png",
+      "bytes": 10591
+    },
+    {
+      "path": "pets/portrait-cat-grey-0.png",
+      "bytes": 599
+    },
+    {
+      "path": "pets/cat-calico-0.png",
+      "bytes": 12622
+    },
+    {
+      "path": "pets/portrait-cat-calico-0.png",
+      "bytes": 681
+    },
+    {
+      "path": "pets/cat-creme-0.png",
+      "bytes": 11167
+    },
+    {
+      "path": "pets/portrait-cat-creme-0.png",
+      "bytes": 645
+    },
+    {
+      "path": "pets/cat-brown-0.png",
+      "bytes": 10461
+    },
+    {
+      "path": "pets/portrait-cat-brown-0.png",
+      "bytes": 595
+    },
+    {
+      "path": "pets/cat-gold-0.png",
+      "bytes": 10595
+    },
+    {
+      "path": "pets/portrait-cat-gold-0.png",
+      "bytes": 608
+    },
+    {
+      "path": "pets/chicken.png",
+      "bytes": 6795
+    },
+    {
+      "path": "pets/portrait-chicken.png",
+      "bytes": 484
+    },
+    {
+      "path": "pets/cow.png",
+      "bytes": 16506
+    },
+    {
+      "path": "pets/portrait-cow.png",
+      "bytes": 784
+    },
+    {
+      "path": "critters/bear.png",
+      "bytes": 405
+    },
+    {
+      "path": "critters/portrait-bear.png",
+      "bytes": 538
+    },
+    {
+      "path": "critters/bird.png",
+      "bytes": 250
+    },
+    {
+      "path": "critters/portrait-bird.png",
+      "bytes": 334
+    },
+    {
+      "path": "critters/boar.png",
+      "bytes": 384
+    },
+    {
+      "path": "critters/portrait-boar.png",
+      "bytes": 540
+    },
+    {
+      "path": "critters/bunny.png",
+      "bytes": 259
+    },
+    {
+      "path": "critters/portrait-bunny.png",
+      "bytes": 342
+    },
+    {
+      "path": "critters/deer1.png",
+      "bytes": 363
+    },
+    {
+      "path": "critters/portrait-deer1.png",
+      "bytes": 552
+    },
+    {
+      "path": "critters/deer2.png",
+      "bytes": 494
+    },
+    {
+      "path": "critters/portrait-deer2.png",
+      "bytes": 614
+    },
+    {
+      "path": "critters/fox.png",
+      "bytes": 369
+    },
+    {
+      "path": "critters/portrait-fox.png",
+      "bytes": 492
+    },
+    {
+      "path": "critters/wolf.png",
+      "bytes": 377
+    },
+    {
+      "path": "critters/portrait-wolf.png",
+      "bytes": 497
+    },
+    {
+      "path": "objects/furniture/furn-rug-long.png",
+      "bytes": 991
+    },
+    {
+      "path": "objects/furniture/furn-rug-rose.png",
+      "bytes": 390
+    },
+    {
+      "path": "objects/furniture/furn-rug-teal.png",
+      "bytes": 391
+    },
+    {
+      "path": "objects/furniture/furn-rug-blue.png",
+      "bytes": 380
+    },
+    {
+      "path": "objects/furniture/furn-rug-small-sun.png",
+      "bytes": 262
+    },
+    {
+      "path": "objects/furniture/furn-rug-small-mint.png",
+      "bytes": 214
+    },
+    {
+      "path": "objects/furniture/furn-rug-small-night.png",
+      "bytes": 206
+    },
+    {
+      "path": "objects/furniture/furn-plant-tall.png",
+      "bytes": 578
+    },
+    {
+      "path": "objects/furniture/furn-plant-leaf.png",
+      "bytes": 273
+    },
+    {
+      "path": "objects/furniture/furn-plant-bud.png",
+      "bytes": 328
+    },
+    {
+      "path": "objects/furniture/furn-bed-gold.png",
+      "bytes": 361
+    },
+    {
+      "path": "objects/furniture/furn-bed-mint.png",
+      "bytes": 353
+    },
+    {
+      "path": "objects/furniture/furn-bed-rose.png",
+      "bytes": 345
+    },
+    {
+      "path": "objects/furniture/furn-chair-a.png",
+      "bytes": 271
+    },
+    {
+      "path": "objects/furniture/furn-chair-b.png",
+      "bytes": 258
+    },
+    {
+      "path": "objects/furniture/furn-cabinet.png",
+      "bytes": 325
+    },
+    {
+      "path": "objects/furniture/furn-chair-cushion.png",
+      "bytes": 231
+    },
+    {
+      "path": "objects/furniture/furn-chair-wood.png",
+      "bytes": 219
+    },
+    {
+      "path": "objects/furniture/furn-chair-high.png",
+      "bytes": 261
+    },
+    {
+      "path": "objects/furniture/furn-stool.png",
+      "bytes": 227
+    },
+    {
+      "path": "objects/furniture/furn-side-table.png",
+      "bytes": 176
+    },
+    {
+      "path": "objects/furniture/furn-clock-tall.png",
+      "bytes": 353
+    },
+    {
+      "path": "objects/furniture/furn-clock-round.png",
+      "bytes": 292
+    },
+    {
+      "path": "objects/furniture/furn-clock-pocket.png",
+      "bytes": 227
+    },
+    {
+      "path": "objects/biome/tree-small.png",
+      "bytes": 758
+    },
+    {
+      "path": "objects/biome/tree-large.png",
+      "bytes": 1332
+    },
+    {
+      "path": "objects/biome/tree-hearts.png",
+      "bytes": 1440
+    },
+    {
+      "path": "objects/biome/mushroom-cluster.png",
+      "bytes": 419
+    },
+    {
+      "path": "objects/biome/mushroom-red.png",
+      "bytes": 329
+    },
+    {
+      "path": "objects/biome/mushroom-purple.png",
+      "bytes": 242
+    },
+    {
+      "path": "objects/biome/mushroom-lilac.png",
+      "bytes": 365
+    },
+    {
+      "path": "objects/biome/leaf-sprig.png",
+      "bytes": 192
+    },
+    {
+      "path": "objects/biome/leaf-pair.png",
+      "bytes": 284
+    },
+    {
+      "path": "objects/biome/rock-tiny.png",
+      "bytes": 261
+    },
+    {
+      "path": "objects/biome/rock-moss.png",
+      "bytes": 398
+    },
+    {
+      "path": "objects/biome/heart.png",
+      "bytes": 201
+    },
+    {
+      "path": "objects/biome/cherry.png",
+      "bytes": 255
+    },
+    {
+      "path": "objects/biome/apple.png",
+      "bytes": 380
+    },
+    {
+      "path": "objects/biome/acorn.png",
+      "bytes": 235
+    },
+    {
+      "path": "objects/biome/acorn-dark.png",
+      "bytes": 256
+    },
+    {
+      "path": "objects/biome/log.png",
+      "bytes": 335
+    },
+    {
+      "path": "objects/biome/flower-butter.png",
+      "bytes": 255
+    },
+    {
+      "path": "objects/biome/daisy.png",
+      "bytes": 355
+    },
+    {
+      "path": "objects/biome/sunflower.png",
+      "bytes": 428
+    },
+    {
+      "path": "objects/biome/berry-bush.png",
+      "bytes": 608
+    },
+    {
+      "path": "objects/biome/bush.png",
+      "bytes": 565
+    },
+    {
+      "path": "objects/biome/berry.png",
+      "bytes": 124
+    },
+    {
+      "path": "objects/biome/berry-pair.png",
+      "bytes": 171
+    },
+    {
+      "path": "objects/biome/berry-cluster.png",
+      "bytes": 480
+    },
+    {
+      "path": "objects/biome/lantern-flower.png",
+      "bytes": 365
+    },
+    {
+      "path": "objects/biome/pink-flower.png",
+      "bytes": 258
+    },
+    {
+      "path": "objects/biome/rose.png",
+      "bytes": 350
+    },
+    {
+      "path": "objects/biome/sunflower-tall.png",
+      "bytes": 957
+    },
+    {
+      "path": "objects/biome/log-pile.png",
+      "bytes": 508
+    },
+    {
+      "path": "objects/biome/log-stack.png",
+      "bytes": 583
+    },
+    {
+      "path": "objects/biome/stone-pile.png",
+      "bytes": 155
+    },
+    {
+      "path": "objects/biome/pebble.png",
+      "bytes": 390
+    },
+    {
+      "path": "objects/biome/leaf-pile.png",
+      "bytes": 263
+    },
+    {
+      "path": "objects/biome/lilypad.png",
+      "bytes": 265
+    },
+    {
+      "path": "objects/biome/lilypad-small.png",
+      "bytes": 342
+    },
+    {
+      "path": "objects/crops/wheat-0.png",
+      "bytes": 334
+    },
+    {
+      "path": "objects/crops/wheat-1.png",
+      "bytes": 285
+    },
+    {
+      "path": "objects/crops/wheat-2.png",
+      "bytes": 370
+    },
+    {
+      "path": "objects/crops/wheat-3.png",
+      "bytes": 613
+    },
+    {
+      "path": "objects/crops/wheat-4.png",
+      "bytes": 571
+    },
+    {
+      "path": "objects/crops/wheat-item.png",
+      "bytes": 385
+    },
+    {
+      "path": "objects/crops/tomato-0.png",
+      "bytes": 349
+    },
+    {
+      "path": "objects/crops/tomato-1.png",
+      "bytes": 165
+    },
+    {
+      "path": "objects/crops/tomato-2.png",
+      "bytes": 254
+    },
+    {
+      "path": "objects/crops/tomato-3.png",
+      "bytes": 387
+    },
+    {
+      "path": "objects/crops/tomato-4.png",
+      "bytes": 465
+    },
+    {
+      "path": "objects/crops/tomato-item.png",
+      "bytes": 374
+    },
+    {
+      "path": "objects/chest-closed.png",
+      "bytes": 347
+    },
+    {
+      "path": "objects/chest-open.png",
+      "bytes": 515
+    },
+    {
+      "path": "objects/chest-tall.png",
+      "bytes": 328
+    },
+    {
+      "path": "objects/cabin.png",
+      "bytes": 1874
+    },
+    {
+      "path": "objects/coop.png",
+      "bytes": 1613
+    },
+    {
+      "path": "objects/door.png",
+      "bytes": 298
+    },
+    {
+      "path": "objects/fence-h.png",
+      "bytes": 431
+    },
+    {
+      "path": "objects/fence-v.png",
+      "bytes": 363
+    },
+    {
+      "path": "objects/fence-post.png",
+      "bytes": 201
+    },
+    {
+      "path": "objects/bridge.png",
+      "bytes": 886
+    },
+    {
+      "path": "tiles/path-0.png",
+      "bytes": 183
+    },
+    {
+      "path": "tiles/path-1.png",
+      "bytes": 186
+    },
+    {
+      "path": "tiles/soil.png",
+      "bytes": 244
+    },
+    {
+      "path": "props/race-board.png",
+      "bytes": 362
+    },
+    {
+      "path": "objects/egg.png",
+      "bytes": 348
+    },
+    {
+      "path": "objects/milk.png",
+      "bytes": 316
+    },
+    {
+      "path": "objects/grass-food.png",
+      "bytes": 473
+    },
+    {
+      "path": "objects/tool-hoe.png",
+      "bytes": 648
+    },
+    {
+      "path": "objects/tool-axe.png",
+      "bytes": 438
+    },
+    {
+      "path": "objects/tool-pick.png",
+      "bytes": 418
+    },
+    {
+      "path": "tiles/grass.png",
+      "bytes": 846
+    },
+    {
+      "path": "tiles/grass-detail.png",
+      "bytes": 650
+    },
+    {
+      "path": "tiles/water.png",
+      "bytes": 352
+    },
+    {
+      "path": "tiles/dirt.png",
+      "bytes": 949
+    },
+    {
+      "path": "tiles/wall-panel.png",
+      "bytes": 542
+    },
+    {
+      "path": "tiles/wall-door.png",
+      "bytes": 495
+    },
+    {
+      "path": "tiles/roof.png",
+      "bytes": 7743
+    },
+    {
+      "path": "tiles/planks.png",
+      "bytes": 930
+    },
+    {
+      "path": "tiles/wood-0.png",
+      "bytes": 204
+    },
+    {
+      "path": "tiles/wood-1.png",
+      "bytes": 250
+    },
+    {
+      "path": "tiles/wood-2.png",
+      "bytes": 225
+    },
+    {
+      "path": "tiles/stone-0.png",
+      "bytes": 274
+    },
+    {
+      "path": "tiles/stone-1.png",
+      "bytes": 270
+    },
+    {
+      "path": "props/table.png",
+      "bytes": 794
+    },
+    {
+      "path": "props/table-cards.png",
+      "bytes": 1143
+    },
+    {
+      "path": "props/bar.png",
+      "bytes": 1797
+    },
+    {
+      "path": "props/fireplace.png",
+      "bytes": 836
+    },
+    {
+      "path": "props/chandelier.png",
+      "bytes": 313
+    },
+    {
+      "path": "props/barrel.png",
+      "bytes": 236
+    },
+    {
+      "path": "props/crate.png",
+      "bytes": 201
+    },
+    {
+      "path": "props/shop-stall.png",
+      "bytes": 542
+    },
+    {
+      "path": "props/signpost.png",
+      "bytes": 273
+    },
+    {
+      "path": "props/pet-bowl.png",
+      "bytes": 195
+    },
+    {
+      "path": "props/dancefloor.png",
+      "bytes": 1057
+    },
+    {
+      "path": "props/rug-red.png",
+      "bytes": 491
+    },
+    {
+      "path": "props/rug-green.png",
+      "bytes": 493
+    },
+    {
+      "path": "props/coin.png",
+      "bytes": 299
+    },
+    {
+      "path": "props/fire-0.png",
+      "bytes": 405
+    },
+    {
+      "path": "props/fire-1.png",
+      "bytes": 406
+    },
+    {
+      "path": "props/fire-2.png",
+      "bytes": 405
+    },
+    {
+      "path": "props/fire-3.png",
+      "bytes": 434
+    },
+    {
+      "path": "props/fire-4.png",
+      "bytes": 405
+    },
+    {
+      "path": "props/fire-5.png",
+      "bytes": 407
+    },
+    {
+      "path": "characters/soldier.png",
+      "bytes": 10395
+    },
+    {
+      "path": "characters/portrait-soldier.png",
+      "bytes": 842
+    },
+    {
+      "path": "characters/orc.png",
+      "bytes": 11723
+    },
+    {
+      "path": "characters/portrait-orc.png",
+      "bytes": 880
+    },
+    {
+      "path": "tiles/wood-border.png",
+      "bytes": 174
+    },
+    {
+      "path": "tiles/stone-border.png",
+      "bytes": 150
+    },
+    {
+      "path": "props/new/cauldron.png",
+      "bytes": 513
+    },
+    {
+      "path": "props/new/cauldron-big.png",
+      "bytes": 2013
+    },
+    {
+      "path": "props/new/potion-red.png",
+      "bytes": 467
+    },
+    {
+      "path": "props/new/potion-green.png",
+      "bytes": 451
+    },
+    {
+      "path": "props/new/potion-blue.png",
+      "bytes": 409
+    },
+    {
+      "path": "props/new/potion-purple.png",
+      "bytes": 422
+    },
+    {
+      "path": "props/new/crystal-blue.png",
+      "bytes": 711
+    },
+    {
+      "path": "props/new/crystal-red.png",
+      "bytes": 785
+    },
+    {
+      "path": "props/new/crystal-green.png",
+      "bytes": 673
+    },
+    {
+      "path": "props/new/crystal-purple.png",
+      "bytes": 702
+    },
+    {
+      "path": "props/new/crystal-orb.png",
+      "bytes": 1609
+    },
+    {
+      "path": "props/new/bookshelf.png",
+      "bytes": 950
+    },
+    {
+      "path": "props/new/bookshelf-tall.png",
+      "bytes": 1025
+    },
+    {
+      "path": "props/new/potion-shelf.png",
+      "bytes": 988
+    },
+    {
+      "path": "props/new/table-tavern.png",
+      "bytes": 1017
+    },
+    {
+      "path": "props/new/table-candle.png",
+      "bytes": 815
+    },
+    {
+      "path": "props/new/table-map.png",
+      "bytes": 1074
+    },
+    {
+      "path": "props/new/torch-stand.png",
+      "bytes": 886
+    },
+    {
+      "path": "props/new/lantern-stand.png",
+      "bytes": 850
+    },
+    {
+      "path": "props/new/fireplace-stone.png",
+      "bytes": 951
+    },
+    {
+      "path": "props/new/chest-open.png",
+      "bytes": 473
+    },
+    {
+      "path": "props/new/tree-oak.png",
+      "bytes": 9298
+    },
+    {
+      "path": "props/new/tree-elm.png",
+      "bytes": 7665
+    },
+    {
+      "path": "props/new/tree-birch.png",
+      "bytes": 5856
+    },
+    {
+      "path": "props/new/bush-0.png",
+      "bytes": 3111
+    },
+    {
+      "path": "props/new/bush-1.png",
+      "bytes": 2448
+    },
+    {
+      "path": "props/new/bush-2.png",
+      "bytes": 1976
+    },
+    {
+      "path": "props/new/bush-3.png",
+      "bytes": 2639
+    },
+    {
+      "path": "props/food/food-apple.png",
+      "bytes": 590
+    },
+    {
+      "path": "props/food/food-apple-worm.png",
+      "bytes": 619
+    },
+    {
+      "path": "props/food/food-avocado.png",
+      "bytes": 528
+    },
+    {
+      "path": "props/food/food-bacon.png",
+      "bytes": 620
+    },
+    {
+      "path": "props/food/food-beer.png",
+      "bytes": 640
+    },
+    {
+      "path": "props/food/food-boar.png",
+      "bytes": 872
+    },
+    {
+      "path": "props/food/food-bread.png",
+      "bytes": 733
+    },
+    {
+      "path": "props/food/food-brownie.png",
+      "bytes": 583
+    },
+    {
+      "path": "props/food/food-bug.png",
+      "bytes": 716
+    },
+    {
+      "path": "props/food/food-cheese.png",
+      "bytes": 532
+    },
+    {
+      "path": "props/food/food-cherry.png",
+      "bytes": 499
+    },
+    {
+      "path": "props/food/food-chicken.png",
+      "bytes": 627
+    },
+    {
+      "path": "props/food/food-chicken-leg.png",
+      "bytes": 569
+    },
+    {
+      "path": "props/food/food-cookie.png",
+      "bytes": 622
+    },
+    {
+      "path": "props/food/food-dragon-fruit.png",
+      "bytes": 766
+    },
+    {
+      "path": "props/food/food-eggplant.png",
+      "bytes": 446
+    },
+    {
+      "path": "props/food/food-eggs.png",
+      "bytes": 579
+    },
+    {
+      "path": "props/food/food-fish.png",
+      "bytes": 537
+    },
+    {
+      "path": "props/food/food-fish-fillet.png",
+      "bytes": 742
+    },
+    {
+      "path": "props/food/food-fish-steak.png",
+      "bytes": 542
+    },
+    {
+      "path": "props/food/food-grub.png",
+      "bytes": 598
+    },
+    {
+      "path": "props/food/food-grubs.png",
+      "bytes": 544
+    },
+    {
+      "path": "props/food/food-honey.png",
+      "bytes": 483
+    },
+    {
+      "path": "props/food/food-honeycomb.png",
+      "bytes": 674
+    },
+    {
+      "path": "props/food/food-jam.png",
+      "bytes": 695
+    },
+    {
+      "path": "props/food/food-jerky.png",
+      "bytes": 610
+    },
+    {
+      "path": "props/food/food-lemon.png",
+      "bytes": 643
+    },
+    {
+      "path": "props/food/food-marmalade.png",
+      "bytes": 563
+    },
+    {
+      "path": "props/food/food-melon-cantaloupe.png",
+      "bytes": 506
+    },
+    {
+      "path": "props/food/food-melon-honeydew.png",
+      "bytes": 560
+    },
+    {
+      "path": "props/food/food-melon-water.png",
+      "bytes": 582
+    },
+    {
+      "path": "props/food/food-moonshine.png",
+      "bytes": 590
+    },
+    {
+      "path": "props/food/food-olive.png",
+      "bytes": 563
+    },
+    {
+      "path": "props/food/food-onion.png",
+      "bytes": 651
+    },
+    {
+      "path": "props/food/food-peach.png",
+      "bytes": 587
+    },
+    {
+      "path": "props/food/food-pepper-green.png",
+      "bytes": 498
+    },
+    {
+      "path": "props/food/food-pepper-red.png",
+      "bytes": 481
+    },
+    {
+      "path": "props/food/food-pepperoni.png",
+      "bytes": 800
+    },
+    {
+      "path": "props/food/food-pickle.png",
+      "bytes": 537
+    },
+    {
+      "path": "props/food/food-pickled-eggs.png",
+      "bytes": 678
+    },
+    {
+      "path": "props/food/food-pie-apple.png",
+      "bytes": 573
+    },
+    {
+      "path": "props/food/food-pie-lemon.png",
+      "bytes": 506
+    },
+    {
+      "path": "props/food/food-pie-pumpkin.png",
+      "bytes": 574
+    },
+    {
+      "path": "props/food/food-pineapple.png",
+      "bytes": 579
+    },
+    {
+      "path": "props/food/food-potato.png",
+      "bytes": 539
+    },
+    {
+      "path": "props/food/food-potato-red.png",
+      "bytes": 512
+    },
+    {
+      "path": "props/food/food-pretzel.png",
+      "bytes": 743
+    },
+    {
+      "path": "props/food/food-ribs.png",
+      "bytes": 560
+    },
+    {
+      "path": "props/food/food-roll.png",
+      "bytes": 814
+    },
+    {
+      "path": "props/food/food-saki.png",
+      "bytes": 522
+    },
+    {
+      "path": "props/food/food-sardines.png",
+      "bytes": 668
+    },
+    {
+      "path": "props/food/food-sashimi.png",
+      "bytes": 478
+    },
+    {
+      "path": "props/food/food-sausages.png",
+      "bytes": 652
+    },
+    {
+      "path": "props/food/food-shrimp.png",
+      "bytes": 653
+    },
+    {
+      "path": "props/food/food-steak.png",
+      "bytes": 711
+    },
+    {
+      "path": "props/food/food-stein.png",
+      "bytes": 698
+    },
+    {
+      "path": "props/food/food-strawberry.png",
+      "bytes": 640
+    },
+    {
+      "path": "props/food/food-sushi.png",
+      "bytes": 533
+    },
+    {
+      "path": "props/food/food-tart.png",
+      "bytes": 590
+    },
+    {
+      "path": "props/food/food-tomato.png",
+      "bytes": 548
+    },
+    {
+      "path": "props/food/food-turnip.png",
+      "bytes": 626
+    },
+    {
+      "path": "props/food/food-waffles.png",
+      "bytes": 701
+    },
+    {
+      "path": "props/food/food-whiskey.png",
+      "bytes": 451
+    },
+    {
+      "path": "props/food/food-wine.png",
+      "bytes": 387
+    }
+  ]
+}

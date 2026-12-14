@@ -1,0 +1,10 @@
+node_modules/
+dist/
+public/assets/raw/
+.DS_Store
+*.log
+.env
+.env.*
+playwright-report/
+test-results/
+scripts/verify-shots/

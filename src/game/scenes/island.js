@@ -1,0 +1,1115 @@
+import { BaseScene } from '../base-scene.js';
+import { Save } from '../../core/save.js';
+import { sfx } from '../../core/audio.js';
+import { clamp, dist, hashInt, rand, seeded } from '../../core/utils.js';
+import { buildIslandLand, buildRoomGround, buildWater, drawWallPanels, drawBeams, makeCanvas } from '../terrain.js';
+import { drawCharacter, drawSprite, drawPet, drawCritter, nameTag, pixelShadow, animFrame, speechBubble, drawGlow } from '../sprites.js';
+import { Particles } from '../particles.js';
+
+const T = 16;
+const IW = 736;
+const IH = 544;
+
+const CRITTER_SPOTS = [
+  { id: 'fox', x: 168, y: 320, home: 54 },
+  { id: 'bunny', x: 560, y: 420, home: 42 },
+  { id: 'bird', x: 300, y: 410, home: 32 },
+  { id: 'deer2', x: 640, y: 280, home: 48 },
+  { id: 'bear', x: 120, y: 460, home: 38 },
+  { id: 'boar', x: 556, y: 420, home: 36 },
+  { id: 'deer1', x: 180, y: 368, home: 40 },
+  { id: 'wolf', x: 612, y: 280, home: 44 },
+];
+
+const GARDEN = {
+  left: 430,
+  right: 626,
+  top: 248,
+  bottom: 352,
+  plotX: [456, 504, 552, 600],
+  plotY: [284, 332],
+};
+
+export class HomeScene extends BaseScene {
+  constructor(app) {
+    super(app, { key: 'island', w: IW, h: IH, speed: 68, spawn: { x: 368, y: 284 }, zoom: 3 });
+    this.area = 'island';
+    this.showPlayerName = false;
+    this.mobileZoom = 2;
+    this.critters = [];
+    this.chickens = [];
+    this.fireflies = [];
+    this.placed = [];
+    this.placement = null;
+    this.ghost = null;
+    this.ambient = [];
+    this.cabinObjects = [];
+    this.plotSpriteCache = new Map();
+    this.critterCooldowns = new Map();
+    this.fireCooldown = 0;
+    this.chestAnim = 0;
+    this.transitionLock = 0;
+    this.glowSpots = [];
+    this.leafTimer = 0;
+    this.moteTimer = 0;
+    this.enterArea('island', { x: 368, y: 284 });
+  }
+
+  get zone() { return this.area; }
+
+  enterArea(area, spawn) {
+    this.area = area;
+    this.paused = false;
+    this.interaction = null;
+    this.player.clickTarget = null;
+    this.player.pending = null;
+    this.placement = null;
+    this.ghost = null;
+    this.particles.clear();
+    this.mapDecor = [];
+    this.objects = [];
+    this.solids = [];
+    this.interactables = [];
+    this.critters = [];
+    this.chickens = [];
+    this.placed = [];
+    this.glowSpots = [];
+    if (area === 'island') {
+      this.w = IW;
+      this.h = IH;
+      this.waterFrames = buildWater(this.assets, IW, IH);
+      this.buildIsland();
+      this.player.x = spawn?.x ?? 368;
+      this.player.y = spawn?.y ?? 284;
+      this.player.dir = 'up';
+      this.mobileZoom = 2;
+      this.app.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.app.profileName()}` });
+    } else {
+      this.w = 480;
+      this.h = 320;
+      this.waterFrames = null;
+      this.buildCabin();
+      this.player.x = spawn?.x ?? 240;
+      this.player.y = spawn?.y ?? 260;
+      this.player.dir = 'up';
+      this.mobileZoom = 3;
+      this.app.ui.setZone({ kicker: 'Mi Mundito · Cabaña', name: 'Tu cabaña', sub: 'Un rincón cálido y pequeño' });
+    }
+    this.pet.x = this.player.x - 20;
+    this.pet.y = this.player.y + 4;
+    this.pet.dir = 'right';
+    this.snapCamera();
+    this.buildPlaced();
+    this.app.resize?.();
+    if (area === 'island') {
+      this.rebuildCritterInteractions();
+      this.rebuildPlotInteractions();
+    } else {
+      this.refreshInteractables();
+    }
+    this.app.ui.setChatUI?.(false);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Mapa isla                                                           */
+  /* ------------------------------------------------------------------ */
+  land(tx, ty) {
+    if (tx < 2 || ty < 2 || tx > 43 || ty > 31) return false;
+    const cx = 23, cy = 16.2, rx = 20.2, ry = 13.4;
+    const dx = (tx - cx) / rx;
+    const dy = (ty - cy) / ry;
+    let v = dx * dx + dy * dy;
+    v += 0.042 * Math.sin(tx * 1.37 + 1.2) + 0.035 * Math.sin(ty * 1.91 + 0.4) + 0.025 * Math.sin((tx + ty) * 0.83);
+    if (tx >= 21 && tx <= 25 && ty >= 27 && ty <= 33) return true;
+    return v < 1;
+  }
+
+  isPath(tx, ty) {
+    if (tx >= 22 && tx <= 23 && ty >= 12 && ty <= 31) return true;
+    if (tx >= 20 && tx <= 25 && ty >= 12 && ty <= 13) return true;
+    if (ty >= 15 && ty <= 16 && tx >= 14 && tx <= 21) return true;
+    if (ty >= 18 && ty <= 19 && tx >= 23 && tx <= 26) return true;
+    if (ty >= 29 && ty <= 33 && tx >= 22 && tx <= 23) return true;
+    return false;
+  }
+
+  buildIsland() {
+    const tw = Math.ceil(IW / T);
+    const th = Math.ceil(IH / T);
+    this.walkable = new Uint8Array(tw * th);
+    for (let ty = 0; ty < th; ty++) {
+      for (let tx = 0; tx < tw; tx++) {
+        if (this.land(tx, ty)) this.walkable[ty * tw + tx] = 1;
+      }
+    }
+    this.ground = buildIslandLand(this.assets, IW, IH, (tx, ty) => this.land(tx, ty), (tx, ty) => {
+      if (this.isPath(tx, ty) === true) return 'path';
+      return null;
+    });
+
+    this.addIslandDecor();
+    this.addIslandObjects();
+    this.addIslandInteractions();
+    this.addCritters();
+    this.makeFireflies();
+
+    const rnd = seeded(hashInt(9281));
+    for (let i = 0; i < 26; i++) {
+      const x = 40 + rnd() * (IW - 80);
+      const y = 60 + rnd() * (IH - 100);
+      if (!this.pointOnLand(x, y)) continue;
+      if (this.isPath(Math.floor(x / 16), Math.floor(y / 16))) continue;
+      if (x > GARDEN.left - 10 && x < GARDEN.right + 10 && y > GARDEN.top - 10 && y < GARDEN.bottom + 30) continue;
+      if (x > 300 && x < 450 && y > 170 && y < 250) continue;
+      const kind = ['pebble', 'leaf-sprig', 'berry', 'pink-flower', 'daisy', 'mushroom-red'][Math.floor(rnd() * 6)];
+      const sprite = `objects/biome/${kind}.png`;
+      this.mapDecor.push({ sprite, x, y, scale: 1, alpha: 0.95 });
+    }
+  }
+
+  pointOnLand(x, y) {
+    return this.isWalkableTile(Math.floor(x / 16), Math.floor(y / 16));
+  }
+
+  addIslandDecor() {
+    const deco = (sprite, x, y, scale = 1, alpha = 1) => {
+      this.mapDecor.push({ sprite, x, y, scale, alpha, sortY: y });
+    };
+    // flores, setos y piedras
+    const rnd = seeded(441);
+    const flowers = ['flower-butter', 'daisy', 'pink-flower', 'rose', 'lantern-flower', 'sunflower'];
+    for (let i = 0; i < 24; i++) {
+      const x = 80 + rnd() * (IW - 160);
+      const y = 80 + rnd() * (IH - 160);
+      if (!this.pointOnLand(x, y)) continue;
+      if (this.isPath(Math.floor(x / 16), Math.floor(y / 16))) continue;
+      if (x > GARDEN.left - 10 && x < GARDEN.right + 10 && y > GARDEN.top - 10 && y < GARDEN.bottom + 30) continue;
+      if (x > 304 && x < 432 && y > 100 && y < 220) continue;
+      deco(`objects/biome/${flowers[Math.floor(rnd() * flowers.length)]}.png`, x, y, 1, 0.95);
+    }
+    const bushes = [[100, 260], [250, 300], [610, 190], [596, 388], [300, 430], [120, 352], [560, 396], [460, 130]];
+    for (const [x, y] of bushes) deco(`objects/biome/${rnd() > 0.45 ? 'bush' : 'berry-bush'}.png`, x, y);
+    const rocks = [[86, 300], [210, 430], [620, 240], [622, 342], [286, 360]];
+    for (const [x, y] of rocks) deco(`objects/biome/${rnd() > 0.5 ? 'rock-moss' : 'stone-pile'}.png`, x, y);
+    // nenúfares en el agua
+    for (const [x, y] of [[80, 120], [620, 90], [60, 490], [680, 470], [310, 80], [500, 510]]) {
+      deco(`objects/biome/${rnd() > 0.5 ? 'lilypad' : 'lilypad-small'}.png`, x, y, 1, 0.95);
+    }
+    // tablones flotantes del muelle
+    this.mapDecor.push({ sprite: 'objects/bridge.png', x: 368, y: 520, scale: 1, sortY: 518 });
+    // caminito de piedras hacia la tienda
+    for (let i = 0; i < 4; i++) deco('objects/biome/pebble.png', 252 + i * 30, 258 + (i % 2) * 8, 1, 0.9);
+  }
+
+  addTree(x, y, kind = 'tree-large', scale = 1) {
+    const solid = { x: x - 7, y: y - 7, w: 14, h: 8 };
+    this.solids.push(solid);
+    this.objects.push({
+      sprite: `objects/biome/${kind}.png`,
+      x, y, scale, sortY: y, shadowW: 16,
+    });
+  }
+
+  addIslandObjects() {
+    // árboles del bosque de la isla
+    const trees = [
+      [110, 210, 'tree-large'], [86, 290, 'tree-small'], [150, 380, 'tree-hearts'],
+      [222, 180, 'tree-large'], [118, 434, 'tree-large'], [250, 430, 'tree-small'],
+      [286, 140, 'tree-small'], [470, 132, 'tree-large'], [555, 150, 'tree-hearts'],
+      [628, 240, 'tree-large'], [630, 330, 'tree-small'], [560, 412, 'tree-large'],
+      [496, 404, 'tree-small'], [470, 390, 'tree-large'], [612, 300, 'tree-small'],
+      [340, 110, 'tree-hearts'],
+    ];
+    for (const [x, y, k] of trees) this.addTree(x, y, k);
+
+    // cabaña
+    const cabin = { x: 368, y: 208, sprite: 'objects/cabin.png', scale: 1, sortY: 208, shadowW: 64, shadowAlpha: 0.18 };
+    this.objects.push(cabin);
+    this.solids.push({ x: 338, y: 176, w: 60, h: 32 });
+    this.solids.push({ x: 344, y: 150, w: 48, h: 28 });
+    this.cabinSmoke = { x: 396, y: 122 };
+
+    // tienda
+    this.objects.push({ sprite: 'props/shop-stall.png', x: 216, y: 262, sortY: 262, shadowW: 40 });
+    this.solids.push({ x: 190, y: 246, w: 52, h: 16 });
+    // gallinero
+    this.objects.push({ sprite: 'objects/coop.png', x: 520, y: 258, sortY: 258, shadowW: 30 });
+    this.solids.push({ x: 502, y: 244, w: 36, h: 14 });
+    // cofre
+    this.chestObj = { sprite: 'objects/chest-closed.png', x: 302, y: 242, sortY: 242, shadowW: 14 };
+    this.objects.push(this.chestObj);
+    // cuenco de mascota
+    this.mapDecor.push({ sprite: 'props/pet-bowl.png', x: 330, y: 246, sortY: 246 });
+    // cartel de la taberna
+    this.objects.push({ sprite: 'props/signpost.png', x: 420, y: 446, sortY: 446, shadowW: 12 });
+    this.solids.push({ x: 414, y: 438, w: 12, h: 6 });
+
+    // Rincón mágico con los nuevos muebles del pack de interiores.
+    const magic = [
+      ['props/new/lantern-stand.png', 314, 258, 8, true],
+      ['props/new/lantern-stand.png', 434, 272, 8, true],
+      ['props/new/cauldron-big.png', 452, 252, 14, false],
+      ['props/new/crystal-blue.png', 474, 268, 6, false],
+      ['props/new/crystal-purple.png', 486, 274, 6, false],
+      ['props/new/large-plant.png', 342, 268, 6, false],
+      ['props/new/tree-birch.png', 690, 360, 12, true],
+    ];
+    for (const [sprite, x, y, sw, solid] of magic) {
+      this.objects.push({ sprite, x, y, sortY: y, shadowW: sw, shadowAlpha: 0.18 });
+      if (solid) this.solids.push({ x: x - 6, y: y - 5, w: 12, h: 5 });
+      if (/lantern|cauldron|crystal/.test(sprite)) this.glowSpots.push({ x, y: y - 14, r: /cauldron/.test(sprite) ? 30 : 22, alpha: /cauldron/.test(sprite) ? 0.22 : 0.16 });
+    }
+    this.glowSpots.push({ x: 368, y: 170, r: 44, alpha: 0.12, color: '255,190,105' });
+
+    // vallas del huerto
+    this.buildGardenFence();
+
+    // gallinitas
+    this.chickens.push(
+      { x: 480, y: 276, homeX: 480, homeY: 276, dir: 'right', moving: false, t: 0, wait: 2 },
+      { x: 548, y: 286, homeX: 548, homeY: 286, dir: 'left', moving: false, t: 0, wait: 4 },
+    );
+  }
+
+  buildGardenFence() {
+    const { left, right, top, bottom } = GARDEN;
+    const addFenceH = (x, y) => {
+      this.objects.push({ sprite: 'objects/fence-h.png', x: x + 16, y: y + 11, sortY: y + 11, shadow: false });
+      this.solids.push({ x, y: y + 2, w: 32, h: 7 });
+    };
+    const addFenceV = (x, y) => {
+      this.objects.push({ sprite: 'objects/fence-v.png', x, y: y + 48, sortY: y + 48, shadow: false });
+      this.solids.push({ x: x - 6, y, w: 12, h: 48 });
+    };
+    for (let x = left; x < right - 8; x += 32) {
+      addFenceH(x, top - 10);
+      addFenceH(x, bottom + 4);
+    }
+    // laterales con portal en el lado izquierdo
+    const sideFence = (x, y0, y1, gate) => {
+      const topY = y0;
+      const botY = y1;
+      // barrotes verticales continuos
+      this.objects.push({
+        draw: (ctx) => {
+          ctx.fillStyle = '#7a4d36';
+          ctx.fillRect(x - 3, topY, 2, botY - topY);
+          ctx.fillRect(x + 2, topY, 2, botY - topY);
+          ctx.fillStyle = '#a06a47';
+          ctx.fillRect(x - 3, topY, 1, botY - topY);
+          ctx.fillRect(x + 2, topY, 1, botY - topY);
+          if (gate) {
+            ctx.fillStyle = '#3b2620';
+            ctx.fillRect(x - 4, gate, 9, 4);
+            ctx.fillStyle = '#a06a47';
+            ctx.fillRect(x - 4, gate + 1, 9, 1);
+          }
+        },
+        sortY: botY,
+      });
+      // postes
+      for (let y = topY; y <= botY; y += 34) {
+        this.objects.push({ sprite: 'objects/fence-post.png', x, y: y + 5, sortY: y + 5, shadow: false });
+      }
+      // colisiones
+      if (gate) {
+        this.solids.push({ x: x - 4, y: topY, w: 8, h: gate - topY });
+        this.solids.push({ x: x - 4, y: gate + 30, w: 8, h: botY - gate - 30 });
+      } else {
+        this.solids.push({ x: x - 4, y: topY, w: 8, h: botY - topY });
+      }
+    };
+    sideFence(left, top + 12, bottom - 2, top + 50);
+    sideFence(right - 8, top + 12, bottom - 2, null);
+
+    // suelo de las parcelas y sus brotes
+    for (let slot = 0; slot < 8; slot++) {
+      const col = slot % 4;
+      const row = Math.floor(slot / 4);
+      const x = GARDEN.plotX[col];
+      const y = GARDEN.plotY[row];
+      this.mapDecor.push({
+        draw: (ctx) => {
+          const px = Math.round(x);
+          const py = Math.round(y);
+          const locked = slot >= this.plotCount();
+          if (locked) {
+            ctx.fillStyle = '#3b2a22';
+            ctx.fillRect(px - 12, py - 11, 24, 22);
+            ctx.fillStyle = '#5b4636';
+            for (let i = -10; i < 10; i += 6) ctx.fillRect(px - 10, py + i, 20, 2);
+            ctx.fillStyle = '#2b1d26';
+            ctx.fillRect(px - 12, py - 11, 24, 2);
+            ctx.fillRect(px - 12, py + 9, 24, 2);
+            // cuerdas
+            ctx.strokeStyle = '#a06a47';
+            ctx.beginPath(); ctx.moveTo(px - 10, py - 9); ctx.lineTo(px + 10, py + 8); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(px + 10, py - 9); ctx.lineTo(px - 10, py + 8); ctx.stroke();
+            return;
+          }
+          ctx.fillStyle = '#4a2d22';
+          ctx.fillRect(px - 13, py - 12, 26, 24);
+          ctx.fillStyle = '#7a4d36';
+          ctx.fillRect(px - 12, py - 11, 24, 22);
+          // tierra arada
+          ctx.fillStyle = '#8b5b40';
+          ctx.fillRect(px - 10, py - 9, 20, 18);
+          ctx.fillStyle = '#6e4432';
+          for (let i = -8; i < 9; i += 5) ctx.fillRect(px - 10, py + i, 20, 1);
+          ctx.fillStyle = '#a87351';
+          ctx.fillRect(px - 8, py - 7, 2, 1);
+          ctx.fillRect(px + 4, py + 1, 2, 1);
+          ctx.fillRect(px - 3, py + 6, 2, 1);
+          // esquinas de madera
+          ctx.fillStyle = '#2b1d26';
+          ctx.fillRect(px - 13, py - 12, 3, 3);
+          ctx.fillRect(px + 10, py - 12, 3, 3);
+          ctx.fillRect(px - 13, py + 9, 3, 3);
+          ctx.fillRect(px + 10, py + 9, 3, 3);
+        },
+        sortY: -9998,
+      });
+    }
+  }
+
+  addIslandInteractions() {
+    this.baseInteractables = [
+      {
+        id: 'cabin', x: 368, y: 214, radius: 30, priority: 3, icon: '⌂',
+        label: 'Entrar en tu cabaña', sub: 'La puerta está entreabierta.',
+        action: () => this.enterCabin(),
+      },
+      {
+        id: 'shop', x: 216, y: 246, radius: 34, priority: 2, icon: '▣',
+        label: 'Hablar con la mercader', sub: 'Muebles, mejoras y semillas.',
+        action: () => this.app.ui.openShop(this),
+      },
+      {
+        id: 'chest', x: 302, y: 238, radius: 26, priority: 2, icon: '◈',
+        label: () => Save.chestReady() ? 'Abrir el cofre diario' : 'Cofre vacío',
+        sub: () => Save.chestReady() ? 'Hay monedas esperando.' : `Se recarga en ${Math.ceil(Save.chestRemaining() / 1000)} s.`,
+        action: () => this.claimChest(),
+      },
+      {
+        id: 'coop', x: 520, y: 244, radius: 30, priority: 2, icon: '✦',
+        label: 'Revisar el gallinero', sub: 'Las gallinas cacarean bajito.',
+        action: () => this.collectEggs(),
+      },
+      {
+        id: 'sign', x: 420, y: 430, radius: 28, priority: 2, icon: '➜',
+        label: 'Leer el cartel', sub: '«La Taberna Central · abierta hasta tarde»',
+        action: () => this.app.ui.openTavernDialog(),
+      },
+    ];
+    this.rebuildPlotInteractions();
+  }
+
+  rebuildPlotInteractions() {
+    if (!this.baseInteractables) return;
+    this.baseInteractables = this.baseInteractables.filter((i) => !i.id.startsWith('plot-'));
+    for (let slot = 0; slot < 8; slot++) {
+      const col = slot % 4;
+      const row = Math.floor(slot / 4);
+      const x = GARDEN.plotX[col];
+      const y = GARDEN.plotY[row];
+      this.baseInteractables.push({
+        id: `plot-${slot}`, x, y: y + 2, radius: 25, priority: 4, icon: '✿',
+        label: () => slot < this.plotCount() ? this.plotLabel(slot) : 'Parcela bloqueada',
+        sub: () => slot < this.plotCount() ? this.plotSub(slot) : 'Compra «Parcela de cultivo» en la tienda para ampliar el huerto.',
+        enabled: () => slot < this.plotCount(),
+        action: () => this.usePlot(slot),
+      });
+    }
+    this.interactables = [...this.baseInteractables];
+    this.interaction = null;
+    this.refreshInteractables();
+  }
+
+  rebuildCritterInteractions() {
+    if (!this.baseInteractables) return;
+    this.baseInteractables = this.baseInteractables.filter((i) => i.id !== 'pet' && !i.id.startsWith('critter-') && !i.id.startsWith('chicken-'));
+    this.baseInteractables.unshift({
+      id: 'pet', x: () => this.pet.x, y: () => this.pet.y, dynamic: true,
+      radius: 30, priority: 1, icon: '♥', label: `Acariciar a ${this.app.petName()}`,
+      sub: () => Save.canPet() ? 'Le encanta que le rasques la barbilla.' : 'Aún está disfrutando del último cariño.',
+      action: () => this.petPet(),
+    });
+    this.critters.forEach((c, i) => {
+      this.baseInteractables.push({
+        id: `critter-${i}`, x: () => c.x, y: () => c.y, dynamic: true, radius: 26, priority: 2, icon: '✦',
+        label: `Saludar a ${c.def.name}`, sub: 'Un vecino del bosque. Le gustan las migas.',
+        action: () => this.greetCritter(c, i),
+      });
+    });
+    this.chickens.forEach((ch, i) => {
+      this.baseInteractables.push({
+        id: `chicken-${i}`, x: () => ch.x, y: () => ch.y, dynamic: true, radius: 24, priority: 1, icon: '♥',
+        label: 'Acariciar a la gallina', sub: 'Cacarea feliz.', action: () => this.petPet(),
+      });
+    });
+    this.interactables = [...this.baseInteractables];
+    this.refreshInteractables();
+  }
+
+  greetCritter(c, index) {
+    const now = Date.now();
+    const until = this.critterCooldowns.get(index) || 0;
+    if (now < until) {
+      sfx.error();
+      this.app.ui.toast(`${c.def.name} ya está contento. Vuelve en un rato.`, 'info');
+      return;
+    }
+    this.critterCooldowns.set(index, now + 45000);
+    Save.addCoins(1);
+    this.particles.hearts(c.x, c.y - 10);
+    this.particles.float(c.x, c.y - 24, '+1', '#f2ce6b');
+    sfx.pet();
+    this.app.ui.refreshStats();
+    this.app.ui.toast(`${c.def.name} te regala una moneda encontrada en el bosque.`, 'good');
+  }
+
+  plotCount() { return Save.plotCount(); }
+
+  plotData(slot) {
+    return Save.data.plots?.[slot] || null;
+  }
+
+  plotLabel(slot) {
+    const p = this.plotData(slot);
+    if (!p) return 'Plantar una semilla';
+    if (Save.plotReady(p)) return `Cosechar ${p.kind === 'tomato' ? 'tomates' : 'trigo'}`;
+    return 'Regar la parcela…';
+  }
+
+  plotSub(slot) {
+    const p = this.plotData(slot);
+    if (!p) return 'La tierra está mullida y espera semillas.';
+    const prog = Save.plotProgress(p);
+    if (prog >= 1) return '¡Está en su punto!';
+    return `Creciendo… ${Math.floor(prog * 100)}%`;
+  }
+
+  usePlot(slot) {
+    if (slot >= this.plotCount()) {
+      this.app.ui.toast('Esa parcela aún no es tuya. Mejora el huerto en la tienda.', 'info');
+      return;
+    }
+    const p = this.plotData(slot);
+    if (!p) {
+      const kind = Math.random() > 0.5 ? 'tomato' : 'wheat';
+      Save.plant(slot, kind);
+      this.particles.dust(GARDEN.plotX[slot % 4], GARDEN.plotY[Math.floor(slot / 4)] + 4);
+      this.particles.sparkle(GARDEN.plotX[slot % 4], GARDEN.plotY[Math.floor(slot / 4)] - 8, '#a8c48a', 5);
+      sfx.harvest();
+      this.app.ui.toast(kind === 'tomato' ? 'Plantaste una semilla de tomate.' : 'Plantaste una semilla de trigo.', 'info');
+      this.app.ui.refreshStats();
+      return;
+    }
+    const res = Save.harvest(slot);
+    if (!res.ok) {
+      this.particles.dust(GARDEN.plotX[slot % 4], GARDEN.plotY[Math.floor(slot / 4)]);
+      sfx.error();
+      return;
+    }
+    this.particles.coins(GARDEN.plotX[slot % 4], GARDEN.plotY[Math.floor(slot / 4)] - 8, 7);
+    this.particles.float(GARDEN.plotX[slot % 4], GARDEN.plotY[Math.floor(slot / 4)] - 22, `+${res.coins}`, '#f2ce6b');
+    sfx.harvest();
+    this.app.ui.refreshStats();
+    this.app.ui.toast(`Cosechaste ${res.kind === 'tomato' ? 'tomates' : 'trigo'} y ganaste ${res.coins} monedas.`, 'good');
+  }
+
+  claimChest() {
+    const r = Save.claimChest();
+    if (!r) {
+      sfx.error();
+      this.app.ui.toast('El cofre todavía está vacío. Vuelve en un rato.', 'info');
+      return;
+    }
+    this.chestObj.sprite = 'objects/chest-open.png';
+    this.chestAnim = 1;
+    this.particles.coins(302, 230, 12);
+    this.particles.float(302, 224, `+${r}`, '#f2ce6b');
+    sfx.coin();
+    this.app.ui.refreshStats();
+    this.app.ui.toast(`Abriste el cofre: ${r} monedas.`, 'good');
+  }
+
+  collectEggs() {
+    const now = Date.now();
+    if (this.eggCooldown && now < this.eggCooldown) {
+      this.app.ui.toast('Las gallinas están poniendo. Vuelve en un momento.', 'info');
+      return;
+    }
+    this.eggCooldown = now + 55000;
+    Save.addCoins(3);
+    this.particles.coins(520, 236, 4);
+    this.particles.float(520, 228, '+3', '#f2ce6b');
+    sfx.coin();
+    this.app.ui.refreshStats();
+    this.app.ui.toast('Encontraste 3 monedas entre la paja.', 'good');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Huerto y muebles                                                    */
+  /* ------------------------------------------------------------------ */
+  drawCrop(ctx, slot) {
+    const p = this.plotData(slot);
+    if (!p) return;
+    const col = slot % 4;
+    const row = Math.floor(slot / 4);
+    const x = GARDEN.plotX[col];
+    const y = GARDEN.plotY[row];
+    const prog = Save.plotProgress(p);
+    const stage = Math.min(4, Math.floor(prog * 5));
+    const img = this.assets.img(`objects/crops/${p.kind}-${stage}.png`);
+    if (img) {
+      const ready = prog >= 1;
+      const bob = ready ? Math.sin(this.time * 3 + slot) : 0;
+      ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y + 4 - img.height + bob));
+      if (ready) {
+        this.app.ui?._sparkle?.(x, y - 16);
+      }
+    }
+  }
+
+  rebuildPlacedObjects() {
+    this.placed = [];
+    this.solids = this.solids.filter((s) => !s.fromFurniture);
+    this.objects = this.objects.filter((o) => !o.placed);
+    this.mapDecor = this.mapDecor.filter((d) => !d.fromPlaced);
+    const defs = this.app.assets.manifest.shop;
+    for (const p of Save.placed(this.area)) {
+      const item = defs.find((s) => s.id === p.itemId);
+      if (!item) continue;
+      const sc = item.scale || 1;
+      const dW = item.w * sc;
+      const dH = item.h * sc;
+      const obj = {
+        sprite: item.sprite, x: p.x, y: p.y, sortY: p.y,
+        placed: p, item, shadow: item.solid !== false,
+        shadowW: Math.max(10, dW * 0.7), drawW: dW, drawH: dH,
+      };
+      if (item.solid === false) {
+        this.mapDecor.push({ ...obj, sortY: -9997, fromPlaced: true });
+      } else {
+        this.objects.push(obj);
+        const w = Math.max(10, dW * 0.62);
+        const h = Math.max(6, Math.min(18, dH * 0.28));
+        this.solids.push({ x: p.x - w / 2, y: p.y - h, w, h, fromFurniture: true, placed: p, item });
+      }
+      this.placed.push({ ...obj, item, data: p });
+    }
+    this.refreshInteractables();
+  }
+
+  buildPlaced() {
+    this.rebuildPlacedObjects();
+  }
+
+  refreshInteractables() {
+    // quita acciones de muebles anteriores
+    this.interactables = this.interactables.filter((i) => i.id !== 'pet' && !i.id.startsWith('furn-'));
+    const petItem = {
+      id: 'pet', x: () => this.pet.x, y: () => this.pet.y, dynamic: true,
+      radius: 30, priority: 1, icon: '♥', label: `Acariciar a ${this.app.petName()}`,
+      sub: () => Save.canPet() ? 'Le encanta que le rasques la barbilla.' : 'Aún está disfrutando del último cariño.',
+      action: () => this.petPet(),
+    };
+    this.interactables = this.interactables.filter((i) => i.id === 'pet' || !i.id.startsWith('furn-'));
+    if (!this.interactables.some((i) => i.id === 'pet')) this.interactables.unshift(petItem);
+    for (const p of this.placed) {
+      if (p.item?.solid === false) continue;
+      this.interactables.push({
+        id: `furn-${p.data.uid}`, x: p.data.x, y: p.data.y - 6, radius: 26, priority: 2, icon: '⌂',
+        label: `Recoger ${p.item.name}`, sub: 'Vuelve a tu mochila.',
+        action: () => this.pickupPlaced(p.data.uid),
+      });
+    }
+  }
+
+  beginPlacement(itemId) {
+    const item = this.app.assets.manifest.shop.find((s) => s.id === itemId);
+    if (!item) return;
+    if (Save.itemCount(itemId) <= 0) {
+      this.app.ui.toast('No tienes ese mueble en la mochila.', 'bad');
+      return;
+    }
+    this.placement = { itemId, item, x: this.player.x, y: this.player.y - 20, valid: false };
+    this.app.ui.closeModal();
+    this.app.ui.toast(`Colocando ${item.name}. Toca el suelo para colocarlo, Esc para cancelar.`, 'info');
+    this.app.ui.setPlacementMode?.(true);
+  }
+
+  cancelPlacement() {
+    if (!this.placement) return;
+    this.placement = null;
+    this.ghost = null;
+    this.app.ui.setPlacementMode?.(false);
+    this.app.ui.toast('Colocación cancelada.', 'info');
+  }
+
+  onPointerMoveWorld(wx, wy) {
+    if (!this.placement) return;
+    this.placement.x = wx;
+    this.placement.y = wy;
+    this.placement.valid = this.validatePlacement(wx, wy);
+  }
+
+  validatePlacement(wx, wy) {
+    const item = this.placement?.item;
+    if (!item) return false;
+    const sc = item.scale || 1;
+    const w = Math.max(10, item.w * sc * 0.62);
+    const h = Math.max(6, Math.min(18, item.h * sc * 0.28));
+    const foot = { x: wx - w / 2, y: wy - h, w, h };
+    if (foot.x < 4 || foot.y < 4 || foot.x + foot.w > this.w - 4 || foot.y + foot.h > this.h - 6) return false;
+    for (const p of [[foot.x, foot.y], [foot.x + foot.w, foot.y], [foot.x, foot.y + foot.h], [foot.x + foot.w, foot.y + foot.h]]) {
+      if (!this.isWalkableTile(Math.floor(p[0] / 16), Math.floor(p[1] / 16))) return false;
+    }
+    for (const s of this.solids) {
+      if (s.disabled) continue;
+      if (foot.x < s.x + s.w && foot.x + foot.w > s.x && foot.y < s.y + s.h && foot.y + foot.h > s.y) return false;
+    }
+    // no pisar el huerto
+    if (this.area === 'island') {
+      for (let slot = 0; slot < 8; slot++) {
+        const px = GARDEN.plotX[slot % 4];
+        const py = GARDEN.plotY[Math.floor(slot / 4)];
+        if (Math.abs(wx - px) < 24 && Math.abs(wy - py) < 24) return false;
+      }
+    }
+    if (dist(wx, wy, this.player.x, this.player.y) < 18) return false;
+    return true;
+  }
+
+  placeAt(wx, wy) {
+    if (!this.placement) return false;
+    if (!this.validatePlacement(wx, wy)) {
+      this.app.ui.toast('No cabe ahí. Busca un hueco libre.', 'bad');
+      sfx.error();
+      return true;
+    }
+    const itemId = this.placement.itemId;
+    const item = this.placement.item;
+    const res = Save.placeFurniture(this.area, itemId, wx, wy);
+    if (!res.ok) {
+      this.app.ui.toast(res.error || 'No pude colocar el mueble.', 'bad');
+      sfx.error();
+      return true;
+    }
+    this.particles.sparkle(wx, wy - 8, '#f2ce6b', 8);
+    sfx.coin();
+    this.app.ui.toast(`${item.name} colocado.`, 'good');
+    this.placement = null;
+    this.ghost = null;
+    this.app.ui.setPlacementMode?.(false);
+    this.rebuildPlacedObjects();
+    this.refreshStatsUI();
+    return true;
+  }
+
+  pickupPlaced(uid) {
+    const item = Save.pickupFurniture(this.area, uid);
+    if (!item) return;
+    this.particles.sparkle(this.player.x, this.player.y - 12, '#f2ce6b', 6);
+    sfx.coin();
+    this.app.ui.toast('Mueble guardado en la mochila.', 'good');
+    this.rebuildPlacedObjects();
+    this.refreshStatsUI();
+    this.app.ui.openInventory?.(this);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Cabaña                                                             */
+  /* ------------------------------------------------------------------ */
+  buildCabin() {
+    const tw = 30, th = 20;
+    this.walkable = new Uint8Array(tw * th);
+    for (let ty = 0; ty < th; ty++) {
+      for (let tx = 0; tx < tw; tx++) {
+        if (tx === 0 || tx === tw - 1 || ty < 3 || ty > 17) continue;
+        this.walkable[ty * tw + tx] = 1;
+      }
+    }
+    this.ground = buildRoomGround(this.assets, this.w, this.h, { wallTiles: 3, sideWalls: true });
+    const g = this.ground.getContext('2d');
+    drawWallPanels(g, this.assets, this.w, 0, 1);
+    drawBeams(g, this.w, 46);
+    // pared inferior y zócalos
+    g.fillStyle = '#2b1d26';
+    g.fillRect(0, 288, this.w, 32);
+    g.fillStyle = '#3a2832';
+    g.fillRect(0, 288, this.w, 8);
+    g.fillStyle = '#5c3b31';
+    g.fillRect(0, 290, this.w, 2);
+    g.fillStyle = '#4a2d22';
+    for (let x = 0; x < this.w; x += 40) g.fillRect(x, 298, 2, 22);
+    // alfombra grande y luz de ventana
+    g.fillStyle = 'rgba(255, 205, 120, 0.045)';
+    g.fillRect(56, 60, 90, 130);
+    g.fillRect(286, 60, 90, 130);
+    this.mapDecor.push({ sprite: 'props/rug-red.png', x: 290, y: 272, sortY: -9998, scale: 1 });
+    this.mapDecor.push({ sprite: 'props/rug-green.png', x: 178, y: 214, sortY: -9998, scale: 1 });
+
+    const add = (sprite, x, y, opts = {}) => {
+      this.objects.push({ sprite, x, y, sortY: y, ...opts });
+      if (opts.solid !== false) {
+        const fw = opts.fw ?? 14;
+        const fh = opts.fh ?? 9;
+        this.solids.push({ x: x - fw / 2, y: y - fh, w: fw, h: fh });
+      }
+    };
+    // rincón del sueño
+    add('objects/furniture/furn-bed-gold.png', 76, 264, { shadowW: 26, fw: 24, fh: 14, scale: 2 });
+    add('objects/furniture/furn-cabinet.png', 120, 170, { shadowW: 24, fw: 22, fh: 10, scale: 2 });
+    add('objects/furniture/furn-plant-tall.png', 44, 168, { shadowW: 18, fw: 14, fh: 7, scale: 2 });
+    add('objects/furniture/furn-clock-round.png', 348, 112, { solid: false, scale: 2 });
+    // mesa y sillas
+    add('props/table.png', 238, 224, { shadowW: 34, fw: 30, fh: 12 });
+    add('objects/furniture/furn-chair-a.png', 204, 236, { shadowW: 16, fw: 14, fh: 7, scale: 2 });
+    add('objects/furniture/furn-chair-b.png', 272, 236, { shadowW: 16, fw: 14, fh: 7, scale: 2 });
+    add('objects/furniture/furn-plant-leaf.png', 300, 168, { solid: false, scale: 2 });
+    // rincón del fuego
+    add('props/fireplace.png', 406, 240, { shadowW: 48, fw: 40, fh: 12 });
+    add('props/barrel.png', 340, 238, { solid: false, scale: 2 });
+    add('objects/chest-closed.png', 168, 140, { shadowW: 24, fw: 22, fh: 10, scale: 2 });
+    add('props/pet-bowl.png', 148, 252, { solid: false, scale: 2 });
+    add('objects/biome/log-pile.png', 344, 154, { solid: false, scale: 1 });
+    add('objects/furniture/furn-plant-leaf.png', 414, 284, { solid: false, scale: 2 });
+    add('objects/furniture/furn-rug-small-sun.png', 198, 300, { solid: false, scale: 2 });
+    // puerta y felpudo
+    this.objects.push({
+      draw: (ctx) => {
+        ctx.fillStyle = '#3a2832';
+        ctx.fillRect(224, 270, 32, 44);
+        ctx.fillStyle = '#2b1d26';
+        ctx.fillRect(228, 276, 24, 38);
+        const door = this.assets.img('objects/door.png');
+        if (door) ctx.drawImage(door, 232, 280, 16, 28);
+        ctx.fillStyle = '#6b422b';
+        ctx.fillRect(232, 308, 16, 2);
+        ctx.fillStyle = '#f2ce6b';
+        ctx.fillRect(236, 312, 8, 2);
+      },
+      sortY: 314,
+    });
+    
+    this.solids.push({ x: 0, y: 0, w: this.w, h: 48 });
+    this.solids.push({ x: 0, y: 288, w: 224, h: 32 });
+    this.solids.push({ x: 256, y: 288, w: 224, h: 32 });
+    this.solids.push({ x: 0, y: 48, w: 6, h: 240 });
+    this.solids.push({ x: this.w - 6, y: 48, w: 6, h: 240 });
+
+    this.firePos = { x: 406, y: 218 };
+    this.glowSpots = [
+      { x: 406, y: 218, r: 54, alpha: 0.24 },
+      { x: 76, y: 246, r: 24, alpha: 0.1 },
+      { x: 348, y: 112, r: 18, alpha: 0.08 },
+    ];
+    this.interactables = [
+      {
+        id: 'pet', x: () => this.pet.x, y: () => this.pet.y, dynamic: true, radius: 30, priority: 1, icon: '♥',
+        label: `Acariciar a ${this.app.petName()}`,
+        sub: () => Save.canPet() ? 'Ronronea junto a la lumbre.' : 'Está muy a gusto.',
+        action: () => this.petPet(),
+      },
+      {
+        id: 'exit', x: 240, y: 292, radius: 26, priority: 4, icon: '➜',
+        label: 'Salir al jardín', sub: 'La isla te espera fuera.',
+        action: () => this.exitCabin(),
+      },
+      {
+        id: 'fire', x: 406, y: 238, radius: 38, priority: 2, icon: '♨',
+        label: 'Calentarse junto al fuego', sub: 'La lumbre crepita y huele a pino.',
+        action: () => this.warmByFire(),
+      },
+      {
+        id: 'bed', x: 76, y: 260, radius: 32, priority: 2, icon: '☾',
+        label: 'Descansar un momento', sub: 'Una manta de lana espera.',
+        action: () => this.restInBed(),
+      },
+      {
+        id: 'cabin-chest', x: 168, y: 136, radius: 24, priority: 2, icon: '◈',
+        label: 'Mirar el cofre', sub: 'Vacío, pero huele a aventura.',
+        action: () => this.app.ui.toast('El cofre está vacío. Has gastado todas tus monedas en muebles, ¿eh?', 'info'),
+      },
+    ];
+  }
+
+  warmByFire() {
+    if (this.fireCooldown > this.time) {
+      this.app.ui.toast('Tu mascota ya está calentita.', 'info');
+      return;
+    }
+    this.fireCooldown = this.time + 50;
+    const res = Save.addPetXp(4, 'cozy');
+    this.particles.hearts(this.pet.x, this.pet.y - 12);
+    this.particles.float(this.pet.x, this.pet.y - 30, '+4 ♥', '#e97d8c');
+    sfx.pet();
+    this.app.ui.refreshStats();
+    this.app.ui.toast('Tu mascota se acurruca junto al fuego.', 'good');
+    this.checkLevelUp(0, { ...res, levelUps: 0 });
+  }
+
+  restInBed() {
+    this.particles.sparkle(82, 220, '#f2ce6b', 8);
+    sfx.level();
+    this.app.ui.toast('Descansas un momento. Fuera, la isla sigue creciendo.', 'info');
+  }
+
+  enterCabin() {
+    if (this.transitionLock > Date.now()) return;
+    this.transitionLock = Date.now() + 900;
+    this.app.ui.fadeTo(() => {
+      this.enterArea('cabin', { x: 240, y: 260 });
+      this.area = 'cabin';
+    });
+  }
+
+  exitCabin() {
+    if (this.transitionLock > Date.now()) return;
+    this.transitionLock = Date.now() + 900;
+    this.app.ui.fadeTo(() => {
+      this.enterArea('island', { x: 368, y: 250 });
+      this.area = 'island';
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Cíclos ambientales                                                 */
+  /* ------------------------------------------------------------------ */
+  addCritters() {
+    this.critters = CRITTER_SPOTS.map((spot) => {
+      const def = this.assets.critter(`critter-${spot.id}`) || this.assets.critters[0];
+      return {
+        def, x: spot.x, y: spot.y, homeX: spot.x, homeY: spot.y,
+        tx: spot.x, ty: spot.y, dir: 'left', flip: true, moving: false,
+        animT: rand(0, 4), wait: rand(1, 4), homeRange: spot.home,
+      };
+    });
+  }
+
+  makeFireflies() {
+    const rnd = seeded(1307);
+    this.fireflies = Array.from({ length: 26 }, () => ({
+      x: 40 + rnd() * (IW - 80),
+      y: 80 + rnd() * (IH - 120),
+      phase: rnd() * Math.PI * 2,
+      speed: 0.2 + rnd() * 0.5,
+      size: rnd() > 0.7 ? 2 : 1,
+    }));
+  }
+
+  updateExtra(dt) {
+    // gallinitas
+    for (const ch of this.chickens) {
+      ch.t += dt;
+      if (ch.wait > 0) {
+        ch.wait -= dt;
+        ch.moving = false;
+        if (ch.wait <= 0) {
+          ch.tx = ch.homeX + rand(-28, 28);
+          ch.ty = ch.homeY + rand(-20, 20);
+          ch.wait = 0;
+          ch.moving = true;
+          ch.dir = ch.tx > ch.x ? 'right' : 'left';
+        }
+      } else {
+        const dx = ch.tx - ch.x;
+        const dy = ch.ty - ch.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 2) { ch.moving = false; ch.wait = rand(1.4, 4.5); }
+        else {
+          ch.x += (dx / d) * 16 * dt;
+          ch.y += (dy / d) * 16 * dt;
+          ch.animT += dt;
+          ch.dir = dx > 0 ? 'right' : 'left';
+        }
+      }
+    }
+    // animalitos del bosque
+    for (const c of this.critters) {
+      c.animT += dt;
+      if (c.wait > 0) {
+        c.wait -= dt;
+        c.moving = false;
+        continue;
+      }
+      const dx = c.tx - c.x;
+      const dy = c.ty - c.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 2) {
+        c.wait = rand(1.2, 3.8);
+        c.tx = clamp(c.homeX + rand(-c.homeRange, c.homeRange), 40, IW - 40);
+        c.ty = clamp(c.homeY + rand(-c.homeRange, c.homeRange), 60, IH - 40);
+        if (!this.pointOnLand(c.tx, c.ty)) { c.tx = c.homeX; c.ty = c.homeY; }
+        c.flip = c.tx < c.x;
+      } else {
+        c.moving = true;
+        c.x += (dx / d) * 12 * dt;
+        c.y += (dy / d) * 12 * dt;
+      }
+    }
+    if (this.chestAnim > 0) {
+      this.chestAnim -= dt;
+      if (this.chestAnim <= 0 && Save.chestReady()) this.chestObj.sprite = 'objects/chest-open.png';
+    }
+    if (this.area === 'island') {
+      if (this.chestObj) this.chestObj.sprite = Save.chestReady() || this.chestAnim > 0 ? 'objects/chest-open.png' : 'objects/chest-closed.png';
+      if (!this._smokeT) this._smokeT = 0;
+      this._smokeT += dt;
+      if (this._smokeT > 0.5) {
+        this._smokeT = 0;
+        this.particles.spawnBurst('dust', this.cabinSmoke.x, this.cabinSmoke.y, { count: 1, speedMin: 2, speedMax: 5, ttlMin: 1.2, ttlMax: 2, gravity: -8, color: 'rgba(220,215,200,0.6)', size: 2 });
+      }
+      // hojas cayendo y polvo dorado flotando sobre la isla
+      this.leafTimer += dt;
+      if (this.leafTimer > 0.22) {
+        this.leafTimer = 0;
+        this.particles.leaves(rand(40, IW - 40), rand(70, 170), 1);
+      }
+      this.moteTimer += dt;
+      if (this.moteTimer > 0.35) {
+        this.moteTimer = 0;
+        this.particles.mote(rand(60, IW - 60), rand(90, IH - 80), 'rgba(255,222,150,.55)');
+      }
+    }
+    // brasas de la chimenea
+    if (this.area === 'cabin') {
+      if (Math.random() < dt * 8) {
+        this.particles.sparkle(this.firePos.x - 10 + rand(-8, 8), this.firePos.y + 20, Math.random() > 0.5 ? '#e9a73c' : '#f2ce6b', 1);
+      }
+      if (Math.random() < dt * 3) this.particles.mote(rand(30, this.w - 30), rand(80, this.h - 60), 'rgba(255,220,150,.45)');
+    }
+  }
+
+  extraDrawables() {
+    const list = [];
+    if (this.area === 'island') {
+      for (const c of this.critters) {
+        list.push({
+          y: c.y,
+          draw: (ctx) => drawCritter(ctx, this.assets, c.def, Math.round(c.x), Math.round(c.y), {
+            flip: c.flip,
+            bob: c.moving ? Math.sin(this.time * 10 + c.homeX) * 0.8 : Math.sin(this.time * 2.4 + c.homeX) * 0.7,
+          }),
+        });
+      }
+      for (const ch of this.chickens) {
+        const def = this.assets.pet('chicken');
+        list.push({
+          y: ch.y,
+          draw: (ctx) => drawPet(ctx, this.assets, def, Math.round(ch.x), Math.round(ch.y), ch.dir, animFrame(ch.animT, 7), {
+            moving: ch.moving,
+            scale: 1,
+            bob: ch.moving ? 0 : Math.sin(this.time * 3 + ch.homeX) * 0.5,
+          }),
+        });
+      }
+    }
+    return list;
+  }
+
+  drawForeground(ctx) {
+    if (this.area === 'island') {
+      // luciérnagas
+      for (const f of this.fireflies) {
+        const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.time * f.speed * 2 + f.phase));
+        const x = Math.round(f.x + Math.sin(this.time * f.speed + f.phase) * 8);
+        const y = Math.round(f.y + Math.cos(this.time * f.speed * 0.7 + f.phase) * 5);
+        ctx.save();
+        ctx.globalAlpha = a * 0.85;
+        ctx.fillStyle = '#f2ce6b';
+        ctx.fillRect(x, y, f.size, f.size);
+        ctx.globalAlpha = a * 0.18;
+        ctx.fillStyle = '#ffd98a';
+        ctx.fillRect(x - 2, y - 2, f.size + 4, f.size + 4);
+        ctx.restore();
+      }
+      // humo de la cabaña
+      this.drawSmoke?.(ctx);
+      // dibujar cosechas encima del suelo
+      for (let slot = 0; slot < this.plotCount(); slot++) this.drawCrop(ctx, slot);
+    } else {
+      // fuego
+      const fire = this.assets.img(`props/fire-${Math.floor(this.time * 9) % 6}.png`);
+      if (fire) {
+        ctx.drawImage(fire, this.firePos.x - 14, this.firePos.y - 10, 28, 26);
+        ctx.save();
+        ctx.globalAlpha = 0.1 + 0.04 * Math.sin(this.time * 7);
+        ctx.fillStyle = '#ffb85c';
+        ctx.beginPath();
+        ctx.arc(this.firePos.x, this.firePos.y + 2, 52, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        this.particles.sparkle(this.firePos.x - 2, this.firePos.y - 20, '#f2ce6b', 1);
+      }
+    }
+    // luz cálida dinámica de faroles, cristales y chimenea
+    for (const g of this.glowSpots) {
+      drawGlow(ctx, g.x, g.y, g.r, g.color || '255,196,100', g.alpha ?? 0.16, this.time);
+    }
+    // silueta/viñeta cálida
+    ctx.save();
+    ctx.globalAlpha = this.area === 'island' ? 0.05 : 0.07;
+    ctx.fillStyle = '#3b2130';
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.restore();
+    this.drawPlacementGhost(ctx);
+  }
+
+  drawPlacementGhost(ctx) {
+    if (!this.placement) return;
+    const item = this.placement.item;
+    const img = this.assets.img(item.sprite);
+    if (!img) return;
+    const x = Math.round(this.placement.x / 4) * 4;
+    const y = Math.round(this.placement.y / 4) * 4;
+    const valid = this.validatePlacement(x, y);
+    ctx.save();
+    const sc = item.scale || 1;
+    ctx.globalAlpha = 0.62;
+    ctx.drawImage(img, Math.round(x - (item.w * sc) / 2), Math.round(y - item.h * sc), item.w * sc, item.h * sc);
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = valid ? '#a8c48a' : '#c15160';
+    ctx.lineWidth = 2;
+    const w = Math.max(10, item.w * sc * 0.62);
+    const h = Math.max(6, Math.min(18, item.h * sc * 0.28));
+    ctx.strokeRect(Math.round(x - w / 2), Math.round(y - h), Math.round(w), Math.round(h));
+    ctx.restore();
+  }
+
+  onWorldTap(wx, wy) {
+    if (this.placement) {
+      return this.placeAt(wx, wy);
+    }
+    return false;
+  }
+
+  onPointerMoveWorld(wx, wy) {
+    if (!this.placement) return;
+    this.placement.x = wx;
+    this.placement.y = wy;
+    this.placement.valid = this.validatePlacement(wx, wy);
+  }
+
+  refreshStatsUI() {
+    this.app.ui.refreshStats();
+  }
+
+  handleEscape() {
+    if (this.placement) { this.cancelPlacement(); return true; }
+    return false;
+  }
+
+  update(dt) {
+    super.update(dt);
+    if (this.area === 'island') {
+      if (this.chestObj) this.chestObj.sprite = Save.chestReady() || this.chestAnim > 0 ? 'objects/chest-open.png' : 'objects/chest-closed.png';
+    }
+  }
+
+  destroy() {
+    this.waterFrames = null;
+  }
+}

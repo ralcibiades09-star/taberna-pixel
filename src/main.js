@@ -1,0 +1,518 @@
+import { Assets } from './core/assets.js';
+import { Save } from './core/save.js';
+import { sfx, setMuted } from './core/audio.js';
+import { Input } from './core/input.js';
+import { UI } from './ui/ui.js';
+import { MenuBackdrop } from './ui/backdrop.js';
+import { Minigames } from './ui/minigames.js';
+import { Net } from './net.js';
+import { HomeScene } from './game/scenes/island.js';
+import { TavernScene } from './game/scenes/tavern.js';
+
+class App {
+  constructor() {
+    this.assets = new Assets();
+    this.input = new Input();
+    this.ui = null;
+    this.net = null;
+    this.scene = null;
+    this.screen = 'boot';
+    this.overlayOpen = false;
+    this.modalOpen = false;
+    this.creator = null;
+    this.canvas = document.getElementById('game-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.ctx.imageSmoothingEnabled = false;
+    this.fps = 60;
+    this._frames = 0;
+    this._fpsStarted = 0;
+    this._last = 0;
+    this.isTouch = window.matchMedia('(hover: none)').matches || navigator.maxTouchPoints > 0;
+    this.backdrop = null;
+    this.minigames = null;
+    this._bootTime = performance.now();
+    this._leaving = false;
+  }
+
+  async boot() {
+    this.ui = new UI(this);
+    this.ui.showBoot();
+    try {
+      await this.assets.load((done, total) => this.ui.setBootProgress(done, total));
+      Save.load();
+      setMuted(!!Save.data.muted);
+      if (document.fonts?.ready) await document.fonts.ready;
+      this.backdrop = new MenuBackdrop(this.assets, document.getElementById('menu-canvas'));
+      this.minigames = new Minigames(this);
+      this.net = new Net(this);
+      setMuted(!!Save.data.muted);
+      this._bind();
+      this._loop(performance.now());
+      this.ui.setServerPill(this.net.connected ? 'Servidor conectado' : 'Conectando…');
+      const wait = Math.max(0, 650 - (performance.now() - this._bootTime));
+      setTimeout(() => {
+        if (Save.hasProfile()) {
+          this.ui.showMenu();
+          this.backdrop.start();
+          this.refreshServerStatus();
+        } else {
+          this.creator = { char: 'sprout', pet: 'cat-orange-0', name: '' };
+          this.ui.showCreator(false);
+          this.backdrop.start();
+        }
+        window.__taberna = this._debugApi();
+        this.ready = true;
+      }, wait);
+    } catch (err) {
+      console.error(err);
+      this.ui.showBootError(`No pude cargar los assets: ${err.message}. Revisa que hayas ejecutado «npm run build» o «npm run assets:inspect».`);
+    }
+  }
+
+  _bind() {
+    this.input.attach(this.canvas, document.getElementById('joystick'), document.getElementById('joystick-knob'));
+    this.input.onTap = (nx, ny) => {
+      if (!this._canPlay()) return;
+      this.scene?.onTap?.(nx, ny);
+    };
+    this.input.onInteract = () => {
+      if (!this._canPlay()) return;
+      this.scene?.doAction?.();
+    };
+    this.input.onMenu = () => {
+      if (this.screen === 'game') this.ui.openPauseMenu();
+    };
+    this.input.onChat = () => {
+      if (this.isInTavern()) this.ui.toggleChat(true);
+      else if (this.screen === 'game') this.ui.toast('El chat es cosa de la taberna. Entra en una sala para conversar.', 'info');
+    };
+    this.input.onEscape = () => {
+      if (this.ui.modalOpen) { this.ui.closeModal(); return; }
+      if (this.ui.chatOpen) { this.ui.toggleChat(false); return; }
+      if (this.screen === 'game') {
+        if (this.scene?.handleEscape?.()) return;
+        this.ui.openPauseMenu();
+      }
+    };
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120));
+    window.addEventListener('pagehide', () => Save.persist());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) Save.persist(); });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.scene || this.screen !== 'game' || this.overlayOpen) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const w = this.scene.screenToWorld(nx, ny);
+      this.scene.onPointerMoveWorld?.(w.x, w.y);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.screen === 'game' && !this.ui.modalOpen && !this.ui.chatOpen && !this.overlayOpen && this.scene?.placement) {
+        this.scene.cancelPlacement?.();
+      }
+    });
+  }
+
+  _canPlay() {
+    return this.screen === 'game' && !!this.scene && !this.overlayOpen && !this.ui.modalOpen && !this.ui.chatOpen;
+  }
+
+  syncInputState() {
+    const can = this._canPlay();
+    this.input.setEnabled(can);
+  }
+
+  onModalOpen(open) {
+    this.modalOpen = open;
+    this.syncInputState();
+    if (open) sfx.open();
+  }
+
+  onScreenChange(name) {
+    this.screen = name;
+    if (name === 'game') {
+      this.backdrop?.stop();
+      this.resize();
+    } else {
+      if (this.assets.manifest && this.backdrop) this.backdrop.start();
+    }
+    this.syncInputState();
+  }
+
+  resize() {
+    if (this.screen === 'game' && this.scene) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.scene.resize(window.innerWidth, window.innerHeight, dpr);
+    }
+  }
+
+  async refreshServerStatus() {
+    try {
+      const res = await fetch('/healthz', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        this.ui.setServerPill(`Servidor listo · ${data.rooms} ${data.rooms === 1 ? 'sala' : 'salas'} abiertas`);
+      }
+    } catch {
+      this.ui.setServerPill('Servidor local · sin conexión');
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Flujo de pantallas                                                 */
+  /* ------------------------------------------------------------------ */
+  afterCreator() {
+    this.ui.showMenu();
+    this.refreshServerStatus();
+    this.backdrop?.start();
+  }
+
+  editProfile() {
+    this.creator = {
+      char: Save.data.profile?.char || 'sprout',
+      pet: Save.data.profile?.pet || 'cat-orange-0',
+      name: Save.data.profile?.name || '',
+    };
+    this.ui.showCreator(true);
+    this.backdrop?.start();
+  }
+
+  backFromCreator() {
+    if (Save.hasProfile()) this.ui.showMenu();
+    else this.ui.showCreator(false);
+  }
+
+  enterIsland() {
+    if (this._leaving) return;
+    if (this.net?.joined) this.net.leaveRoom();
+    this.minigames?.forceCloseAll();
+    this.ui.closeModal();
+    this.ui.hideRoom();
+    this.ui.clearChat();
+    this.ui.clearInvites();
+    this.ui.setChatUI(false);
+    this.ui.showGame();
+    Save.initializeWorld();
+    this.scene = new HomeScene(this);
+    this.resize();
+    this.ui.refreshStats();
+    this.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.profileName()}` });
+    this.ui.showZoneBanner('Zona 1', 'Mi Mundito', 'Tu isla, tu cabaña y tu mascota.', 3200);
+    this.syncInputState();
+  }
+
+  _announceControls() {
+    setTimeout(() => {
+      if (this.screen !== 'game' || this.scene?.key !== 'island') return;
+      if (this.isTouch) this.ui.toast('Usa el joystick para andar y el botón grande para interactuar.', 'info', 5000);
+      else this.ui.toast('Muévete con WASD o flechas. Pulsa E junto a algo para interactuar.', 'info', 5000);
+    }, 1200);
+  }
+
+  onRoomEntered(data) {
+    this._leaving = false;
+    this.minigames?.forceCloseAll();
+    this.ui.closeModal();
+    this.ui.hideRoom();
+    this.ui.clearChat();
+    this.ui.clearInvites();
+    this.ui.setChatUI(true);
+    this.ui.showGame();
+    this.scene?.destroy?.();
+    this.scene = new TavernScene(this, this.net.room || { code: data.code, players: [], hostId: data.hostId });
+    this.resize();
+    this.ui.refreshStats();
+    this.ui.setZone({ kicker: 'Zona 2', name: 'La Taberna Central', sub: 'Chimenea, mesas de juego y amigos' });
+    this.ui.setRoom({
+      code: this.net.room?.code || data.code,
+      count: this.net.room?.players?.length || 1,
+      max: this.net.room?.max || 8,
+      hostId: data.hostId,
+    });
+    this.ui.addChatSystem(`Entraste en la sala ${data.code}. Comparte el código para invitar.`);
+    this.ui.showZoneBanner('Zona 2', `Sala ${data.code}`, 'La taberna está abierta. Comparte el código de 4 letras.', 3600);
+    this.syncInputState();
+    this.refreshServerStatus();
+  }
+
+  onRoomState(room) {
+    if (this.scene?.key !== 'tavern') return;
+    this.scene.syncRoom(room);
+    if (this.ui) {
+      this.ui.setRoom({ code: room.code, count: room.players?.length || 1, max: room.max || 8, hostId: room.hostId });
+      if (this.net && !this.net.spawn) {
+        const me = room.players?.find((p) => p.id === this.net.youId);
+        if (me) this.net.spawn = { x: me.x, y: me.y };
+      }
+    }
+    if (room.race) this.onRaceState(room.race);
+    else if (this.minigames?.race?.open) this.minigames.onRaceState(null);
+    if (room.duel) this.onDuelState(room.duel);
+    else if (this.minigames?.duel?.open) this.minigames.onDuelState(null);
+  }
+
+  onRoomChat(msg) {
+    if (this.scene?.key !== 'tavern') return;
+    this.scene.showBubble(msg.playerId === this.net.youId ? 'you' : msg.playerId, msg.text);
+    this.ui.addChatLine(msg.name, msg.text);
+    sfx.chat();
+  }
+
+  onRoomNotice(msg) {
+    this.ui.addChatSystem(msg.text);
+  }
+
+  onRoomLeft() {
+    if (this._leaving) return;
+    if (this.screen === 'game' && this.scene?.key === 'tavern') {
+      this.ui.toast('La sala se cerró. Vuelves al menú.', 'warn');
+      this.leaveToMenu(true);
+    }
+  }
+
+  onDisconnected() {
+    if (this.screen === 'game' && this.scene?.key === 'tavern') {
+      this.net.pendingRoom = this.net.roomCode;
+      this.ui.toast('Conexión perdida. Intentando volver a la taberna…', 'warn', 4200);
+      this.ui.addChatSystem('Conexión perdida. Reconectando…');
+    }
+  }
+
+  onInvite(data) {
+    this.ui.showInvite(data);
+  }
+
+  onInviteSent(data) {
+    this.ui.toast(`Invitación enviada a ${data.toName}.`, 'good');
+  }
+
+  onInviteDeclined(data) {
+    this.ui.toast(`${data.byName} prefirió quedarse en la barra.`, 'info');
+  }
+
+  onInviteAccepted() {
+    sfx.join();
+  }
+
+  onJoinFailed(res, silent) {
+    if (silent || this.isInTavern()) {
+      this.ui.toast('No pude volver a la sala. Vuelves al menú.', 'warn');
+      this.leaveToMenu(true);
+    }
+  }
+
+  onRaceState(state) {
+    this.minigames?.onRaceState(state);
+    if (this.minigames?.isOpen) {
+      this.overlayOpen = true;
+      if (this.scene) this.scene.paused = true;
+      this.ui.setMinigameOpen(true);
+      this.syncInputState();
+    }
+    if (!state && !this.minigames?.isOpen) this.minigameClosed();
+  }
+
+  onDuelState(state) {
+    this.minigames?.onDuelState(state);
+    if (this.minigames?.isOpen) {
+      this.overlayOpen = true;
+      if (this.scene) this.scene.paused = true;
+      this.ui.setMinigameOpen(true);
+      this.syncInputState();
+    }
+    if (!state && !this.minigames?.isOpen) this.minigameClosed();
+  }
+
+  onBoardState(state) {
+    this.minigames?.onBoardState(state);
+    if (this.minigames?.isOpen) {
+      this.overlayOpen = true;
+      if (this.scene) this.scene.paused = true;
+      this.ui.setMinigameOpen(true);
+      this.syncInputState();
+    } else if (!state) {
+      this.minigameClosed();
+    }
+  }
+
+  joinBoard(game, bet = 0) {
+    if (!this.isInTavern()) {
+      this.ui.toast('Entra en la taberna para sentarte a jugar.', 'info');
+      return;
+    }
+    if (bet > 0 && Save.data.coins < bet) {
+      this.ui.toast('No tienes suficientes monedas para esa apuesta.', 'bad');
+      return;
+    }
+    this.ui.closeModal();
+    this.net.boardJoin(game, bet);
+  }
+
+  minigameClosed() {
+    this.overlayOpen = false;
+    if (this.scene) this.scene.paused = false;
+    this.ui.setMinigameOpen(false);
+    this.syncInputState();
+    this.ui.refreshStats();
+  }
+
+  invitePlayer(to, game) {
+    if (!this.isInTavern()) {
+      this.ui.toast('Las invitaciones se envían dentro de la taberna.', 'info');
+      return;
+    }
+    if (!to) return;
+    sfx.click();
+    this.net.invite(to, game);
+    this.ui.closeModal();
+  }
+
+  joinRaceLobby() {
+    if (!this.isInTavern()) {
+      this.ui.toast('Entra en la taberna para correr.', 'info');
+      return;
+    }
+    sfx.join();
+    this.ui.closeModal();
+    this.net.raceJoin(false);
+    this.ui.toast('Buscando pista… espera a que la carrera arranque.', 'info');
+  }
+
+  sendChat(text) {
+    if (!this.isInTavern()) return;
+    const t = String(text || '').trim().slice(0, 80);
+    if (!t) return;
+    this.net.sendChat(t);
+    this.ui.closeModal?.();
+    sfx.chat();
+  }
+
+  isInTavern() {
+    return this.screen === 'game' && this.scene?.key === 'tavern';
+  }
+
+  leaveTavern() {
+    this._leaving = true;
+    this.minigames?.forceCloseAll();
+    this.net?.leaveRoom();
+    this.ui.closeModal();
+    this.ui.hideRoom();
+    this.ui.clearChat();
+    this.ui.clearInvites();
+    this.ui.setChatUI(false);
+    this.scene?.destroy?.();
+    this.scene = null;
+    this.overlayOpen = false;
+    this.ui.showMenu();
+    this.backdrop?.start();
+    this.refreshServerStatus();
+    setTimeout(() => { this._leaving = false; }, 400);
+  }
+
+  goIslandFromTavern() {
+    this._leaving = true;
+    this.minigames?.forceCloseAll();
+    this.net?.leaveRoom();
+    this.ui.closeModal();
+    this.ui.hideRoom();
+    this.ui.setChatUI(false);
+    this.scene?.destroy?.();
+    this.scene = null;
+    this.enterIsland();
+    setTimeout(() => { this._leaving = false; }, 400);
+  }
+
+  leaveToMenu(silent = false) {
+    this._leaving = true;
+    this.minigames?.forceCloseAll();
+    if (this.net?.joined) this.net.leaveRoom();
+    this.ui.closeModal();
+    this.ui.hideRoom();
+    this.ui.setChatUI(false);
+    this.scene?.destroy?.();
+    this.scene = null;
+    this.overlayOpen = false;
+    this.ui.showMenu();
+    this.backdrop?.start();
+    if (!silent) this.refreshServerStatus();
+    setTimeout(() => { this._leaving = false; }, 400);
+  }
+
+  openPauseMenu() {
+    if (this.overlayOpen) return;
+    this.ui.openPauseMenu();
+  }
+
+  setMuted(value) {
+    setMuted(value);
+  }
+
+  profileName() { return Save.data.profile?.name || 'Tú'; }
+  profileChar() { return Save.data.profile?.char || 'sprout'; }
+  profilePet() { return Save.data.profile?.pet || 'cat-orange-0'; }
+  petName() { return this.assets.pet(this.profilePet()).name; }
+
+  /* ------------------------------------------------------------------ */
+  /* Bucle                                                              */
+  /* ------------------------------------------------------------------ */
+  _loop(now) {
+    const dt = this._last ? Math.min(0.05, (now - this._last) / 1000) : 0;
+    this._last = now;
+    this._frames++;
+    if (!this._fpsStarted) this._fpsStarted = now;
+    if (now - this._fpsStarted >= 1000) {
+      this.fps = Math.round((this._frames * 1000) / (now - this._fpsStarted));
+      this._frames = 0;
+      this._fpsStarted = now;
+    }
+    if (this.screen === 'game' && this.scene && !this.overlayOpen) {
+      try {
+        this.scene.update(dt);
+        this.scene.render();
+      } catch (err) {
+        console.error('Error en el bucle del juego:', err);
+      }
+    }
+    requestAnimationFrame((t) => this._loop(t));
+  }
+
+  _debugApi() {
+    return {
+      app: this,
+      Save,
+      get ready() { return this.app.ready === true; },
+      get fps() { return this.app.fps; },
+      get screen() { return this.app.screen; },
+      get scene() { return this.app.scene; },
+      get zone() { return this.app.scene?.key; },
+      get coins() { return Save.data.coins; },
+      get petLevel() { return Save.petLevel(); },
+      get profile() { return Save.data.profile; },
+      get roomCode() { return this.app.net?.roomCode; },
+      get youId() { return this.app.net?.youId; },
+      get room() { return this.app.net?.room; },
+      get players() { return this.app.scene?.remotes ? [...this.app.scene.remotes.values()] : []; },
+      enterIsland: () => this.enterIsland(),
+      leaveToMenu: () => this.leaveToMenu(),
+      openTavernDialog: () => this.ui.openTavernDialog(),
+      createRoom: () => this.net.createRoom(),
+      joinRoom: (code) => this.net.joinRoom(code),
+      openShop: () => this.ui.openShop(this.scene),
+      openInventory: () => this.ui.openInventory(this.scene),
+      invite: (id, game) => this.invitePlayer(id, game),
+      teleport: (x, y) => { if (this.scene) { this.scene.player.x = x; this.scene.player.y = y; this.scene.snapCamera(); } },
+      joinBoard: (game, bet = 0) => this.joinBoard(game, bet),
+      boardStart: () => this.net.boardStart(),
+      c4Drop: (col) => this.net.c4Drop(col),
+      rpsChoose: (choice) => this.net.rpsChoose(choice),
+      bjHit: () => this.net.bjHit(),
+      bjStand: () => this.net.bjStand(),
+      impostorClue: (text) => this.net.impostorClue(text),
+      impostorVote: (id) => this.net.impostorVote(id),
+    };
+  }
+}
+
+const app = new App();
+window.__tabernaApp = app;
+app.boot();
