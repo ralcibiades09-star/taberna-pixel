@@ -47,6 +47,10 @@
 - 64 sprites de comida y bebida de 16×16.
 - Usado para la tienda de comidas, la despensa de la mascota y los corazones de experiencia.
 
+## Pase HD 64×64
+
+`scripts/build-hd-assets.mjs` deriva las texturas de 64 px a partir del arte recortado del propio proyecto: escala ×4 con bisel y sombreado, agua y césped procedurales, y reempaquetado de personajes/mascotas. No se redistribuye ningún paquete original; las licencias de cada pack siguen aplicando a sus derivados.
+
 ## Arte original de Taberna Pixel
 
 Creado para este proyecto con la paleta de Sprout Lands:

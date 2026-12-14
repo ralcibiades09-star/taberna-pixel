@@ -169,6 +169,96 @@ async function main() {
       await page.waitForTimeout(700);
       await shot(page, '02-isla');
     });
+    await step('las colisiones bloquean árboles y el borde del agua', async () => {
+      await page.evaluate(() => window.__taberna.teleport(222, 205));
+      await page.waitForTimeout(200);
+      await page.keyboard.down('ArrowUp');
+      await page.waitForTimeout(1100);
+      await page.keyboard.up('ArrowUp');
+      await page.waitForTimeout(120);
+      const tree = await page.evaluate(() => ({ x: window.__taberna.scene.player.x, y: window.__taberna.scene.player.y }));
+      assert.ok(tree.y > 183, `El jugador atravesó el árbol (y=${tree.y})`);
+      assert.ok(tree.y < 205, 'El jugador no se acercó al árbol');
+      // deslizamiento suave: empujando en diagonal contra el árbol avanza de lado
+      await page.keyboard.down('ArrowUp');
+      await page.keyboard.down('ArrowRight');
+      await page.waitForTimeout(620);
+      await page.keyboard.up('ArrowUp');
+      await page.keyboard.up('ArrowRight');
+      await page.waitForTimeout(100);
+      const slid = await page.evaluate(() => window.__taberna.scene.player.x);
+      assert.ok(slid > 230, `El deslizamiento no funcionó (x=${slid})`);
+      const shore = await page.evaluate(() => {
+        const sc = window.__taberna.scene;
+        for (let y = 180; y < 500; y += 8) {
+          for (let x = 64; x < 600; x += 8) {
+            if (sc.isWalkableTile(Math.floor(x / 16), Math.floor(y / 16)) && !sc.isWalkableTile(Math.floor((x + 30) / 16), Math.floor(y / 16))) return { x, y };
+          }
+        }
+        return null;
+      });
+      assert.ok(shore, 'No encontré un borde de agua para probar');
+      await page.evaluate(({ x, y }) => window.__taberna.teleport(x - 4, y), shore);
+      await page.waitForTimeout(120);
+      await page.keyboard.down('ArrowRight');
+      await page.waitForTimeout(900);
+      await page.keyboard.up('ArrowRight');
+      await page.waitForTimeout(100);
+      const wet = await page.evaluate(() => {
+        const p = window.__taberna.scene.player;
+        return { x: p.x, y: p.y, walk: window.__taberna.scene.isWalkableTile(Math.floor(p.x / 16), Math.floor(p.y / 16)) };
+      });
+      assert.equal(wet.walk, true, `El jugador entró en el agua (${wet.x.toFixed(1)}, ${wet.y.toFixed(1)})`);
+      await shot(page, '02c-colisiones');
+    });
+    await step('limpiar hojas secas da monedas y experiencia de limpieza', async () => {
+      const before = await page.evaluate(() => ({
+        coins: window.__taberna.coins,
+        xp: window.__taberna.cleanXp,
+        litter: window.__taberna.litter.length,
+        stats: window.__taberna.Save.data.stats.litter || 0,
+        cleanMission: (() => {
+          const m = window.__taberna.Save.missionList().find((x) => x.id === 'clean');
+          return m ? { progress: m.progress, claimed: m.claimed } : null;
+        })(),
+      }));
+      const spawnedId = await page.evaluate(() => {
+        const sc = window.__taberna.scene;
+        return window.__taberna.spawnLitter('leaf-pile', sc.player.x + 16, sc.player.y)?.id ?? null;
+      });
+      assert.ok(spawnedId != null, 'No pude colocar la hoja para limpiar');
+      await page.waitForTimeout(250);
+      await page.keyboard.press('e');
+      await page.waitForTimeout(150);
+      assert.equal(await page.evaluate(() => !!window.__taberna.scene.sweep), true, 'No arrancó la animación de barrido');
+      await shot(page, '02e-barrido-isla');
+      await page.waitForTimeout(450);
+      const after = await page.evaluate((id) => ({
+        coins: window.__taberna.coins,
+        xp: window.__taberna.cleanXp,
+        stillThere: window.__taberna.litter.some((l) => l.id === id),
+        stats: window.__taberna.Save.data.stats.litter || 0,
+        cleanMission: (() => {
+          const m = window.__taberna.Save.missionList().find((x) => x.id === 'clean');
+          return m ? { progress: m.progress, claimed: m.claimed } : null;
+        })(),
+      }), spawnedId);
+      assert.ok(after.coins > before.coins, 'Limpiar no dio monedas');
+      assert.ok(after.xp > before.xp, 'Limpiar no dio experiencia de limpieza');
+      assert.equal(after.stats, before.stats + 1, 'No se registró la limpieza');
+      assert.equal(after.stillThere, false, 'La hoja no desapareció del mapa');
+      if (before.cleanMission && !before.cleanMission.claimed) {
+        assert.ok(after.cleanMission.progress > before.cleanMission.progress, 'La misión diaria de limpieza no avanzó');
+      }
+      await shot(page, '02d-limpieza-isla');
+    });
+    await step('la isla vuelve a generar residuos con el tiempo', async () => {
+      const before = await page.evaluate(() => window.__taberna.litter.length);
+      await page.evaluate(() => { window.__taberna.scene.litterSystem.timer = 0.01; });
+      await page.waitForTimeout(700);
+      const after = await page.evaluate(() => window.__taberna.litter.length);
+      assert.ok(after > before, `No aparecieron nuevos residuos (${before} → ${after})`);
+    });
     await step('el ciclo ambiental y el agua animada están vivos', async () => {
       const amb = await page.evaluate(() => {
         window.__taberna.setCycle(0.74);
@@ -202,7 +292,7 @@ async function main() {
     });
     await step('la isla se mantiene cerca de 60 FPS', async () => {
       const fps = await measureFps(page);
-      assert.ok(fps >= 50, `FPS insuficientes: ${fps}`);
+      assert.ok(fps >= 55, `FPS insuficientes: ${fps}`);
       ok('FPS medidos', `${fps} fps`);
     });
     await step('personajes y mascotas miran hacia donde caminan', async () => {
@@ -360,6 +450,19 @@ async function main() {
       await page.waitForTimeout(500);
       const placed = await page.evaluate(() => window.__taberna.Save.data.placed.island.length);
       assert.ok(placed >= 1, `Muebles colocados inesperados: ${placed}`);
+      const furniture = await page.evaluate(() => {
+        const s = window.__taberna.scene.solids.find((x) => x.fromFurniture);
+        return s ? { x: s.x + s.w / 2, y: s.y + s.h, top: s.y } : null;
+      });
+      assert.ok(furniture, 'El mueble colocado no generó un hitbox sólido');
+      await page.evaluate((f) => window.__taberna.teleport(f.x, f.y + 22), furniture);
+      await page.waitForTimeout(180);
+      await page.keyboard.down('ArrowUp');
+      await page.waitForTimeout(900);
+      await page.keyboard.up('ArrowUp');
+      await page.waitForTimeout(100);
+      const afterFurniture = await page.evaluate(() => window.__taberna.scene.player.y);
+      assert.ok(afterFurniture > furniture.y - 1, `El jugador atravesó el mueble colocado (y=${afterFurniture})`);
       await shot(page, '08-mueble-colocado');
     });
     await step('se entra y se sale de la cabaña', async () => {
@@ -392,6 +495,39 @@ async function main() {
       roomCode = await C.page.evaluate(() => window.__taberna.roomCode);
       assert.match(roomCode, /^[A-Z]{4}$/);
       await shot(C.page, '10-taberna-sala');
+    });
+    await step('la barra y las mesas de la taberna bloquean el paso', async () => {
+      await C.page.evaluate(() => window.__taberna.teleport(405, 205));
+      await C.page.waitForTimeout(150);
+      await C.page.keyboard.down('ArrowUp');
+      await C.page.waitForTimeout(1000);
+      await C.page.keyboard.up('ArrowUp');
+      await C.page.waitForTimeout(100);
+      const bar = await C.page.evaluate(() => ({ y: window.__taberna.scene.player.y }));
+      assert.ok(bar.y > 160, `El jugador atravesó la barra (y=${bar.y})`);
+      await C.page.evaluate(() => window.__taberna.teleport(208, 318));
+      await C.page.waitForTimeout(150);
+      await C.page.keyboard.down('ArrowUp');
+      await C.page.waitForTimeout(1000);
+      await C.page.keyboard.up('ArrowUp');
+      await C.page.waitForTimeout(100);
+      const table = await C.page.evaluate(() => ({ y: window.__taberna.scene.player.y }));
+      assert.ok(table.y > 283, `El jugador atravesó la mesa (y=${table.y})`);
+      await shot(C.page, '10b-colisiones-taberna');
+    });
+    await step('recoger una jarra vacía limpia la taberna y da recompensa', async () => {
+      const before = await C.page.evaluate(() => ({ coins: window.__taberna.coins, xp: window.__taberna.cleanXp }));
+      await C.page.evaluate(() => {
+        const sc = window.__taberna.scene;
+        window.__taberna.spawnLitter('jar', sc.player.x + 15, sc.player.y);
+      });
+      await C.page.waitForTimeout(220);
+      await C.page.keyboard.press('e');
+      await C.page.waitForTimeout(600);
+      const after = await C.page.evaluate(() => ({ coins: window.__taberna.coins, xp: window.__taberna.cleanXp, litter: window.__taberna.litter.length }));
+      assert.ok(after.coins > before.coins, 'Recoger la jarra no dio monedas');
+      assert.ok(after.xp > before.xp, 'Recoger la jarra no dio limpieza');
+      await shot(C.page, '10c-limpieza-taberna');
     });
     await step('otro jugador entra con el código de 4 letras', async () => {
       await D.page.click('#join-tavern');
@@ -699,7 +835,7 @@ async function main() {
       await C.page.evaluate(() => window.__taberna.app.ui.closeModal());
       await C.page.waitForTimeout(1200);
       const fps = await measureFps(C.page);
-      assert.ok(fps >= 50, `FPS insuficientes: ${fps}`);
+      assert.ok(fps >= 55, `FPS insuficientes: ${fps}`);
       ok('FPS taberna', `${fps} fps`);
     });
     for (const [label, ctx] of [['Nube', A], ['Brasa', C], ['Tilo', D], ['Musgo', E]].filter(([, ctx]) => ctx)) {
@@ -739,6 +875,39 @@ async function main() {
       const after = await M.page.evaluate(() => ({ x: window.__taberna.scene.player.x, y: window.__taberna.scene.player.y }));
       assert.ok(Math.hypot(after.x - before.x, after.y - before.y) > 12);
       await shot(M.page, '17-isla-movil');
+    });
+    await step('limpiar tocando el móvil funciona', async () => {
+      const before = await M.page.evaluate(() => ({ coins: window.__taberna.coins, xp: window.__taberna.cleanXp, litter: window.__taberna.litter.length }));
+      const spot = await M.page.evaluate(() => {
+        const sc = window.__taberna.scene;
+        const item = window.__taberna.spawnLitter('leaf-pile', sc.player.x + 14, sc.player.y);
+        if (!item) return null;
+        return { ...sc.worldToScreen(item.x, item.y - 2), id: item.id };
+      });
+      assert.ok(spot, 'No pude colocar hojas para la prueba táctil');
+      await M.page.waitForTimeout(280);
+      await M.page.touchscreen.tap(Math.round(spot.x * 390), Math.round(spot.y * 844));
+      await M.page.waitForTimeout(650);
+      const after = await M.page.evaluate((id) => ({
+        coins: window.__taberna.coins,
+        xp: window.__taberna.cleanXp,
+        litter: window.__taberna.litter.length,
+        stillThere: window.__taberna.litter.some((l) => l.id === id),
+      }), spot.id);
+      assert.ok(after.coins > before.coins, 'El toque no dio monedas');
+      assert.ok(after.xp > before.xp, 'El toque no dio limpieza');
+      assert.equal(after.stillThere, false, 'La hoja tocada no desapareció');
+      await shot(M.page, '17b-limpieza-movil');
+    });
+    await step('el personaje móvil no atraviesa los árboles', async () => {
+      await M.page.evaluate(() => window.__taberna.teleport(222, 205));
+      await M.page.waitForTimeout(200);
+      const target = await M.page.evaluate(() => window.__taberna.scene.worldToScreen(222, 150));
+      await M.page.touchscreen.tap(Math.round(target.x * 390), Math.round(target.y * 844));
+      await M.page.waitForTimeout(1500);
+      const p = await M.page.evaluate(() => ({ x: window.__taberna.scene.player.x, y: window.__taberna.scene.player.y }));
+      assert.ok(p.y > 183, `El personaje móvil atravesó el árbol (y=${p.y})`);
+      await shot(M.page, '17c-colisiones-movil');
     });
     await step('la taberna móvil carga a zoom interior y sin errores', async () => {
       await M.page.click('#menu-btn');
@@ -783,7 +952,7 @@ async function main() {
       }
       await M.page.waitForTimeout(400);
       const fps = await measureFps(M.page);
-      assert.ok(fps >= 50, `FPS móviles insuficientes: ${fps}`);
+      assert.ok(fps >= 55, `FPS móviles insuficientes: ${fps}`);
       ok('FPS móvil', `${fps} fps`);
     });
     await step('el multijugador también funciona en el móvil', async () => {
@@ -831,7 +1000,7 @@ async function main() {
         }
         await M.page.waitForFunction(() => window.__taberna.app.minigames.board?.state?.phase === 'finished', null, { timeout: 8000 });
         const fps = await measureFps(M.page);
-        assert.ok(fps >= 50, `FPS móvil en mesa insuficientes: ${fps}`);
+        assert.ok(fps >= 55, `FPS móvil en mesa insuficientes: ${fps}`);
         ok('FPS mesa móvil', `${fps} fps`);
         await shot(M.page, '20b-conecta4-movil');
         await M.page.locator('#minigame-layer [data-leave]').click();

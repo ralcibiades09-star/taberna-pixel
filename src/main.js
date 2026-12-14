@@ -516,6 +516,9 @@ class App {
       get zone() { return this.app.scene?.key; },
       get coins() { return Save.data.coins; },
       get petLevel() { return Save.petLevel(); },
+      get cleanLevel() { return Save.cleanLevel(); },
+      get cleanXp() { return Save.cleanXp(); },
+      get litter() { return this.app.scene?.litterSystem?.items?.filter((l) => !l.dead) || []; },
       get profile() { return Save.data.profile; },
       get roomCode() { return this.app.net?.roomCode; },
       get youId() { return this.app.net?.youId; },
@@ -535,6 +538,11 @@ class App {
       openInventory: () => this.ui.openInventory(this.scene),
       invite: (id, game) => this.invitePlayer(id, game),
       teleport: (x, y) => { if (this.scene) { this.scene.player.x = x; this.scene.player.y = y; this.scene.snapCamera(); } },
+      spawnLitter: (type, x, y) => this.scene?.litterSystem?.spawn(type, x, y) || null,
+      cleanLitter: (id) => {
+        const item = this.scene?.litterSystem?.items?.find((l) => l.id === id);
+        return item ? this.scene.collectLitter(item) : false;
+      },
       joinBoard: (game, bet = 0) => this.joinBoard(game, bet),
       boardStart: () => this.net.boardStart(),
       c4Drop: (col) => this.net.c4Drop(col),

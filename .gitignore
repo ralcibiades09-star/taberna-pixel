@@ -1,6 +1,7 @@
 node_modules/
 dist/
 public/assets/raw/
+.asset-cache/
 .DS_Store
 *.log
 .env

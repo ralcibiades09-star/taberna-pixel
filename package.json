@@ -7,8 +7,9 @@
   "scripts": {
     "dev": "node server.js --dev",
     "build:assets": "node scripts/build-assets.mjs",
+    "build:hd": "node scripts/build-hd-assets.mjs",
     "assets:inspect": "node scripts/build-assets.mjs --keep-raw",
-    "build": "npm run build:assets && vite build",
+    "build": "npm run build:assets && npm run build:hd && vite build",
     "start": "node server.js",
     "verify": "node scripts/verify.mjs"
   },

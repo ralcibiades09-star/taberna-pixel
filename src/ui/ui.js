@@ -35,7 +35,7 @@ export class UI {
       'joystick', 'joystick-knob', 'key-hint', 'chat-bar', 'chat-log', 'chat-input', 'chat-form', 'chat-close',
       'toast-layer', 'invite-layer', 'modal-layer', 'minigame-layer', 'zone-banner', 'zone-banner-kicker',
       'zone-banner-title', 'zone-banner-sub', 'room-banner', 'game-canvas',
-      'missions-btn', 'missions-count', 'missions-link', 'sound-btn', 'emote-bar', 'cycle-chip',
+      'missions-btn', 'missions-count', 'missions-link', 'sound-btn', 'emote-bar', 'cycle-chip', 'clean-chip',
     ];
     for (const id of ids) this.el[id] = document.getElementById(id);
     this.el.zoneBannerTimer = null;
@@ -389,6 +389,14 @@ export class UI {
     if (this.el['missions-btn']) {
       this.el['missions-btn'].title = claimable > 0 ? `${claimable} misiones listas para reclamar` : 'Misiones diarias';
       this.el['missions-btn'].classList.toggle('has-reward', claimable > 0);
+    }
+    const cleanChip = this.el['clean-chip'];
+    if (cleanChip) {
+      const lvl = Save.cleanLevel();
+      const text = `🧹 Nv. ${lvl}`;
+      if (cleanChip.textContent !== text) cleanChip.textContent = text;
+      cleanChip.dataset.level = String(lvl);
+      cleanChip.title = `Limpieza nivel ${lvl} · ${Math.round(Save.cleanProgress() * 100)}% para el siguiente`;
     }
     this.syncSound();
   }

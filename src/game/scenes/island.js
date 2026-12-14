@@ -2,11 +2,12 @@ import { BaseScene } from '../base-scene.js';
 import { Save } from '../../core/save.js';
 import { sfx } from '../../core/audio.js';
 import { clamp, dist, hashInt, rand, seeded } from '../../core/utils.js';
-import { buildIslandLand, buildRoomGround, buildWater, drawWallPanels, drawBeams, makeCanvas } from '../terrain.js';
+import { buildRoomGround, drawWallPanels, drawBeams, makeCanvas } from '../terrain.js';
 import { drawCharacter, drawSprite, drawPet, drawCritter, nameTag, pixelShadow, animFrame, speechBubble, drawGlow } from '../sprites.js';
 import { Particles } from '../particles.js';
+import { TILE_UNITS, TILE_SIZE, TEX_SCALE } from '../../shared/constants.js';
 
-const T = 16;
+const T = TILE_UNITS;
 const IW = 736;
 const IH = 544;
 
@@ -32,7 +33,7 @@ const GARDEN = {
 
 export class HomeScene extends BaseScene {
   constructor(app) {
-    super(app, { key: 'island', w: IW, h: IH, speed: 68, spawn: { x: 368, y: 284 }, zoom: 3 });
+    super(app, { key: 'island', w: IW, h: IH, speed: 68, spawn: { x: 368, y: 284 }, zoom: 3.5 });
     this.area = 'island';
     this.showPlayerName = false;
     this.mobileZoom = 2;
@@ -76,14 +77,17 @@ export class HomeScene extends BaseScene {
     this.chickens = [];
     this.placed = [];
     this.glowSpots = [];
+    this.litterSystem = null;
     if (area === 'island') {
       this.w = IW;
       this.h = IH;
-      this.waterFrames = buildWater(this.assets, IW, IH);
+      this.ground = null;
+      this.waterFrames = null;
       this.buildIsland();
       this.player.x = spawn?.x ?? 368;
       this.player.y = spawn?.y ?? 284;
       this.player.dir = 'up';
+      this.zoomDesktop = 3.5;
       this.mobileZoom = 2;
       this.app.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.app.profileName()}` });
     } else {
@@ -94,6 +98,7 @@ export class HomeScene extends BaseScene {
       this.player.x = spawn?.x ?? 240;
       this.player.y = spawn?.y ?? 260;
       this.player.dir = 'up';
+      this.zoomDesktop = 3;
       this.mobileZoom = 3;
       this.app.ui.setZone({ kicker: 'Mi Mundito · Cabaña', name: 'Tu cabaña', sub: 'Un rincón cálido y pequeño' });
     }
@@ -106,6 +111,13 @@ export class HomeScene extends BaseScene {
     if (area === 'island') {
       this.rebuildCritterInteractions();
       this.rebuildPlotInteractions();
+      this.setupLitter({
+        max: 9,
+        initial: 3,
+        minEvery: 5,
+        maxEvery: 9.5,
+        types: [['leaf-pile', 5], ['branch', 3], ['coin', 1], ['lost-item', 1]],
+      });
     } else {
       this.refreshInteractables();
     }
@@ -139,15 +151,20 @@ export class HomeScene extends BaseScene {
     const tw = Math.ceil(IW / T);
     const th = Math.ceil(IH / T);
     this.walkable = new Uint8Array(tw * th);
+    this.landMask = new Uint8Array(tw * th);
+    this.pathMask = new Uint8Array(tw * th);
     for (let ty = 0; ty < th; ty++) {
       for (let tx = 0; tx < tw; tx++) {
-        if (this.land(tx, ty)) this.walkable[ty * tw + tx] = 1;
+        const i = ty * tw + tx;
+        if (this.land(tx, ty)) {
+          this.landMask[i] = 1;
+          this.walkable[i] = 1;
+          if (this.isPath(tx, ty)) this.pathMask[i] = 1;
+        }
       }
     }
-    this.ground = buildIslandLand(this.assets, IW, IH, (tx, ty) => this.land(tx, ty), (tx, ty) => {
-      if (this.isPath(tx, ty) === true) return 'path';
-      return null;
-    });
+    this._islandTw = tw;
+    this._islandTh = th;
 
     this.addIslandDecor();
     this.addIslandObjects();
@@ -161,7 +178,7 @@ export class HomeScene extends BaseScene {
       const x = 40 + rnd() * (IW - 80);
       const y = 60 + rnd() * (IH - 100);
       if (!this.pointOnLand(x, y)) continue;
-      if (this.isPath(Math.floor(x / 16), Math.floor(y / 16))) continue;
+      if (this.isPath(Math.floor(x / T), Math.floor(y / T))) continue;
       if (x > GARDEN.left - 10 && x < GARDEN.right + 10 && y > GARDEN.top - 10 && y < GARDEN.bottom + 30) continue;
       if (x > 300 && x < 450 && y > 170 && y < 250) continue;
       const kind = ['pebble', 'leaf-sprig', 'berry', 'pink-flower', 'daisy', 'mushroom-red'][Math.floor(rnd() * 6)];
@@ -171,13 +188,118 @@ export class HomeScene extends BaseScene {
   }
 
   pointOnLand(x, y) {
-    return this.isWalkableTile(Math.floor(x / 16), Math.floor(y / 16));
+    return this.isWalkableTile(Math.floor(x / T), Math.floor(y / T));
+  }
+
+  landAt(tx, ty) {
+    if (tx < 0 || ty < 0 || tx >= this._islandTw || ty >= this._islandTh) return false;
+    return this.landMask[ty * this._islandTw + tx] !== 0;
+  }
+
+  pathAt(tx, ty) {
+    if (tx < 0 || ty < 0 || tx >= this._islandTw || ty >= this._islandTh) return false;
+    return this.pathMask[ty * this._islandTw + tx] !== 0;
+  }
+
+  litterAllowedAt(x, y) {
+    if (this.area !== 'island') return false;
+    if (!this.pointOnLand(x, y)) return false;
+    // deja libre el huerto y la entrada de la cabaña
+    if (x > GARDEN.left - 8 && x < GARDEN.right + 8 && y > GARDEN.top - 12 && y < GARDEN.bottom + 30) return false;
+    if (x > 330 && x < 406 && y > 190 && y < 238) return false;
+    return true;
+  }
+
+  /** Agua + césped + caminos dibujados con texturas de 64 px, sólo en la
+   *  ventana visible para mantener 60 FPS y un uso de memoria contenido. */
+  drawTerrain(ctx) {
+    if (this.area !== 'island') {
+      if (this.ground) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(this.ground, 0, 0, this.w, this.h);
+      }
+      return;
+    }
+    const water = this.assets.img('tiles/water.png');
+    const grass = this.assets.img('tiles/grass.png');
+    const path0 = this.assets.img('tiles/path-0.png');
+    const path1 = this.assets.img('tiles/path-1.png');
+    const soil = this.assets.img('tiles/soil.png');
+    const tw = Math.ceil(this.w / T);
+    const th = Math.ceil(this.h / T);
+    const tx0 = Math.max(0, Math.floor(this.camera.x / T) - 1);
+    const ty0 = Math.max(0, Math.floor(this.camera.y / T) - 1);
+    const tx1 = Math.min(tw - 1, Math.ceil((this.camera.x + this.view.w) / T) + 1);
+    const ty1 = Math.min(th - 1, Math.ceil((this.camera.y + this.view.h) / T) + 1);
+    ctx.imageSmoothingEnabled = false;
+    // agua animada
+    if (water) {
+      const frame = Math.floor(this.time / 0.5) % 4;
+      const sx = frame * TILE_SIZE;
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          // el agua sólo se ve en la costa: no la dibujes bajo tierra firme
+          if (this.landAt(tx, ty) && this.landAt(tx - 1, ty) && this.landAt(tx + 1, ty) && this.landAt(tx, ty - 1) && this.landAt(tx, ty + 1)) continue;
+          ctx.drawImage(water, sx, 0, TILE_SIZE, TILE_SIZE, tx * T, ty * T, T, T);
+        }
+      }
+    }
+    // tierra con auto-tile de 3×3
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        if (!this.landAt(tx, ty)) continue;
+        if (grass) {
+          const n = this.landAt(tx, ty - 1);
+          const s = this.landAt(tx, ty + 1);
+          const e = this.landAt(tx + 1, ty);
+          const wst = this.landAt(tx - 1, ty);
+          if (n && s && e && wst) {
+            // Variantes espejadas para romper la repetición del tile interior.
+            const variants = this.grassTileVariants();
+            const idx = Math.abs((tx * 73856093) ^ (ty * 19349663)) % variants.length;
+            ctx.drawImage(variants[idx], tx * T, ty * T, T, T);
+          } else {
+            const col = !wst ? 0 : !e ? 2 : 1;
+            const row = !n ? 0 : !s ? 2 : 1;
+            ctx.drawImage(grass, col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE, tx * T, ty * T, T, T);
+          }
+        }
+        if (this.pathAt(tx, ty)) {
+          const img = ((tx + ty) % 2 === 0) ? path0 : path1;
+          if (img) ctx.drawImage(img, 0, 0, TILE_SIZE, TILE_SIZE, tx * T, ty * T, T, T);
+        } else if (this.isSoil?.(tx, ty) && soil) {
+          ctx.drawImage(soil, 0, 0, TILE_SIZE, TILE_SIZE, tx * T, ty * T, T, T);
+        }
+      }
+    }
+  }
+
+  grassTileVariants() {
+    if (this._grassTiles) return this._grassTiles;
+    const grass = this.assets.img('tiles/grass.png');
+    if (!grass) return (this._grassTiles = []);
+    const variants = [];
+    for (let i = 0; i < 4; i++) {
+      const { canvas, ctx } = makeCanvas(TILE_SIZE, TILE_SIZE);
+      ctx.save();
+      ctx.translate(i & 1 ? TILE_SIZE : 0, i & 2 ? TILE_SIZE : 0);
+      ctx.scale(i & 1 ? -1 : 1, i & 2 ? -1 : 1);
+      ctx.drawImage(grass, TILE_SIZE, TILE_SIZE, TILE_SIZE, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE);
+      ctx.restore();
+      variants.push(canvas);
+    }
+    this._grassTiles = variants;
+    return variants;
   }
 
   addIslandDecor() {
     const deco = (sprite, x, y, scale = 1, alpha = 1) => {
       const sway = /flower|daisy|sunflower|rose/.test(sprite);
       this.mapDecor.push({ sprite, x, y, scale, alpha, sortY: y, sway, swayAmp: 0.9 });
+      // arbustos, rocas y troncos también son sólidos
+      if (/bush|rock|stone-pile|log-pile|mushroom-cluster/.test(sprite)) {
+        this.solids.push({ x: x - 9, y: y - 6, w: 18, h: 6, decor: true });
+      }
     };
     // flores, setos y piedras
     const rnd = seeded(441);
@@ -186,7 +308,7 @@ export class HomeScene extends BaseScene {
       const x = 80 + rnd() * (IW - 160);
       const y = 80 + rnd() * (IH - 160);
       if (!this.pointOnLand(x, y)) continue;
-      if (this.isPath(Math.floor(x / 16), Math.floor(y / 16))) continue;
+      if (this.isPath(Math.floor(x / T), Math.floor(y / T))) continue;
       if (x > GARDEN.left - 10 && x < GARDEN.right + 10 && y > GARDEN.top - 10 && y < GARDEN.bottom + 30) continue;
       if (x > 304 && x < 432 && y > 100 && y < 220) continue;
       deco(`objects/biome/${flowers[Math.floor(rnd() * flowers.length)]}.png`, x, y, 1, 0.95);
@@ -214,7 +336,7 @@ export class HomeScene extends BaseScene {
       const x = 48 + grnd() * (IW - 96);
       const y = 62 + grnd() * (IH - 110);
       if (!this.pointOnLand(x, y)) continue;
-      if (this.isPath(Math.floor(x / 16), Math.floor(y / 16))) continue;
+      if (this.isPath(Math.floor(x / T), Math.floor(y / T))) continue;
       if (x > GARDEN.left - 16 && x < GARDEN.right + 16 && y > GARDEN.top - 16 && y < GARDEN.bottom + 34) continue;
       if (x > 300 && x < 450 && y > 140 && y < 260) continue;
       const variant = Math.floor(grnd() * 8);
@@ -618,7 +740,9 @@ export class HomeScene extends BaseScene {
     if (img) {
       const ready = prog >= 1;
       const bob = ready ? Math.sin(this.time * 3 + slot) : 0;
-      ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y + 4 - img.height + bob));
+      const iw = img.width / TEX_SCALE;
+      const ih = img.height / TEX_SCALE;
+      ctx.drawImage(img, Math.round(x - iw / 2), Math.round(y + 4 - ih + bob), iw, ih);
       if (ready) {
         this.app.ui?._sparkle?.(x, y - 16);
       }
@@ -717,7 +841,7 @@ export class HomeScene extends BaseScene {
     const foot = { x: wx - w / 2, y: wy - h, w, h };
     if (foot.x < 4 || foot.y < 4 || foot.x + foot.w > this.w - 4 || foot.y + foot.h > this.h - 6) return false;
     for (const p of [[foot.x, foot.y], [foot.x + foot.w, foot.y], [foot.x, foot.y + foot.h], [foot.x + foot.w, foot.y + foot.h]]) {
-      if (!this.isWalkableTile(Math.floor(p[0] / 16), Math.floor(p[1] / 16))) return false;
+      if (!this.isWalkableTile(Math.floor(p[0] / T), Math.floor(p[1] / T))) return false;
     }
     for (const s of this.solids) {
       if (s.disabled) continue;
@@ -959,8 +1083,8 @@ export class HomeScene extends BaseScene {
     for (let i = 0; i < 150; i++) {
       const x = 8 + rnd() * (IW - 16);
       const y = 8 + rnd() * (IH - 16);
-      const tx = Math.floor(x / 16);
-      const ty = Math.floor(y / 16);
+      const tx = Math.floor(x / T);
+      const ty = Math.floor(y / T);
       if (this.isWalkableTile(tx, ty)) continue;
       this.waterGlints.push({
         x, y, phase: rnd() * Math.PI * 2, speed: 0.8 + rnd() * 1.8,
@@ -989,8 +1113,8 @@ export class HomeScene extends BaseScene {
         const d = Math.hypot(dx, dy);
         if (d < 2) { ch.moving = false; ch.wait = rand(1.4, 4.5); }
         else {
-          ch.x += (dx / d) * 16 * dt;
-          ch.y += (dy / d) * 16 * dt;
+          this.tryMove(ch, (dx / d) * 16 * dt, (dy / d) * 16 * dt, 2.8);
+          if (ch.blocked) ch.wait = rand(0.6, 1.6);
           ch.animT += dt;
           ch.dir = dx > 0 ? 'right' : 'left';
         }
@@ -1090,7 +1214,12 @@ export class HomeScene extends BaseScene {
     if (this.area === 'island') {
       // destellos de agua animada alrededor de la isla
       const night = this.cycle?.night || 0;
+      const cam = this.camera;
+      const vw = this.view.w;
+      const vh = this.view.h;
+      const visible = (x, y) => x > cam.x - 16 && x < cam.x + vw + 16 && y > cam.y - 16 && y < cam.y + vh + 16;
       for (const g of this.waterGlints) {
+        if (!visible(g.x, g.y)) continue;
         const tw = Math.sin(this.time * g.speed + g.phase);
         if (tw < 0.45) continue;
         const a = (tw - 0.45) / 0.55;
@@ -1111,6 +1240,7 @@ export class HomeScene extends BaseScene {
       }
       // luciérnagas
       for (const f of this.fireflies) {
+        if (!visible(f.x, f.y)) continue;
         const a = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.time * f.speed * 2 + f.phase))) * (0.45 + 0.55 * (this.cycle?.night || 0.5));
         const x = Math.round(f.x + Math.sin(this.time * f.speed + f.phase) * 8);
         const y = Math.round(f.y + Math.cos(this.time * f.speed * 0.7 + f.phase) * 5);

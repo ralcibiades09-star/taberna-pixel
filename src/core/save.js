@@ -50,6 +50,10 @@ export const MISSION_POOL = [
     id: 'greet', name: 'Buenos vecinos', desc: 'Saluda a un animalito del bosque.',
     goal: 1, reward: 20, icon: 'critters/portrait-fox.png', tag: 'Isla',
   },
+  {
+    id: 'clean', name: 'Barrido del día', desc: 'Limpia 4 hojas, jarras o manchas.',
+    goal: 4, reward: 35, icon: 'objects/biome/leaf-sprig.png', tag: 'Limpieza',
+  },
 ];
 
 const MISSION_BY_ID = new Map(MISSION_POOL.map((m) => [m.id, m]));
@@ -79,12 +83,13 @@ function freshData() {
     profile: null,
     coins: 90,
     pet: { xp: 0, level: 1, lastPetAt: 0, lastFeedAt: 0 },
+    clean: { xp: 0, level: 1, total: 0 },
     upgrades: { garden: 0, forage: 0, boots: 0, lucky: 0, room: 0, chest: 0 },
     inventory: { ...STARTER_INVENTORY },
     placed: { island: [], cabin: [] },
     plots: null,
     chestReadyAt: 0,
-    stats: { harvests: 0, races: 0, duels: 0, wins: 0, petLevels: 0 },
+    stats: { harvests: 0, races: 0, duels: 0, wins: 0, petLevels: 0, litter: 0 },
     missions: freshMissions(),
     lastRoom: null,
     muted: false,
@@ -100,6 +105,7 @@ function migrate(raw) {
     ...base,
     ...raw,
     pet: { ...base.pet, ...(raw.pet || {}) },
+    clean: { ...base.clean, ...(raw.clean || {}) },
     upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
     inventory: { ...base.inventory, ...(raw.inventory || {}) },
     placed: {
@@ -232,6 +238,38 @@ class SaveStore {
 
   petSpeedBonus() {
     return 1 + Math.min(0.22, (this.data.pet.level - 1) * 0.018);
+  }
+
+  /* Limpieza -------------------------------------------------------- */
+  cleanLevel() {
+    return this.data.clean?.level || 1;
+  }
+
+  cleanXp() {
+    return this.data.clean?.xp || 0;
+  }
+
+  cleanXpNeeded(level = this.cleanLevel()) {
+    return 26 + (level - 1) * 18;
+  }
+
+  cleanProgress() {
+    return clamp(this.cleanXp() / this.cleanXpNeeded(), 0, 1);
+  }
+
+  addCleanXp(amount) {
+    const gained = Math.max(1, Math.round(amount * (1 + 0.06 * (this.cleanLevel() - 1))));
+    const clean = this.data.clean || (this.data.clean = { xp: 0, level: 1, total: 0 });
+    clean.xp = (clean.xp || 0) + gained;
+    clean.total = (clean.total || 0) + gained;
+    let levelUps = 0;
+    while (clean.level < 20 && clean.xp >= this.cleanXpNeeded(clean.level)) {
+      clean.xp -= this.cleanXpNeeded(clean.level);
+      clean.level++;
+      levelUps++;
+    }
+    this.persist();
+    return { gained, levelUps, level: clean.level };
   }
 
   /* Mejoras --------------------------------------------------------- */

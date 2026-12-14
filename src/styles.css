@@ -1614,6 +1614,9 @@ button, .btn, .tab, .link-btn, .choice-tab, .stat-chip, .action-btn { -webkit-ta
 .cycle-chip[data-phase="atardecer"] { color: #ffbd73; border-color: #a86126; }
 .cycle-chip[data-phase="noche"] { color: #cfd9ff; border-color: #4d568f; text-shadow: 0 0 8px rgba(150, 180, 255, 0.35); }
 .cycle-chip[data-phase="amanecer"] { color: #ffd8a8; border-color: #9c6a33; }
+.clean-chip { color: #bfe0a0; border-color: #5f7d45; margin-left: 4px; }
+.clean-chip[data-level="5"], .clean-chip[data-level="6"], .clean-chip[data-level="7"],
+.clean-chip[data-level="8"], .clean-chip[data-level="9"] { color: #d9f0b5; border-color: #7ba456; }
 .room-plaque, .stat-chip, .icon-btn, .room-banner, .zone-banner {
   background: var(--wood-texture);
   border: 2px solid #c69a45;
@@ -1968,6 +1971,7 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
   .creator-choices { box-shadow: inset 0 0 0 2px #140b07, 5px 6px 0 rgba(0, 0, 0, 0.55); }
   .zone-plaque { min-width: 0; border-left-width: 3px; }
   .cycle-chip { font-size: 12px; min-height: 16px; margin-top: 2px; padding: 0 4px; }
+  .clean-chip { margin-left: 2px; font-size: 11px; }
   .missions-btn, .sound-btn { width: 32px; height: 32px; }
   .quest-icon, .sound-icon { font-size: 16px; }
   .emote-bar { right: 8px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px); gap: 4px; padding: 4px 5px; }

@@ -1,4 +1,5 @@
 import { clamp, dist } from '../core/utils.js';
+import { TEX_SCALE } from '../shared/constants.js';
 
 export function animFrame(t, fps = 8) {
   return Math.floor(t * fps) % 4;
@@ -55,10 +56,13 @@ export function drawCharacter(ctx, assets, def, x, y, direction = 'down', frame 
   if (!img) return;
   const row = def.walk[direction] ?? def.walk.down ?? 0;
   const col = opts.moving ? frame % 4 : (opts.idleFrame ?? 0) % 4;
+  const tex = def.texScale ?? TEX_SCALE;
   const fw = def.frameW;
   const fh = def.frameH;
-  const sx = col * fw;
-  const sy = row * fh;
+  const sx = col * fw * tex;
+  const sy = row * fh * tex;
+  const sw = fw * tex;
+  const sh = fh * tex;
   const feet = def.feet ?? fh - 2;
   const bob = opts.bob ?? 0;
   const scale = opts.scale ?? 1;
@@ -67,7 +71,7 @@ export function drawCharacter(ctx, assets, def, x, y, direction = 'down', frame 
   pixelShadow(ctx, x, y, (opts.shadowW ?? 18) * scale, opts.shadowAlpha ?? 0.24);
   ctx.save();
   if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
-  ctx.drawImage(img, sx, sy, fw, fh, dx, dy, fw * scale, fh * scale);
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, fw * scale, fh * scale);
   ctx.restore();
 }
 
@@ -76,10 +80,11 @@ export function drawPet(ctx, assets, def, x, y, direction = 'down', frame = 0, o
   if (!img) return;
   const row = def.rowsMap?.[direction] ?? 0;
   const col = opts.moving ? (frame % 4) : (4 + (frame % 4));
+  const tex = def.texScale ?? TEX_SCALE;
   const fw = def.frameW;
   const fh = def.frameH;
-  const sx = col * fw;
-  const sy = row * fh;
+  const sx = col * fw * tex;
+  const sy = row * fh * tex;
   const feet = def.feet ?? fh - 2;
   const scale = def.scale ?? 1;
   const bob = opts.bob ?? 0;
@@ -94,9 +99,9 @@ export function drawPet(ctx, assets, def, x, y, direction = 'down', frame = 0, o
   if (opts.flip) {
     ctx.translate(Math.round(x), 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, sx, sy, fw, fh, Math.round(-dw / 2), dy, dw, dh);
+    ctx.drawImage(img, sx, sy, fw * tex, fh * tex, Math.round(-dw / 2), dy, dw, dh);
   } else {
-    ctx.drawImage(img, sx, sy, fw, fh, dx, dy, dw, dh);
+    ctx.drawImage(img, sx, sy, fw * tex, fh * tex, dx, dy, dw, dh);
   }
   ctx.restore();
 }
@@ -104,16 +109,18 @@ export function drawPet(ctx, assets, def, x, y, direction = 'down', frame = 0, o
 export function drawCritter(ctx, assets, def, x, y, opts = {}) {
   const img = assets.img(def.sprite);
   if (!img) return;
-  const scale = (def.scale ?? 1) * (opts.scale ?? 1);
+  const tex = def.texScale ?? TEX_SCALE;
+  const w = (img.width / tex) * (def.scale ?? 1) * (opts.scale ?? 1);
+  const h = (img.height / tex) * (def.scale ?? 1) * (opts.scale ?? 1);
   const bob = opts.bob ?? 0;
-  pixelShadow(ctx, x, y, Math.max(10, img.width * scale * 0.7), 0.18);
+  pixelShadow(ctx, x, y, Math.max(10, w * 0.7), 0.18);
   ctx.save();
   if (opts.flip) {
     ctx.translate(Math.round(x), 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, Math.round(-img.width * scale / 2), Math.round(y - img.height * scale + bob), img.width * scale, img.height * scale);
+    ctx.drawImage(img, Math.round(-w / 2), Math.round(y - h + bob), w, h);
   } else {
-    ctx.drawImage(img, Math.round(x - img.width * scale / 2), Math.round(y - img.height * scale + bob), img.width * scale, img.height * scale);
+    ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + bob), w, h);
   }
   ctx.restore();
 }
@@ -121,8 +128,9 @@ export function drawCritter(ctx, assets, def, x, y, opts = {}) {
 export function drawSprite(ctx, img, x, y, opts = {}) {
   if (!img) return;
   const scale = opts.scale ?? 1;
-  const w = img.width * scale;
-  const h = img.height * scale;
+  const tex = opts.texScale ?? TEX_SCALE;
+  const w = (img.width / tex) * scale;
+  const h = (img.height / tex) * scale;
   const dx = Math.round(x - w / 2);
   const dy = Math.round(opts.centerY ? y - h / 2 : y - h);
   if (opts.shadow) pixelShadow(ctx, x, y, opts.shadowW ?? w * 0.7, opts.shadowAlpha ?? 0.22);

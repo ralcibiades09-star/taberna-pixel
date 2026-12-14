@@ -1,5 +1,14 @@
 export const MAX_PLAYERS = 8;
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/**
+ * Escala de arte del mundo.
+ * Cada tile se dibuja con una textura de TILE_SIZE píxeles y ocupa
+ * TILE_UNITS unidades de mundo (la misma cuadrícula lógica de siempre).
+ */
+export const TILE_SIZE = 64;
+export const TEX_SCALE = 4;
+export const TILE_UNITS = TILE_SIZE / TEX_SCALE; // 16 unidades de mundo
 export const TAVERN = {
   w: 640,
   h: 384,

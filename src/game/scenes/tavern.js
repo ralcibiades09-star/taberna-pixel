@@ -3,9 +3,10 @@ import { Save } from '../../core/save.js';
 import { sfx } from '../../core/audio.js';
 import { clamp, dist, lerp, rand } from '../../core/utils.js';
 import { buildRoomGround, drawWallPanels, drawBeams, makeCanvas } from '../terrain.js';
+import { TILE_UNITS } from '../../shared/constants.js';
 import { drawCharacter, drawPet, animFrame, nameTag, speechBubble, pixelShadow, drawSprite, drawGlow, drawCrown } from '../sprites.js';
 
-const T = 16;
+const T = TILE_UNITS;
 const W = 640;
 const H = 384;
 
@@ -100,6 +101,7 @@ export class TavernScene extends BaseScene {
     // Plantas
     for (const [x, y] of [[36, 366], [604, 340], [372, 74], [116, 74]]) {
       this.objects.push({ sprite: 'objects/furniture/furn-plant-leaf.png', x, y, sortY: y, shadowW: 10 });
+      if (y > 300) this.solids.push({ x: x - 6, y: y - 6, w: 12, h: 6 });
     }
 
     // Decoración nueva: caldero, pociones, cristales, libreros, alfombras y antorchas.
@@ -224,6 +226,20 @@ export class TavernScene extends BaseScene {
       },
     ];
     this.buildPetSpawn();
+    this.setupLitter({
+      max: 6,
+      initial: 2,
+      minEvery: 6,
+      maxEvery: 11,
+      types: [['jar', 4], ['stain', 3], ['coin', 1], ['lost-item', 1]],
+    });
+  }
+
+  litterAllowedAt(x, y) {
+    if (x < 30 || x > this.w - 30 || y < 78 || y > this.h - 40) return false;
+    // la trastienda de la barra no es accesible
+    if (x > 344 && x < 532 && y < 176) return false;
+    return !this.collidesAt(x, y, 5);
   }
 
   addTable(x, y, cards) {

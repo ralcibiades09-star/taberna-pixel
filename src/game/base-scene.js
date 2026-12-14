@@ -1,9 +1,14 @@
-import { clamp, dist, lerp, rand, seeded } from '../core/utils.js';
+import { clamp, dist, lerp, rand, randInt, seeded } from '../core/utils.js';
 import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
 import { AmbientCycle, starField } from '../core/daycycle.js';
 import { Particles } from './particles.js';
 import { animFrame, drawCharacter, drawPet, drawCritter, nameTag, speechBubble, pixelShadow, drawEmote } from './sprites.js';
+import { LitterSystem, litterSprite } from './litter.js';
+import { TILE_UNITS, TEX_SCALE } from '../shared/constants.js';
+
+export const PLAYER_RADIUS = 5.6;
+export const PET_RADIUS = 3.6;
 
 export class BaseScene {
   constructor(app, opts = {}) {
@@ -12,14 +17,14 @@ export class BaseScene {
     this.w = opts.w || 640;
     this.h = opts.h || 480;
     this.baseSpeed = opts.speed || 64;
-    this.zoomDesktop = opts.zoom ?? 3;
+    this.zoomDesktop = opts.zoom ?? 4;
     this.objects = [];
     this.solids = [];
     this.interactables = [];
     this.decor = [];
     this.particles = new Particles();
     this.camera = { x: 0, y: 0 };
-    this.view = { w: 480, h: 270, cssW: 1440, cssH: 900, zoom: 3, dpr: 1 };
+    this.view = { w: 480, h: 270, cssW: 1440, cssH: 900, zoom: 4, dpr: 1 };
     this.player = {
       x: opts.spawn?.x ?? this.w / 2,
       y: opts.spawn?.y ?? this.h / 2,
@@ -36,6 +41,8 @@ export class BaseScene {
     this.mapDecor = [];
     this.snow = null;
     this.emotes = new Map();
+    this.litterSystem = null;
+    this.sweep = null;
     this.cycle = new AmbientCycle({ period: 180, start: 0.33 });
     this.stars = starField(1949, 36);
     this._cycleLabel = '';
@@ -85,42 +92,89 @@ export class BaseScene {
   /* Movimiento y colisiones                                            */
   /* ------------------------------------------------------------------ */
   isWalkableTile(tx, ty) {
-    if (tx < 0 || ty < 0 || tx >= this.w / 16 || ty >= this.h / 16) return false;
-    return this.walkable?.[ty * (this.w / 16) + tx] !== 0;
+    const tw = Math.ceil(this.w / TILE_UNITS);
+    const th = Math.ceil(this.h / TILE_UNITS);
+    if (tx < 0 || ty < 0 || tx >= tw || ty >= th) return false;
+    return this.walkable?.[ty * tw + tx] !== 0;
   }
 
-  isBlockedAt(x, y) {
-    const box = { x: x - 5, y: y - 4, w: 10, h: 7 };
-    for (const p of [[box.x, box.y], [box.x + box.w, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]]) {
-      if (!this.isWalkableTile(Math.floor(p[0] / 16), Math.floor(p[1] / 16))) return true;
+  /** ¿Choca un círculo (x, y, r) con el terreno o algún sólido? */
+  collidesAt(x, y, r = PLAYER_RADIUS) {
+    if (x < r + 1 || y < r + 2 || x > this.w - r - 1 || y > this.h - r - 1) return true;
+    if (!this.isWalkableTile(Math.floor(x / TILE_UNITS), Math.floor(y / TILE_UNITS))) return true;
+    // Muestreo del perímetro: evita colar la cabeza por esquinas de tile.
+    const samples = 10;
+    const rr = r * 0.92;
+    for (let i = 0; i < samples; i++) {
+      const a = (i / samples) * Math.PI * 2;
+      const px = x + Math.cos(a) * rr;
+      const py = y + Math.sin(a) * rr;
+      if (!this.isWalkableTile(Math.floor(px / TILE_UNITS), Math.floor(py / TILE_UNITS))) return true;
     }
     for (const s of this.solids) {
       if (s.disabled) continue;
-      if (box.x < s.x + s.w && box.x + box.w > s.x && box.y < s.y + s.h && box.y + box.h > s.y) return true;
+      const cx = clamp(x, s.x, s.x + s.w);
+      const cy = clamp(y, s.y, s.y + s.h);
+      const dx = x - cx;
+      const dy = y - cy;
+      if (dx * dx + dy * dy < r * r) return true;
     }
     return false;
   }
 
-  tryMove(entity, dx, dy) {
-    const nx = entity.x + dx;
-    if (!this.isBlockedAt(nx, entity.y)) entity.x = nx;
-    else if (Math.abs(dx) > 0.01) entity.blocked = true;
-    const ny = entity.y + dy;
-    if (!this.isBlockedAt(entity.x, ny)) entity.y = ny;
-    else if (Math.abs(dy) > 0.01) entity.blocked = true;
-    entity.x = clamp(entity.x, 10, this.w - 10);
-    entity.y = clamp(entity.y, 16, this.h - 6);
+  isBlockedAt(x, y, r = PLAYER_RADIUS) {
+    return this.collidesAt(x, y, r);
+  }
+
+  /** Movimiento con deslizamiento suave: resuelve X e Y por separado con
+   *  subpasos para no atravesar muebles a velocidad alta. */
+  tryMove(entity, dx, dy, radius) {
+    const r = radius ?? entity.radius ?? PLAYER_RADIUS;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.0001) return;
+    const steps = Math.min(10, Math.max(1, Math.ceil(len / 2.5)));
+    const mx = dx / steps;
+    const my = dy / steps;
+    let blockedX = false;
+    let blockedY = false;
+    for (let i = 0; i < steps; i++) {
+      if (!this.collidesAt(entity.x + mx, entity.y, r)) entity.x += mx;
+      else blockedX = true;
+      if (!this.collidesAt(entity.x, entity.y + my, r)) entity.y += my;
+      else blockedY = true;
+      if (blockedX && blockedY) break;
+    }
+    entity.x = clamp(entity.x, r + 1.5, this.w - r - 1.5);
+    entity.y = clamp(entity.y, r + 2, this.h - r - 1.5);
+    entity.blocked = blockedX || blockedY;
+    if (blockedX) entity.blockedX = true;
+    if (blockedY) entity.blockedY = true;
   }
 
   updateMovement(dt) {
     const p = this.player;
+    p.blocked = false;
+    p.blockedX = false;
+    p.blockedY = false;
     let vx = this.app.input.enabled ? this.app.input.vector.x : 0;
     let vy = this.app.input.enabled ? this.app.input.vector.y : 0;
-    if (vx || vy) p.clickTarget = null;
+    if (vx || vy) { p.clickTarget = null; p.pending = null; }
     if (!vx && !vy && p.clickTarget) {
       const dx = p.clickTarget.x - p.x;
       const dy = p.clickTarget.y - p.y;
       const d = Math.hypot(dx, dy);
+      // Si el destino queda dentro de un sólido, basta con estar cerca.
+      if (p.pending) {
+        const px = typeof p.pending.x === 'function' ? p.pending.x() : p.pending.x;
+        const py = typeof p.pending.y === 'function' ? p.pending.y() : p.pending.y;
+        if (dist(p.x, p.y, px, py) <= (p.pending.radius ?? 30)) {
+          p.clickTarget = null;
+          const pend = p.pending;
+          p.pending = null;
+          this.doAction(pend);
+          return;
+        }
+      }
       if (d < 3) {
         p.clickTarget = null;
         if (p.pending) {
@@ -137,6 +191,13 @@ export class BaseScene {
     if (len > 0.001) {
       const speed = this.baseSpeed * this.speedMult();
       this.tryMove(p, (vx / len) * speed * dt, (vy / len) * speed * dt);
+      if (p.blocked && p.clickTarget) {
+        p.stuckT = (p.stuckT || 0) + dt;
+        if (p.stuckT > 0.45) {
+          p.stuckT = 0;
+          p.clickTarget = null;
+        }
+      } else p.stuckT = 0;
       const wasMoving = p.moving;
       p.moving = true;
       p.animT += dt;
@@ -153,6 +214,32 @@ export class BaseScene {
     }
   }
 
+  /** Arranca la animación de barrido/recogida mirando hacia el objetivo. */
+  startSweep(x, y) {
+    const p = this.player;
+    const dx = x - p.x;
+    const dy = y - p.y;
+    if (Math.abs(dx) > Math.abs(dy)) p.dir = dx > 0 ? 'right' : 'left';
+    else p.dir = dy > 0 ? 'down' : 'up';
+    this.sweep = { x, y, t: 0, dur: 0.62, hit: false };
+    p.moving = false;
+    p.animT = 0;
+  }
+
+  updateSweep(dt) {
+    if (!this.sweep) return;
+    this.sweep.t += dt;
+    const s = this.sweep;
+    if (!s.hit && s.t >= 0.18) {
+      s.hit = true;
+      this.particles.dust(s.x, s.y, '#d8c49a');
+      this.particles.leaves(s.x, s.y - 3, 3);
+      this.particles.sparkle(s.x, s.y - 5, '#f2ce6b', 4);
+      sfx.harvest?.();
+    }
+    if (s.t >= s.dur) this.sweep = null;
+  }
+
   speedMult() {
     return Save.speedMult() * (this.key === 'island' ? 1 : 1.06);
   }
@@ -160,18 +247,32 @@ export class BaseScene {
   updatePet(dt) {
     const p = this.player;
     const pet = this.pet;
+    pet.blocked = false;
     const back = p.dir === 'left' ? 20 : p.dir === 'right' ? -20 : p.dir === 'up' ? 8 : -8;
-    const side = p.dir === 'left' ? 8 : p.dir === 'right' ? -8 : 12;
     const tx = p.x + (p.dir === 'up' || p.dir === 'down' ? (pet.x < p.x ? -18 : 18) : back);
     const ty = p.y + (p.dir === 'down' ? -2 : p.dir === 'up' ? 6 : 2);
     const d = dist(pet.x, pet.y, tx, ty);
+    const beforeX = pet.x;
+    const beforeY = pet.y;
     if (d > 6) {
       const sp = Math.min(180, this.baseSpeed * 1.65) * dt;
-      pet.x = lerp(pet.x, tx, Math.min(1, sp / Math.max(d, 1)));
-      pet.y = lerp(pet.y, ty, Math.min(1, sp / Math.max(d, 1)));
-      pet.moving = d > 10;
+      this.tryMove(pet, ((tx - pet.x) / d) * sp, ((ty - pet.y) / d) * sp, PET_RADIUS);
+      pet.stuck = pet.blocked ? (pet.stuck || 0) + dt : 0;
+      // Si se queda atascado muy lejos, reaparece cerca sin atravesar muebles.
+      if (pet.stuck > 1.4 && d > 46) {
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const nx = p.x + Math.cos(a) * 18;
+          const ny = p.y + Math.sin(a) * 18;
+          if (!this.collidesAt(nx, ny, PET_RADIUS)) { pet.x = nx; pet.y = ny; break; }
+        }
+        pet.stuck = 0;
+      }
+      pet.moving = dist(beforeX, beforeY, pet.x, pet.y) > 0.2;
       pet.animT += dt;
-      pet.dir = Math.abs(tx - pet.x) > Math.abs(ty - pet.y) ? (tx > pet.x ? 'right' : 'left') : (ty > pet.y ? 'down' : 'up');
+      if (pet.moving) {
+        pet.dir = Math.abs(tx - pet.x) > Math.abs(ty - pet.y) ? (tx > pet.x ? 'right' : 'left') : (ty > pet.y ? 'down' : 'up');
+      }
       if (pet.moving && this.time - (this.lastPetStep || 0) > 0.4) {
         this.lastPetStep = this.time;
         this.particles.dust(pet.x, pet.y + 2, '#d6bd88');
@@ -180,8 +281,7 @@ export class BaseScene {
       pet.moving = false;
       pet.animT += dt * 0.4;
       if (p.dir) pet.dir = p.dir;
-      pet.x = lerp(pet.x, tx, Math.min(1, 2 * dt));
-      pet.y = lerp(pet.y, ty, Math.min(1, 2 * dt));
+      this.tryMove(pet, (tx - pet.x) * Math.min(1, 2 * dt), (ty - pet.y) * Math.min(1, 2 * dt), PET_RADIUS);
     }
     pet.bob = pet.moving ? 0 : Math.sin(this.time * 2.2) * 0.6;
   }
@@ -200,7 +300,95 @@ export class BaseScene {
   /* Interacción                                                        */
   /* ------------------------------------------------------------------ */
   getInteractables() {
-    return this.interactables;
+    const system = this.litterSystem;
+    if (!system || !system.items.length) return this.interactables;
+    const extra = [];
+    for (const l of system.items) if (!l.dead) extra.push(l.interact);
+    return extra.length ? this.interactables.concat(extra) : this.interactables;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Limpieza y recogida                                                */
+  /* ------------------------------------------------------------------ */
+  setupLitter(config) {
+    this.litterSystem = new LitterSystem(this, config);
+    this.litterSystem.start();
+    this.refreshInteractables?.();
+    return this.litterSystem;
+  }
+
+  litterAllowedAt() {
+    return true;
+  }
+
+  updateLitter(dt) {
+    this.litterSystem?.update(dt);
+  }
+
+  collectLitter(item) {
+    if (!item || item.dead) return false;
+    const def = item.def;
+    item.dead = true;
+    this.startSweep(item.x, item.y);
+    const coins = randInt(def.coins[0], def.coins[1]) + Math.floor((Save.cleanLevel() - 1) / 2);
+    Save.addCoins(coins);
+    const res = Save.addCleanXp(def.xp);
+    Save.missionProgress('clean');
+    Save.data.stats.litter = (Save.data.stats.litter || 0) + 1;
+    Save.persist();
+    this.particles.dust(item.x, item.y + 1, def.kind === 'jar' ? '#c9b48e' : '#d8c49a');
+    this.particles.leaves(item.x, item.y - 4, def.kind === 'leaf-pile' ? 5 : 2);
+    this.particles.coins(item.x, item.y - 6, 4);
+    this.particles.sparkle(item.x, item.y - 10, '#f2ce6b', 5);
+    this.particles.float(item.x, item.y - 14, `+${coins}`, '#f2ce6b');
+    this.particles.float(item.x, item.y - 31, `+${res.gained} limpieza`, '#a8c48a');
+    sfx.harvest?.();
+    this.app.ui.toast(
+      `${this.cleanVerb(def)}${def.name} · +${coins} monedas y +${res.gained} limpieza.`,
+      'good',
+    );
+    if (res.levelUps > 0) {
+      this.particles.confetti(item.x, item.y - 14, 20);
+      sfx.level?.();
+      this.app.ui.toast(`¡Limpieza nivel ${res.level}! Tus barridos valen más.`, 'good');
+    }
+    this.app.ui.refreshStats();
+    const system = this.litterSystem;
+    if (system) system.items = system.items.filter((l) => !l.dead);
+    this.interaction = null;
+    return true;
+  }
+
+  cleanVerb(def) {
+    if (def.kind === 'stain') return 'Fregaste la ';
+    if (def.kind === 'coin' || def.kind === 'lost-item') return 'Recogiste la ';
+    return 'Limpiaste las ';
+  }
+
+  drawLitter(ctx, l) {
+    const [uw, uh] = l.def.units;
+    const img = litterSprite(l.kind);
+    if (!img) return;
+    const bob = l.def.flat ? 0 : Math.round(Math.sin(this.time * 2.2 + l.seed) * (l.kind === 'coin' ? 1 : 0.5));
+    const x = Math.round(l.x);
+    const y = Math.round(l.y);
+    if (!l.def.flat) pixelShadow(ctx, x, y, uw * 0.7, 0.18);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, Math.round(x - uw / 2), Math.round(y - uh + bob), uw, uh);
+    if (l.kind === 'coin' || l.kind === 'lost-item') {
+      const tw = Math.sin(this.time * 4 + l.seed);
+      if (tw > 0.55) {
+        ctx.globalAlpha = (tw - 0.55) / 0.45;
+        ctx.fillStyle = '#fff6d5';
+        const gx = Math.round(x + (l.kind === 'coin' ? 3 : -4));
+        const gy = Math.round(y - uh + bob + 2);
+        ctx.fillRect(gx, gy, 1, 1);
+        ctx.fillRect(gx - 1, gy + 1, 1, 1);
+        ctx.fillRect(gx + 1, gy + 1, 1, 1);
+      }
+    }
+    ctx.restore();
   }
 
   refreshInteraction() {
@@ -411,24 +599,39 @@ export class BaseScene {
   /* ------------------------------------------------------------------ */
   drawBackground() {
     const { ctx } = this;
-    if (this.waterFrames?.length) {
-      const frame = this.waterFrames[Math.floor(this.time / 0.5) % this.waterFrames.length];
-      ctx.drawImage(frame, 0, 0);
+    if (this.drawTerrain) {
+      this.drawTerrain(ctx);
+      return;
     }
-    if (this.ground) ctx.drawImage(this.ground, 0, 0);
+    if (this.ground) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(this.ground, 0, 0, this.w, this.h);
+    }
   }
 
   collectDrawables() {
     const list = [];
+    const cam = this.camera;
+    const view = this.view;
+    const margin = 110;
+    const inView = (x, y) => x >= cam.x - margin && x <= cam.x + view.w + margin && y >= cam.y - margin - 40 && y <= cam.y + view.h + margin;
     for (const obj of this.objects) {
       if (obj.hidden?.()) continue;
+      if (!inView(obj.x, obj.y)) continue;
       list.push({
         y: obj.sortY ?? obj.y,
         draw: (c) => this.drawObject(c, obj),
       });
     }
     for (const d of this.mapDecor) {
+      if (d.x != null && !inView(d.x, d.y)) continue;
       list.push({ y: d.sortY ?? d.y, draw: (c) => this.drawDecor(c, d) });
+    }
+    if (this.litterSystem) {
+      for (const l of this.litterSystem.items) {
+        if (l.dead || !inView(l.x, l.y)) continue;
+        list.push({ y: l.def.flat ? -9990 : l.y, draw: (c) => this.drawLitter(c, l) });
+      }
     }
     return list;
   }
@@ -438,8 +641,9 @@ export class BaseScene {
     const img = this.assets.img(obj.sprite);
     if (!img) return;
     const scale = obj.scale ?? 1;
-    const w = obj.drawW ?? img.width * scale;
-    const h = obj.drawH ?? img.height * scale;
+    const tex = obj.texScale ?? TEX_SCALE;
+    const w = obj.drawW ?? (img.width / tex) * scale;
+    const h = obj.drawH ?? (img.height / tex) * scale;
     const x = Math.round(obj.x - w / 2);
     const y = Math.round(obj.y - h);
     if (obj.shadow !== false) pixelShadow(ctx, obj.x, obj.y, obj.shadowW ?? Math.max(10, w * 0.62), obj.shadowAlpha ?? 0.2);
@@ -463,8 +667,11 @@ export class BaseScene {
     const img = this.assets.img(d.sprite);
     if (!img) { ctx.restore(); return; }
     const scale = d.scale ?? 1;
+    const tex = d.texScale ?? TEX_SCALE;
+    const w = (img.width / tex) * scale;
+    const h = (img.height / tex) * scale;
     if (d.alpha != null) ctx.globalAlpha = d.alpha;
-    ctx.drawImage(img, Math.round(d.x - (img.width * scale) / 2), Math.round(d.y - img.height * scale), img.width * scale, img.height * scale);
+    ctx.drawImage(img, Math.round(d.x - w / 2), Math.round(d.y - h), w, h);
     ctx.restore();
   }
 
@@ -635,6 +842,41 @@ export class BaseScene {
     this.drawEmotes(ctx);
   }
 
+  drawBroom(ctx) {
+    const s = this.sweep;
+    if (!s) return;
+    const p = this.player;
+    const prog = Math.min(1, s.t / s.dur);
+    const swing = Math.sin(prog * Math.PI);
+    const dir = p.dir === 'left' ? -1 : p.dir === 'right' ? 1 : 0;
+    const ox = Math.round(p.x + dir * (5 + swing * 9));
+    const oy = Math.round(p.y - 10 + (p.dir === 'down' ? 3 : 0));
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(dir * (0.5 - swing * 1.0));
+    ctx.fillStyle = '#6b422b';
+    ctx.fillRect(-1, -4, 2, 16);
+    ctx.fillStyle = '#a06a47';
+    ctx.fillRect(-1, -4, 1, 16);
+    ctx.fillStyle = '#d6a34a';
+    ctx.fillRect(-5, 11, 10, 3);
+    ctx.fillStyle = '#b57e32';
+    ctx.fillRect(-5, 14, 10, 1);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillRect(-4, 11, 2, 1);
+    ctx.restore();
+    if (prog > 0.15 && prog < 0.75) {
+      ctx.save();
+      ctx.globalAlpha = 0.5 * (1 - prog);
+      ctx.strokeStyle = '#e6d3a3';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(Math.round(p.x), Math.round(p.y - 2), 10 + swing * 6, -0.2, Math.PI + 0.2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   drawPlayer(ctx) {
     const p = this.player;
     const def = this.assets.character(Save.data.profile?.char || 'sprout');
@@ -643,6 +885,7 @@ export class BaseScene {
       moving: p.moving,
       bob: p.moving ? 0 : Math.sin(this.time * 2) * 0.4,
     });
+    this.drawBroom(ctx);
     if (this.showPlayerName !== false) {
       const b = this.activeBubble('you');
       if (b) {
@@ -661,6 +904,8 @@ export class BaseScene {
       this.updateMovement(dt);
       this.updatePet(dt);
       this.updateCamera(dt);
+      this.updateSweep(dt);
+      this.updateLitter?.(dt);
       this.refreshInteraction();
       this.updateExtra?.(dt);
     } else {

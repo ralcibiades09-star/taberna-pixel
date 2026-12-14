@@ -3,7 +3,14 @@
 **Sala de juegos social multijugador en tiempo real con estética HD Pixel Art.**
 Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minijuegos en vivo. PC y móvil. Lista para Render.
 
-## Novedades · capa HD Pixel UI y vida diaria
+## Novedades · mundo HD 64×64, colisiones y limpieza
+
+- **Texturas HD de 64×64:** tiles, muebles, árboles, mascotas y personajes se generan a 4× con bisel, sombreado de contacto, grano de material y contornos nítidos. `TILE_SIZE = 64` y `imageSmoothingEnabled = false` en isla, cabaña y taberna. El agua es procedural y sin costuras; el césped usa variantes espejadas para evitar la repetición.
+- **Colisiones sólidas reales:** hitboxes circulares/AABB con subpasos y deslizamiento suave contra paredes, agua, vallas, árboles, barra, chimenea, mesas de juego y todos los muebles colocados. Jugador, mascota y gallinas no atraviesan objetos sólidos.
+- **Limpieza y recogida:** hojas secas y ramas en la isla, jarras y manchas en la taberna, monedas sueltas y objetos perdidos. Aparecen periódicamente, se limpian con barrido animado y partículas, dan monedas, experiencia de limpieza y progreso en la misión diaria «Barrido del día».
+- **Verificación ampliada:** Playwright comprueba colisiones y deslizamiento, limpieza en escritorio y táctil en móvil, y FPS en ambas zonas.
+
+## Novedades anteriores · capa HD Pixel UI y vida diaria
 
 - **Interfaz RPG pixelada:** marcos de madera oscura con dorado biselado, botones con presión táctil, tarjetas de tienda/mochila, chat y HUD rediseñados. Tipografía Jersey 10 para titulares y números, Karla para lectura.
 - **Ciclo ambiental vivo:** Día → Atardecer → Noche estrellada → Amanecer. El agua tiene destellos animados, la hierba y las flores se mecen al pasar, las chimeneas echan humo pixelado y de noche brillan ventanas, antorchas y luciérnagas.
@@ -54,7 +61,7 @@ Una isla propia, una taberna de pueblo, mascotas que suben de nivel y seis minij
 | Correr en la carrera | `Espacio` o botón | Botón `¡CORRE!` |
 | Desenvainar | `Espacio` o botón | Botón / toque |
 
-El canvas usa `imageSmoothingEnabled = false` y zoom entero (3× escritorio, 2× isla móvil, 3× interiores móviles). El HUD es DOM para que el texto sea legible en cualquier pantalla.
+El canvas usa `imageSmoothingEnabled = false` y texturas de 64 px por tile (3.5× en la isla de escritorio, 3× en interiores, 2× en la isla móvil y 3× en interiores móviles). El HUD es DOM para que el texto sea legible en cualquier pantalla.
 
 ## Stack
 
@@ -84,7 +91,8 @@ npm start          # Express + Socket.io en http://localhost:3000
 | Script | Qué hace |
 | --- | --- |
 | `npm run dev` | Servidor único con Vite en middleware mode. |
-| `npm run build` | Pipeline de assets (borra `raw/`) + build de Vite. |
+| `npm run build` | Pipeline de assets (borra `raw/`) + pase HD 64×64 + build de Vite. |
+| `npm run build:hd` | Regenera texturas HD desde `.asset-cache/original/`. |
 | `npm start` | Servidor de producción sobre `dist/`. |
 | `npm run assets:inspect` | Vuelve a recortar assets **conservando** `public/assets/raw/`. |
 | `npm run verify` | Suite Playwright de escritorio y móvil. |
@@ -111,7 +119,16 @@ El script:
 7. Exporta `public/assets/manifest.json` con personajes, mascotas, criaturas, objetos, tienda y mejoras.
 8. Borra `public/assets/raw/` para que el repo pese poco. Si no existe `raw/`, conserva los assets ya generados.
 
-> Guarda una copia de los paquetes originales fuera del repo. El pipeline no vuelve a descargarlos. **`public/assets/` generado sí debe ir en el repositorio** (es lo que se despliega); `public/assets/raw/` está en `.gitignore` y se elimina tras el build.
+Después, `scripts/build-hd-assets.mjs` guarda una copia del arte base en `.asset-cache/original/` y genera el pase HD:
+
+- escala ×4 con bisel, sombreado, grano y motas de material;
+- césped procedural con briznas y autotile central;
+- agua animada de 4 frames sin costuras;
+- personajes recortados y reempaquetados en celdas de 128 px (4× el detalle original) sin perder la alineación de los pies;
+- mascotas a celdas de 64×64 y criaturas a 4×;
+- `manifest.json` actualizado con `tileSize: 64`, `texScale` y los nuevos tamaños.
+
+> Guarda una copia de los paquetes originales fuera del repo. El pipeline no vuelve a descargarlos. **`public/assets/` generado sí debe ir en el repositorio** (es lo que se despliega); `public/assets/raw/` y `.asset-cache/` están en `.gitignore`.
 
 ## Estructura
 
@@ -123,6 +140,7 @@ El script:
 ├── render.yaml
 ├── scripts/
 │   ├── build-assets.mjs      # pipeline pngjs
+│   ├── build-hd-assets.mjs   # pase HD 64×64 (bisel, agua y césped procedurales)
 │   └── verify.mjs            # verificación Playwright
 ├── public/
 │   ├── fonts/                # Jersey 10 + Karla self-hosted
@@ -133,9 +151,10 @@ El script:
 │   ├── styles.css
 │   ├── core/                 # assets, save, audio, input, utils
 │   ├── game/
-│   │   ├── base-scene.js
-│   │   ├── terrain.js
-│   │   ├── sprites.js
+│   │   ├── base-scene.js     # movimiento, colisiones, barrido y limpieza
+│   │   ├── terrain.js        # suelos 4× y utilidades de mapa
+│   │   ├── sprites.js        # dibujo HD de personajes/mascotas/criaturas
+│   │   ├── litter.js         # hojas, jarras, manchas, monedas y objetos perdidos
 │   │   ├── particles.js
 │   │   └── scenes/island.js, tavern.js
 │   ├── shared/constants.js   # constantes compartidas con el servidor
@@ -173,12 +192,14 @@ npm run verify
 La suite levanta su propio servidor, abre Chromium y comprueba:
 
 - creación de carta, menú y entrada a Mi Mundito;
+- colisiones contra árboles, agua, barra y mesas, incluido el deslizamiento diagonal;
+- limpieza de hojas secas en la isla y jarras en la taberna: monedas, XP de limpieza, partículas y misión diaria;
 - orientación de personajes y mascotas: filas izquierda/derecha correctas y dirección al pulsar flechas;
-- FPS de la isla y de la taberna (60 fps en la ejecución de referencia);
+- FPS de la isla y de la taberna (≈60 fps en la ejecución de referencia);
 - cosecha, compra de mejora y mueble, inventario de mejoras, subida de nivel de mascota, compra de comida y alimentación con corazones, colocación de muebles clásicos y nuevos;
 - sala privada de 4 letras, segundo jugador, sincronización de movimiento, chat con burbuja y clic sobre un jugador;
 - duelo de reflejos, carrera de mascotas, Conecta 4, RPS Hechizo, Blackjack e Impostor completos, con apuestas y recompensas;
-- móvil: menú sin desbordes, joystick funcional, taberna a zoom 3, chat, multijugador, un juego de mesa a 60 FPS y dirección del personaje;
+- móvil: menú sin desbordes, joystick funcional, limpieza tocando la pantalla, colisión con árboles, taberna a zoom 3, chat, multijugador, un juego de mesa a 60 FPS y dirección del personaje;
 - ausencia de errores de consola y capturas en `scripts/verify-shots/`.
 
 Requisitos de la verificación: `npx playwright install chromium` o un Chromium del sistema en `CHROMIUM=/ruta/a/chromium`.
