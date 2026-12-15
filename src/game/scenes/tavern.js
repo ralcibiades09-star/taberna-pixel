@@ -43,6 +43,7 @@ export class TavernScene extends BaseScene {
     this.buildTavern();
     this.syncRoom(this.room);
     this.app.ui.setChatUI(true);
+    this.app.net?.getRanking?.();
     this.app.ui.setZone({ kicker: 'Zona 2', name: 'La Taberna Central', sub: 'Sala privada · chimenea y juego' });
     this.snapCamera();
   }
@@ -143,62 +144,84 @@ export class TavernScene extends BaseScene {
       this.solids.push({ x: x - 6, y: y - 6, w: 12, h: 6 });
     }
 
-    // Tablón del ranking global (interactivo) - PARED NORTE CENTRO
-    this.rankingPos = { x: 320, y: 96 };
+    // ================== DECORACION MEDIEVAL EN PARED NORTE ==================
     this.objects.push({
-      x: 320, y: 96, sortY: 96, shadowW: 44, shadowAlpha: 0.12,
+      x: 320, y: 54, sortY: 54,
       draw: (ctx) => {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.fillStyle = '#2b1d26';
-        ctx.fillRect(276, 38, 88, 58);
-        ctx.fillStyle = '#6b422b';
-        ctx.fillRect(279, 41, 82, 52);
-        ctx.fillStyle = '#8a5b3b';
-        ctx.fillRect(281, 43, 78, 48);
-        ctx.fillStyle = '#4a2d22';
-        for (let i = 0; i < 5; i++) ctx.fillRect(284, 48 + i * 8, 72, 1);
-        ctx.fillStyle = '#f2ce6b';
-        ctx.font = '8px "Jersey 10", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('TOP 10', 320, 53);
-        ctx.fillStyle = '#f3e9c6';
-        ctx.font = '6px "Jersey 10", sans-serif';
-        ['1  ★', '2  ★', '3  ★', '4  ·', '5  ·'].forEach((line, i) => ctx.fillText(line, 320, 64 + i * 6));
-        ctx.fillStyle = '#e6bd63';
-        ctx.fillRect(291, 36, 58, 2);
+        // Estandartes medievales rojo vino y oro en las columnas
+        for (const bx of) {
+          ctx.fillStyle = "#2b1d26"; ctx.fillRect(bx - 7, 14, 14, 34);
+          ctx.fillStyle = "#8f2f3f"; ctx.fillRect(bx - 6, 15, 12, 28);
+          ctx.fillStyle = "#f2ce6b"; ctx.fillRect(bx - 6, 15, 12, 2);
+          ctx.fillRect(bx - 2, 22, 4, 10); ctx.fillRect(bx - 4, 25, 8, 3);
+          ctx.fillStyle = "#6b1f2d";
+          ctx.fillRect(bx - 6, 43, 4, 4); ctx.fillRect(bx + 2, 43, 4, 4);
+        }
+        // Escudo medieval y espadas cruzadas sobre la chimenea (x: 230)
+        ctx.strokeStyle = "#c9d1d9"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(216, 18); ctx.lineTo(244, 42); ctx.moveTo(244, 18); ctx.lineTo(216, 42); ctx.stroke();
+        ctx.fillStyle = "#2b1d26"; ctx.fillRect(222, 20, 16, 18);
+        ctx.fillStyle = "#8a5b3b"; ctx.fillRect(223, 21, 14, 16);
+        ctx.fillStyle = "#f2ce6b"; ctx.fillRect(228, 23, 4, 12); ctx.fillRect(225, 27, 10, 3);
         ctx.restore();
       },
     });
 
-    // Tablón de misiones diarias - PARED NORTE CENTRO (a la derecha del ranking)
-    this.missionsPos = { x: 440, y: 96 };
+    // Tablón del ranking global (interactivo) - PARED NORTE CENTRO
+    this.rankingPos = { x: 320, y: 96 };
     this.objects.push({
-      x: 440, y: 96, sortY: 96, shadowW: 44, shadowAlpha: 0.12,
+      x: 320, y: 96, sortY: 96, shadowW: 48, shadowAlpha: 0.14,
       draw: (ctx) => {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.fillStyle = '#2b1d26';
-        ctx.fillRect(396, 38, 88, 58);
-        ctx.fillStyle = '#6b422b';
-        ctx.fillRect(399, 41, 82, 52);
-        ctx.fillStyle = '#8a5b3b';
-        ctx.fillRect(401, 43, 78, 48);
-        ctx.fillStyle = '#4a2d22';
-        for (let i = 0; i < 3; i++) ctx.fillRect(404, 48 + i * 12, 72, 1);
-        ctx.fillStyle = '#f2ce6b';
+        ctx.fillStyle = "#2b1d26"; ctx.fillRect(272, 34, 96, 62);
+        ctx.fillStyle = "#6b422b"; ctx.fillRect(275, 37, 90, 56);
+        ctx.fillStyle = "#8a5b3b"; ctx.fillRect(277, 39, 86, 52);
+        ctx.fillStyle = "#f2ce6b"; ctx.fillRect(288, 32, 64, 3);
         ctx.font = '8px "Jersey 10", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('MISIONES', 440, 53);
-        ctx.fillStyle = '#f3e9c6';
+        ctx.textAlign = "center";
+        ctx.fillText("RANKING · PARTIDAS", 320, 49);
+        const top = (this.app.net?.rankings?.top || []).slice(0, 4);
         ctx.font = '6px "Jersey 10", sans-serif';
+        if (top.length) {
+          top.forEach((p, i) => {
+            ctx.fillStyle = i === 0 ? "#ffe07d" : "#f3e9c6";
+            const nm = (p.name || "Jugador").slice(0, 8);
+            ctx.fillText(`${i + 1}. ${nm} (${p.games || 0}p/${p.wins || 0}v)`, 320, 59 + i * 8);
+          });
+        } else {
+          ctx.fillStyle = "#f3e9c6";
+          ctx.fillText("Sin partidas aún", 320, 66);
+          ctx.fillText("¡Juega en una mesa!", 320, 76);
+        }
+        ctx.restore();
+      },
+    });
+
+    // Tablón de misiones diarias - PARED NORTE CENTRO
+    this.missionsPos = { x: 440, y: 96 };
+    this.objects.push({
+      x: 440, y: 96, sortY: 96, shadowW: 48, shadowAlpha: 0.14,
+      draw: (ctx) => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = "#2b1d26"; ctx.fillRect(390, 34, 100, 62);
+        ctx.fillStyle = "#6b422b"; ctx.fillRect(393, 37, 94, 56);
+        ctx.fillStyle = "#8a5b3b"; ctx.fillRect(395, 39, 90, 52);
+        ctx.fillStyle = "#f2ce6b"; ctx.fillRect(408, 32, 64, 3);
+        ctx.font = '8px "Jersey 10", sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillText("TAREAS DEL DÍA", 440, 49);
         const missions = Save.missionList?.() || [];
+        ctx.font = '6px "Jersey 10", sans-serif';
         missions.slice(0, 3).forEach((m, i) => {
-          const txt = m.claimed ? '✓ ' + m.name.slice(0, 8) : m.progress >= m.target ? '★ ' + m.name.slice(0, 8) : m.name.slice(0, 10);
-          ctx.fillText(txt, 440, 64 + i * 12);
+          ctx.fillStyle = m.claimed ? "#a8c48a" : m.claimable ? "#ffe07d" : "#f3e9c6";
+          const st = m.claimed ? "✓" : `${m.progress}/${m.goal}`;
+          const label = (m.name || "Tarea").slice(0, 11);
+          ctx.fillText(`${label} [${st}]`, 440, 61 + i * 10);
         });
-        ctx.fillStyle = '#e6bd63';
-        ctx.fillRect(411, 36, 58, 2);
         ctx.restore();
       },
     });

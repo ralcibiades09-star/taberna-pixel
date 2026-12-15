@@ -88,6 +88,14 @@ export class UI {
     el['room-leave'].addEventListener('click', () => { sfxRetro.ui(); this.confirmLeaveRoom(); });
     el['chat-btn'].addEventListener('click', () => { this.toggleChat(true); });
     el['chat-close'].addEventListener('click', () => { this.toggleChat(false); });
+    el['chat-toggle-hud']?.addEventListener('click', () => {
+      sfxRetro.ui();
+      this.chatHidden = !this.chatHidden;
+      this.el['chat-log']?.classList.toggle('hidden', this.chatHidden);
+      if (this.chatHidden) this.toggleChat(false);
+      const btn = this.el['chat-toggle-hud'];
+      if (btn) { btn.style.opacity = this.chatHidden ? "0.45" : "1"; btn.title = this.chatHidden ? "Mostrar chat" : "Ocultar chat"; }
+    });
     el['chat-form'].addEventListener('submit', (e) => {
       e.preventDefault();
       const text = el['chat-input'].value.trim();
@@ -1357,7 +1365,8 @@ export class UI {
   }
 
   setChatUI(enabled) {
-    this.el['chat-log'].classList.toggle('hidden', !enabled);
+    this.el['chat-log'].classList.toggle('hidden', !enabled || !!this.chatHidden);
+    this.el['chat-toggle-hud']?.classList.toggle('hidden', !enabled);
     this.el['chat-btn'].classList.toggle('hidden', !enabled);
     this.setEmoteUI(enabled);
     if (!enabled) {
@@ -1373,7 +1382,7 @@ export class UI {
     line.className = `chat-line${system ? ' system' : ''}`;
     line.innerHTML = system ? escapeHTML(text) : `<b>${escapeHTML(name)}</b> ${escapeHTML(text)}`;
     log.appendChild(line);
-    while (log.children.length > 6) log.firstElementChild.remove();
+    while (log.children.length > 3) log.firstElementChild.remove();
   }
 
   addChatSystem(text) { this.addChatLine('', text, true); }

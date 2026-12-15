@@ -626,21 +626,22 @@ canvas { display: block; }
 .room-banner strong { color: var(--gold); }
 
 .chat-log {
-  position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: 116px;
-  width: min(340px, 40vw);
-  display: flex; flex-direction: column; gap: 4px;
+  position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: 88px;
+  width: min(230px, 52vw);
+  display: flex; flex-direction: column; gap: 3px;
   justify-content: flex-end;
-  max-height: 190px; overflow: hidden;
-  mask-image: linear-gradient(180deg, transparent, #000 24%);
+  max-height: 86px; overflow: hidden;
+  mask-image: linear-gradient(180deg, transparent, #000 20%);
+  pointer-events: none;
 }
 .chat-line {
-  padding: 5px 8px; background: rgba(23, 18, 30, 0.72); border-left: 2px solid var(--gold-deep);
-  font-size: 14px; line-height: 1.35; color: rgba(243, 233, 198, 0.8);
-  animation: chat-in 0.22s steps(4) both;
+  padding: 3px 6px; background: rgba(20, 14, 26, 0.72); border-left: 2px solid var(--gold-deep);
+  font-size: 12px; line-height: 1.25; color: rgba(243, 233, 198, 0.88);
+  animation: chat-in 0.2s steps(4) both;
 }
 .chat-line b { color: var(--gold); font-weight: 800; }
-.chat-line.system { border-left-color: var(--moss); color: rgba(168, 196, 138, 0.85); font-style: italic; }
-@keyframes chat-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+.chat-line.system { border-left-color: var(--moss); color: rgba(168, 196, 138, 0.88); font-style: italic; }
+@keyframes chat-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 
 .hud-bottom {
   position: absolute; left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
@@ -696,30 +697,31 @@ kbd {
 @keyframes prompt-in { from { opacity: 0; transform: translate(-50%, 5px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 .chat-bar {
-  position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%);
-  width: min(500px, calc(100vw - 28px));
-  background: rgba(243, 233, 198, 0.97); color: var(--ink);
-  border: 2px solid var(--ink); box-shadow: var(--shadow);
-  padding: 8px;
+  position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%);
+  width: min(360px, calc(100vw - 24px));
+  background: rgba(243, 233, 198, 0.96); color: var(--ink);
+  border: 2px solid var(--ink); box-shadow: var(--shadow-soft);
+  padding: 5px 6px;
   z-index: 6;
 }
-.chat-quick { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.chat-quick { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px; margin-bottom: 4px; scrollbar-width: none; }
+.chat-quick::-webkit-scrollbar { display: none; }
 .chat-quick button {
   appearance: none; border: 1px solid rgba(59, 44, 51, 0.28); background: var(--paper-2);
-  padding: 3px 7px; font-size: 14px; font-weight: 700; color: rgba(59, 44, 51, 0.8);
+  padding: 2px 6px; font-size: 12px; font-weight: 700; color: rgba(59, 44, 51, 0.85); white-space: nowrap;
 }
 .chat-quick button:hover { background: #fff1c7; border-color: var(--ink); }
-.chat-form { display: flex; gap: 6px; }
+.chat-form { display: flex; gap: 4px; }
 .chat-form input {
-  flex: 1; min-width: 0; min-height: 36px; padding: 6px 9px;
-  border: 2px solid var(--ink); background: rgba(255, 255, 255, 0.44);
-  color: var(--ink); font-size: 14px; font-weight: 600;
+  flex: 1; min-width: 0; min-height: 30px; padding: 4px 7px;
+  border: 2px solid var(--ink); background: rgba(255, 255, 255, 0.55);
+  color: var(--ink); font-size: 13px; font-weight: 600;
 }
 .chat-send {
   appearance: none; border: 2px solid #4d1d28; background: var(--wine); color: #fff3dc;
-  padding: 0 12px; font-size: 14px; font-weight: 800;
+  padding: 0 9px; font-size: 12px; font-weight: 800;
 }
-.chat-close { appearance: none; border: 0; background: transparent; color: rgba(59, 44, 51, 0.6); font-size: 18px; width: 26px; }
+.chat-close { appearance: none; border: 0; background: transparent; color: rgba(59, 44, 51, 0.7); font-size: 17px; width: 24px; }
 .chat-close:hover { color: var(--wine); }
 
 .zone-banner {
