@@ -44,6 +44,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
         dontCacheBustURLsMatching: /-[a-f0-9]{8}\./,
       },
