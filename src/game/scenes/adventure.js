@@ -51,7 +51,8 @@ function cloneRng(seed) {
 
 export class AdventureScene extends BaseScene {
   constructor(app, opts = {}) {
-    const spawn = opts.spawn || { x: 260, y: 1080 };
+    // Spawn en el Campamento Seguro de Pradera - zona segura lejos de jefes y enemigos agresivos
+    const spawn = opts.spawn || { x: 180, y: 1060 };
     super(app, {
       key: 'adventure', w: WORLD_W, h: WORLD_H, speed: 88,
       spawn, zoom: opts.zoom ?? 3.5,
@@ -363,7 +364,7 @@ export class AdventureScene extends BaseScene {
 
   buildChestSpots() {
     const spots = [
-      ['pradera', 1, 180, 820], ['pradera', 2, 650, 1050],
+      ['pradera', 1, 180, 1060, true], ['pradera', 1, 180, 820], ['pradera', 2, 650, 1050],
       ['bosque', 1, 180, 120], ['bosque', 2, 620, 520],
       ['ruinas', 2, 900, 250], ['ruinas', 3, 1220, 780],
       ['tundra', 3, 1800, 550], ['tundra', 3, 1450, 120],
@@ -372,8 +373,8 @@ export class AdventureScene extends BaseScene {
       ['volcan', 1, 100, 1150], ['volcan', 2, 350, 1250],
       ['celestial', 1, 2300, 350], ['celestial', 2, 2150, 150],
     ];
-    for (const [zone, tier, x, y] of spots) {
-      this.addChest({ id: `chest-${zone}-${tier}-${x}`, x, y, tier, world: true, respawn: 180 });
+    for (const [zone, tier, x, y, isCamp] of spots) {
+      this.addChest({ id: `chest-${zone}-${tier}-${x}`, x, y, tier, world: true, respawn: isCamp ? 60 : 180 });
     }
   }
 
@@ -410,33 +411,61 @@ export class AdventureScene extends BaseScene {
       });
       this.solids.push({ x: x - 10, y: y - 7, w: 20, h: 7 });
     }
+    // Santuario de curación en el Campamento Seguro
+    this.shrines.push({ id: 'shrine-pradera-camp', x: 180, y: 1060, zone: 'pradera', readyAt: 0 });
+    this.objects.push({
+      x: 180, y: 1060, sortY: 1060,
+      draw: (ctx) => {
+        const fire = this.assets.img(`props/fire-${Math.floor(this.time * 8) % 6}.png`);
+        ctx.save();
+        ctx.globalAlpha = 0.2 + 0.06 * Math.sin(this.time * 6 + 180);
+        ctx.fillStyle = '#66e88a';
+        ctx.beginPath(); ctx.arc(Math.round(180), Math.round(1048), 30, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#2b462b';
+        ctx.fillRect(Math.round(171), Math.round(1052), 18, 7);
+        ctx.fillStyle = '#3a6b3a';
+        ctx.fillRect(Math.round(173), Math.round(1053), 14, 4);
+        if (fire) ctx.drawImage(fire, Math.round(170), Math.round(1038), 20, 18);
+        ctx.restore();
+      },
+    });
+    this.solids.push({ x: 170, y: 1053, w: 20, h: 7 });
   }
 
   buildZoneSigns() {
     const signs = [
-      ['bosque', 740, 610], ['pradera', 940, 690], ['ruinas', 980, 100],
-      ['ruinas', 1580, 100], ['tundra', 1620, 610], ['abismo', 1620, 690],
-      ['cienaga', 180, 180], ['volcan', 180, 980], ['celestial', 1800, 180],
+      ['pradera_campamento', 160, 1060, 'Campamento Seguro · Bienvenido a la Aventura', 'Tu base de operaciones. Portal a la Taberna, cofre de suministros y curación gratuita.'],
+      ['pradera', 940, 690, 'Pradera Verde', 'Colinas suaves, setos y slimes adormilados bajo el sol.'],
+      ['bosque', 740, 610, 'Bosque Otoñal', 'Hojas de cobre, duendes bomberos y orcos que no duermen.'],
+      ['ruinas', 980, 100, 'Ruinas Malditas', 'Columnas rotas, ojos que flotan y un ejército de huesos.'],
+      ['ruinas', 1580, 100, 'Ruinas Malditas', 'Columnas rotas, ojos que flotan y un ejército de huesos.'],
+      ['tundra', 1620, 610, 'Tundra Helada', 'Viento gélido, lobos de escarcha y secretos bajo la nieve.'],
+      ['abismo', 1620, 690, 'Abismo Oscuro', 'Profundidades sin luz, criaturas del vacío y tesoros malditos.'],
+      ['cienaga', 180, 180, 'Ciénaga Fétida', 'Lodo venenoso, brujas del pantano y hongos gigantes.'],
+      ['volcan', 180, 980, 'Volcán Ardiente', 'Ríos de lava, gólems de magma y el corazón del fuego.'],
+      ['celestial', 1800, 180, 'Ciudadela Celestial', 'Nubes doradas, guardianes alados y la cima del mundo.'],
     ];
-    for (const [zone, x, y] of signs) {
+    for (const [zone, x, y, title, desc] of signs) {
       this.objects.push({ sprite: 'rpg/props/sign.png', x, y, scale: 2.1, sortY: y, shadowW: 10 });
       this.baseInteractables.push({
         id: `sign-${zone}-${x}`, x, y, radius: 34, priority: 8, icon: '➜',
-        label: 'Consultar el mapa de aventura', sub: 'Zonas, jefes y cofres.',
+        label: title, sub: desc,
         action: () => this.app.ui.openWorldMap(this),
       });
     }
   }
 
   buildReturnPortal() {
-    this.returnPortal = { x: 180, y: 1100 };
+    // Portal en el Campamento Seguro de Pradera - zona de inicio
+    this.returnPortal = { x: 160, y: 1100 };
     this.objects.push({
       x: this.returnPortal.x, y: this.returnPortal.y, sortY: this.returnPortal.y,
       draw: (ctx) => this.drawPortal(ctx, this.returnPortal.x, this.returnPortal.y),
     });
     this.baseInteractables.push({
-      id: 'return-portal', x: this.returnPortal.x, y: this.returnPortal.y - 8, radius: 38, priority: 15, icon: '⌂',
-      label: 'Volver a casa', sub: 'Regresar a Mi Mundito con el botín.',
+      id: 'return-portal', x: this.returnPortal.x, y: this.returnPortal.y - 8, radius: 42, priority: 15, icon: '⌂',
+      label: 'Portal a la Taberna', sub: 'Volver a la Taberna Central con el botín.',
       action: () => this.app.ui.openAdventureExit(this),
     });
   }
@@ -477,12 +506,14 @@ export class AdventureScene extends BaseScene {
     const types = zone.enemies;
     const count = ENEMY_COUNT[zone.id] || 6;
     const rnd = cloneRng(4100 + zone.zone * 113);
+    // Safe camp area for Pradera (no enemies spawn here)
+    const safeCamp = zone.id === 'pradera' ? { x: 0, y: 1000, w: 320, h: 152 } : null;
     for (let i = 0; i < count; i++) {
       const type = types[i % types.length];
       let x = zone.rect.x + 100 + rnd() * (zone.rect.w - 200);
       let y = zone.rect.y + 100 + rnd() * (zone.rect.h - 200);
       let tries = 0;
-      while ((this.nearBossArena(x, y, 110) || this.collidesAt(x, y, 8) || dist(x, y, zone.spawn.x, zone.spawn.y) < 80) && tries++ < 30) {
+      while ((this.nearBossArena(x, y, 110) || this.collidesAt(x, y, 8) || dist(x, y, zone.spawn.x, zone.spawn.y) < 80 || (safeCamp && x >= safeCamp.x && x < safeCamp.x + safeCamp.w && y >= safeCamp.y && y < safeCamp.y + safeCamp.h)) && tries++ < 30) {
         x = zone.rect.x + 80 + rnd() * (zone.rect.w - 160);
         y = zone.rect.y + 80 + rnd() * (zone.rect.h - 160);
       }

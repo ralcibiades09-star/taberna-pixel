@@ -1786,6 +1786,48 @@ function startBoard(room, playerId, game = null) {
   return beginBoard(room, board);
 }
 
+function restartBoard(room, playerId, game = null) {
+  const board = game ? boardOf(room, game) : boardForPlayer(room, playerId);
+  console.log('[restartBoard] game:', game, 'board:', board?.game, 'phase:', board?.phase, 'players:', board?.players?.size);
+  if (!board) return { error: 'No hay ninguna mesa abierta.' };
+  if (board.phase !== 'finished') return { error: 'La partida todavía no ha terminado.' };
+  const cfg = BOARD[board.game];
+  // Reiniciar la mesa manteniendo a los mismos jugadores sentados
+  clearBoardTimers(board);
+  board.id = uid();
+  board.phase = 'lobby';
+  board.finishedAt = null;
+  board.reason = null;
+  board.winnerIds = [];
+  board.winnerId = null;
+  board.rewards = {};
+  board.turnId = null;
+  board.turnEndsAt = null;
+  board.cells = null;
+  board.draw = null;
+  board.lastMove = null;
+  board.queue = null;
+  // Resetear estado de jugadores manteniéndolos en la mesa
+  for (const [id, p] of board.players) {
+    p.ready = false;
+    p.status = 'waiting';
+    p.score = 0;
+    p.hand = [];
+    p.role = null;
+    p.seat = undefined;
+    const player = room.players.get(id);
+    if (player) player.busy = true;
+  }
+  // Limpiar cleanup timer si existe
+  clearTimeout(board.cleanupTimer);
+  board.cleanupTimer = null;
+  // Broadcast nuevo estado
+  broadcastBoard(room, board);
+  broadcastRoom(room);
+  notice(room, `¡Mesa reiniciada! ${board.players.size} jugadores listos para otra ronda.`);
+  return { ok: true };
+}
+
 function beginBoard(room, board = null) {
   const target = board || null;
   console.log('[beginBoard] game:', target?.game, 'phase:', target?.phase, 'players:', target?.players?.size, 'typeof game:', typeof target?.game);
@@ -3204,6 +3246,30 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('race:restart', () => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room?.race) return;
+    const race = room.race;
+    if (race.state !== 'finished') return;
+    // Reiniciar carrera manteniendo a los mismos jugadores
+    race.state = 'lobby';
+    race.winner = null;
+    race.startAt = 0;
+    race.countdownEnd = 0;
+    race.autoStartTimer = null;
+    for (const p of race.players.values()) {
+      p.progress = 0;
+      p.taps = 0;
+      p.finished = false;
+      p.finishAt = 0;
+      p.rank = 0;
+      p.reward = 0;
+      p.lastTapAt = 0;
+    }
+    broadcastRace(room);
+    broadcastRoom(room);
+  });
+
   socket.on('duel:press', () => {
     const room = rooms.get(socketRoom.get(socket.id));
     if (!room) return;
@@ -3219,6 +3285,26 @@ io.on('connection', (socket) => {
       return;
     }
     removeDuelSeat(room, socket.id);
+  });
+
+  socket.on('duel:restart', () => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room?.duel) return;
+    const duel = room.duel;
+    if (!duel.finished) return;
+    // Reiniciar duelo manteniendo a los mismos jugadores
+    duel.phase = 'lobby';
+    duel.finished = false;
+    duel.winner = null;
+    duel.scores = [0, 0];
+    duel.round = 1;
+    duel.lastResult = null;
+    duel.players.forEach((id) => {
+      const p = room.players.get(id);
+      if (p) p.busy = true;
+    });
+    broadcastDuel(room);
+    broadcastRoom(room);
   });
 
   socket.on('board:join', (payload, ack) => {
@@ -3248,6 +3334,13 @@ io.on('connection', (socket) => {
     console.log('[board:start] payload:', payload, 'socket.id:', socket.id);
     if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
     const res = startBoard(room, socket.id, payload?.game ? String(payload.game) : null);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
+  socket.on('board:restart', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
+    const res = restartBoard(room, socket.id, payload?.game ? String(payload.game) : null);
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 

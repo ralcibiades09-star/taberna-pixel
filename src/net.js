@@ -318,6 +318,11 @@ export class Net {
     this.socket.emit('race:start');
   }
 
+  raceRestart() {
+    if (!this.joined) return;
+    this.socket.emit('race:restart');
+  }
+
   raceTap() {
     if (!this.joined) return;
     this.socket.emit('race:tap');
@@ -336,6 +341,11 @@ export class Net {
   duelLeave() {
     if (!this.joined) return;
     this.socket.emit('duel:leave');
+  }
+
+  duelRestart() {
+    if (!this.joined) return;
+    this.socket.emit('duel:restart');
   }
 
   boardJoin(game, bet = 0) {
@@ -357,6 +367,13 @@ export class Net {
     if (!this.joined) return;
     this.socket.emit('board:start', game ? { game } : {}, (res) => {
       if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude empezar la partida.', 'bad');
+    });
+  }
+
+  boardRestart(game = null) {
+    if (!this.joined) return;
+    this.socket.emit('board:restart', game ? { game } : {}, (res) => {
+      if (!res?.ok) this.app.ui?.toast(res?.error || 'No pude reiniciar la partida.', 'bad');
     });
   }
 

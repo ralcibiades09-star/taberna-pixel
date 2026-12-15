@@ -2435,13 +2435,17 @@ export class UI {
       if (canJoin) controls.push(`<button class="btn btn-primary" type="button" data-tl-join>Unirme a la mesa</button>`);
       if (seated && (phase === 'lobby' || phase === 'idle')) {
         controls.push(`<button class="btn ${me?.ready ? 'btn-secondary' : 'btn-primary'}" type="button" data-tl-ready>${me?.ready ? 'Cancelar listo' : 'Estoy Listo'}</button>`);
-        controls.push(`<button class="btn btn-secondary" type="button" data-tl-invite>✉ Invitar a Jugar</button>`);
+        controls.push(`<button class="btn btn-secondary" type="button" data-tl-invite>✉ Invitar Amigo</button>`);
       }
       if (isHost && seated && phase === 'lobby' && count >= min) {
         controls.push(`<button class="btn btn-primary" type="button" data-tl-start>Iniciar Partida</button>`);
       }
       if (phase === 'lobby' || phase === 'idle') {
         controls.push(`<button class="btn btn-secondary" type="button" data-tl-bot>Jugar contra Bot</button>`);
+      }
+      if (phase === 'finished' && seated) {
+        controls.push(`<button class="btn btn-primary" type="button" data-tl-restart>🔄 Jugar de Nuevo</button>`);
+        controls.push(`<button class="btn btn-secondary" type="button" data-tl-invite>✉ Invitar Amigo</button>`);
       }
       if (seated) controls.push(`<button class="btn btn-ghost" type="button" data-tl-leave>Salir de la mesa</button>`);
       const betHTML = isBoard ? `<div class="bet-row">
@@ -2494,6 +2498,10 @@ export class UI {
       });
       bodyEl.querySelector('[data-tl-invite]')?.addEventListener('click', () => {
         this.openGameInviteFriends(game);
+      });
+      bodyEl.querySelector('[data-tl-restart]')?.addEventListener('click', () => {
+        sfx.go();
+        app.net.boardRestart(game);
       });
       bodyEl.querySelector('[data-tl-leave]')?.addEventListener('click', () => {
         sfxRetro.ui();

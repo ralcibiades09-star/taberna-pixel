@@ -1,6 +1,6 @@
 {
   "version": 6,
-  "generatedAt": "2026-12-15T05:31:24.442Z",
+  "generatedAt": "2026-12-15T09:54:03.038Z",
   "credits": [
     "Sprout Lands — Cup Nooble (sproutlands.carrd.co)",
     "Gatitos — pack de gatos de itch.io",
@@ -230,12 +230,12 @@
       "texScale": 2
     },
     {
-      "id": "archer",
-      "name": "Arquera",
-      "accent": "#8FD8A8",
-      "note": "Una arquera élfica que protege el bosque.",
-      "sheet": "characters/archer.png",
-      "portrait": "characters/portrait-archer.png",
+      "id": "mage",
+      "name": "Mago",
+      "accent": "#B890E8",
+      "note": "Un erudito de la magia antigua.",
+      "sheet": "characters/mage.png",
+      "portrait": "characters/portrait-mage.png",
       "frameW": 36,
       "frameH": 36,
       "cols": 4,
@@ -250,12 +250,12 @@
       "texScale": 2
     },
     {
-      "id": "mage",
-      "name": "Mago",
-      "accent": "#B890E8",
-      "note": "Un erudito de la magia antigua.",
-      "sheet": "characters/mage.png",
-      "portrait": "characters/portrait-mage.png",
+      "id": "archer",
+      "name": "Arquera",
+      "accent": "#8FD8A8",
+      "note": "Una arquera élfica que protege el bosque.",
+      "sheet": "characters/archer.png",
+      "portrait": "characters/portrait-archer.png",
       "frameW": 36,
       "frameH": 36,
       "cols": 4,

@@ -367,7 +367,11 @@ class RaceOverlay {
         <div class="mg-big" style="font-size:clamp(36px,6.4vw,60px)">${mePos === 1 ? '¡Has ganado!' : `${mePos}.º puesto`}</div>
         <div class="podium">${podium}</div>
         <p class="mg-sub">${mePos === 1 ? 'Tu mascota cruza la meta entre aplausos.' : 'La próxima vez, un toque más rápido.'} Las monedas ya están en tu bolsillo.</p>
-        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+        sfxRetro.ui();
+        this.app.net.raceRestart();
+      });
       this.center.querySelector('[data-leave]')?.addEventListener('click', () => this.manager.closeRace(true));
     }
   }
@@ -734,7 +738,11 @@ class DuelOverlay {
           <h3>${won ? '¡Ganas el duelo!' : 'Duelo perdido'}</h3>
           <p>Marcador final ${state.scores[0]} – ${state.scores[1]}. Las monedas ya están contadas.</p>
         </div>
-        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+        sfxRetro.ui();
+        this.app.net.duelRestart();
+      });
       this.center.querySelector('[data-leave]')?.addEventListener('click', () => this.manager.closeDuel(true));
       return;
     }
@@ -1090,8 +1098,12 @@ class BoardOverlay {
         <div class="c4-cols">${cols}</div>
         <div class="c4-board">${grid}</div>
       </div>
-      <div class="mg-actions">${finished ? `<button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button>` : `<button class="btn btn-ghost" type="button" data-leave>Abandonar</button>`}</div>`;
+      <div class="mg-actions">${finished ? `<button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button>` : `<button class="btn btn-ghost" type="button" data-leave>Abandonar</button>`}</div>`;
     this.center.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => this.app.net.c4Drop(Number(b.dataset.col))));
+    this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+      sfxRetro.ui();
+      this.app.net.boardRestart(state.game);
+    });
     this.bindCommon();
   }
 
@@ -1125,7 +1137,7 @@ class BoardOverlay {
       </div>
       <div class="rps-cards">${cards}</div>
       <div class="mg-actions">
-        ${finished ? `<button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button>` : `<button class="btn btn-ghost" type="button" data-leave>Abandonar</button>`}
+        ${finished ? `<button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button>` : `<button class="btn btn-ghost" type="button" data-leave>Abandonar</button>`}
       </div>`;
     this.center.querySelectorAll('[data-rps]').forEach((btn) => btn.addEventListener('click', () => {
       if (this.state.phase !== 'choosing') return;
@@ -1134,6 +1146,10 @@ class BoardOverlay {
       sfx.tap();
       this.renderCenter();
     }));
+    this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+      sfxRetro.ui();
+      this.app.net.boardRestart(state.game);
+    });
     this.bindCommon();
   }
 
@@ -1159,10 +1175,14 @@ class BoardOverlay {
       </div>
       <div class="mg-actions">
         ${canAct ? `<button class="btn btn-primary" type="button" data-hit>Pedir carta</button><button class="btn btn-secondary" type="button" data-stand>Plantarse</button>` : ''}
-        ${finished ? `<button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button>` : `<button class="btn btn-ghost" type="button" data-leave>Salir de la mesa</button>`}
+        ${finished ? `<button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button>` : `<button class="btn btn-ghost" type="button" data-leave>Salir de la mesa</button>`}
       </div>`;
     this.center.querySelector('[data-hit]')?.addEventListener('click', () => { this.app.net.bjHit(); sfx.tap(); });
     this.center.querySelector('[data-stand]')?.addEventListener('click', () => { this.app.net.bjStand(); sfx.click(); });
+    this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+      sfxRetro.ui();
+      this.app.net.boardRestart(state.game);
+    });
     this.bindCommon();
   }
 
@@ -1198,7 +1218,11 @@ class BoardOverlay {
             <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''}</strong>
             <span>${p.role === 'impostor' ? 'impostor' : 'tripulación'} · ${votes[p.id] ? `${votes[p.id]} votos` : 'sin votos'}</span></div>
           </div>`).join('')}</div>
-        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+        sfxRetro.ui();
+        this.app.net.boardRestart(state.game);
+      });
       this.bindCommon();
       return;
     }
@@ -1268,7 +1292,11 @@ class BoardOverlay {
             <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''}</strong>
             <span>${p.alive === false ? 'eliminado' : 'sobreviviente'} · ${p.lostDice || 0} dados perdidos</span></div>
           </div>`).join('')}</div>
-        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+        sfxRetro.ui();
+        this.app.net.boardRestart(state.game);
+      });
       this.bindCommon();
       return;
     }
@@ -1356,7 +1384,11 @@ class BoardOverlay {
             <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''}</strong>
             <span>${p.score || 0} pts</span></div>
           </div>`).join('')}</div>
-        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+        sfxRetro.ui();
+        this.app.net.boardRestart(state.game);
+      });
       this.bindCommon();
       return;
     }
@@ -1518,7 +1550,11 @@ class BoardOverlay {
             <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''}</strong>
             <span>${p.status === 'eliminated' ? 'eliminado' : 'superviviente'}</span></div>
           </div>`).join('')}</div>
-        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-restart>🔄 Jugar de Nuevo</button><button class="btn btn-secondary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.center.querySelector('[data-restart]')?.addEventListener('click', () => {
+        sfxRetro.ui();
+        this.app.net.boardRestart(state.game);
+      });
       this.bindCommon();
       return;
     }

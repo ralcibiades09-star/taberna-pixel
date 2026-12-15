@@ -22,10 +22,11 @@ export const RPG_ZONES = [
     id: 'pradera', zone: 1, name: 'Pradera Verde', short: 'Pradera',
     kicker: 'Zona 1 · Nv. 1–2 · Fácil', level: [1, 2], color: '#6f9a4e', accent: '#a8c46b',
     rect: { x: 0, y: 640, w: 960, h: 512 },
-    spawn: { x: 260, y: 1080 }, bossSpawn: { x: 500, y: 800 }, bossId: 'golem',
+    spawn: { x: 180, y: 1060 }, bossSpawn: { x: 500, y: 800 }, bossId: 'golem',
     enemies: ['slime', 'mushroom', 'tinyZombie', 'bunnyHopper', 'firefly'],
     subzones: [
-      { id: 'pradera_entrada', name: 'Entrada a la Pradera', rect: { x: 0, y: 960, w: 320, h: 192 } },
+      { id: 'pradera_campamento', name: 'Campamento Seguro', rect: { x: 0, y: 1000, w: 320, h: 152 } },
+      { id: 'pradera_entrada', name: 'Entrada a la Pradera', rect: { x: 0, y: 880, w: 320, h: 120 } },
       { id: 'pradera_central', name: 'Clarín Central', rect: { x: 320, y: 900, w: 320, h: 200 } },
       { id: 'pradera_colinas', name: 'Colinas del Viento', rect: { x: 640, y: 880, w: 320, h: 272 } },
     ],
