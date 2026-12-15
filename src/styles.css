@@ -2880,3 +2880,12 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
   #rpg-map { right: 134px; bottom: 48px; width: 38px; height: 38px; }
   #rpg-equip .rpg-act-icon, #rpg-map .rpg-act-icon { font-size: 14px; }
 }
+
+/* anti-solapamiento HUD */
+.hud-stats { flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 65vw; }
+.action-dock { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 68vw; }
+@media (max-width: 640px) {
+  .hud-stats { max-width: 100%; }
+  .action-dock { max-width: 62vw; gap: 4px; }
+  .action-btn { padding: 6px 8px; font-size: 12px; }
+}
