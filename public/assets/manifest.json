@@ -4665,6 +4665,15 @@
     {
       "path": "pets/portrait-bear-shadow-0.png",
       "bytes": 641
+    },
+    {
+      "path": "pets/bunny-white.png"
+    },
+    {
+      "path": "pets/portrait-bunny-white.png"
+    },
+    {
+      "path": "rpg/fairy-npc.png"
     }
   ],
   "rpg": {

@@ -124,7 +124,9 @@ export class UI {
       const muted = Save.toggleMute();
       this.app.setMuted(muted);
       sfxRetro.syncMute();
-  
+      this.syncSound();
+    });
+
     // Enlace directo garantizado para Zoom y Pantalla Completa
     const zIn = document.getElementById("zoom-in-btn");
     const zOut = document.getElementById("zoom-out-btn");
@@ -144,42 +146,6 @@ export class UI {
       fsBtn.dataset.wired = "1";
       fsBtn.addEventListener("click", (e) => { e.stopPropagation(); sfxRetro.ui(); this.toggleFullscreen(); });
     }
-
-    this.syncSound();
-      this.toast(muted ? 'Música y efectos apagados.' : 'Música de taberna encendida.', muted ? 'info' : 'good');
-    });
-    
-    // Close chat when clicking outside on mobile
-    document.addEventListener('click', (e) => {
-      const isMobile = window.matchMedia?.('(pointer: coarse)').matches;
-      if (isMobile && this.chatOpen && !e.target.closest('#chat-bar') && !e.target.closest('#chat-btn')) {
-        this.toggleChat(false);
-      }
-    });
-    
-    this.buildEmoteBar();
-    const rpg = (id, fn) => {
-      const node = el[id];
-      if (!node) return;
-      node.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
-    };
-    rpg('rpg-attack', () => this.app.scene?.attack?.());
-    rpg('rpg-dash', () => this.app.scene?.dash?.());
-    rpg('rpg-skill', () => this.app.scene?.useSkill?.());
-    rpg('rpg-heal', () => this.app.scene?.quickHeal?.());
-    rpg('rpg-equip', () => this.openEquipment(this.app.scene));
-    rpg('rpg-map', () => this.openWorldMap(this.app.scene));
-    this.el['rpg-hotbar']?.addEventListener('pointerdown', (e) => {
-      const btn = e.target.closest?.('[data-hotbar]');
-      if (!btn) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.modalOpen || this.chatOpen || !this.app._canPlay?.()) return;
-      const index = Number(btn.dataset.hotbar);
-      const used = this.app.scene?.useQuickSlot?.(index);
-      if (!used) sfxRetro.ui();
-    });
-    el['rpg-minimap-wrap']?.addEventListener('click', () => this.openWorldMap(this.app.scene));
 
     // Zoom controls
     this.el['zoom-in-btn']?.addEventListener('click', () => this.adjustZoom(0.25));
