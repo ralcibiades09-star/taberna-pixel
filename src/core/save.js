@@ -617,13 +617,18 @@ class SaveStore {
 
   rpgXpNeeded() { return xpNeeded(this.rpgLevel()); }
 
-  setRpgClass(c) { this.rpg().rpgClass = c; this.save(); }
-  setRpgCompanion(c) { this.rpg().companion = c; this.save(); }
+  setRpgClass(c) { this.data.rpg = this.data.rpg || {}; this.data.rpg.rpgClass = c; this.save(); }
+  setRpgCompanion(c) { this.data.rpg = this.data.rpg || {}; this.data.rpg.companion = c; this.save(); }
   upgradeTalent(id, max = 10) {
-    const r = this.rpg(); r.talents = r.talents || {};
+    this.data.rpg = this.data.rpg || {};
+    const r = this.data.rpg;
+    r.talents = r.talents || {};
+    const lvl = Math.max(1, Number(r.level) || 1);
     const spent = Object.values(r.talents).reduce((a, b) => a + (Number(b) || 0), 0);
-    if ((r.level || 1) - spent <= 0 || (r.talents[id] || 0) >= max) return false;
-    r.talents[id] = (r.talents[id] || 0) + 1; this.save(); return true;
+    if (lvl - spent <= 0 || (r.talents[id] || 0) >= max) return false;
+    r.talents[id] = (r.talents[id] || 0) + 1;
+    this.save();
+    return true;
   }
   rpgStats() { return playerStats(this.rpg()); }
 
