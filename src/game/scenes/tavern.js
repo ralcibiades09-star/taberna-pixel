@@ -13,11 +13,11 @@ const H = 384;
 
 export class TavernScene extends BaseScene {
   constructor(app, room) {
-    super(app, { key: 'tavern', w: W, h: H, speed: 76, spawn: { x: 320, y: 238 }, zoom: 2.5 });
+    super(app, { key: 'tavern', w: W, h: H, speed: 76, spawn: { x: 320, y: 238 }, zoom: 2.0 });
     this.showPlayerName = true;
     this.cameraBias = 0.72;
-    this.zoomDesktop = 2.5;
-    this.mobileZoom = 3;
+    this.zoomDesktop = 2.0;
+    this.mobileZoom = 1.75;
     this.room = room || { players: [], code: '—', hostId: null };
     this.ownId = app.net.youId || null;
     this.remotes = new Map();
@@ -89,16 +89,16 @@ export class TavernScene extends BaseScene {
     // ================== MESAS DE JUEGO MULTIJUGADOR ==================
     // Distribución amplia, espaciosa y simétrica en centro y este
     // Fila 1 (Norte-Centro/Este):
-    this.addTable(360, 156, false);    // Mesa Dados del Mentiroso
-    this.addTable(500, 156, false);    // Mesa Dibuja y Adivina
+    this.addTable(360, 156, false, "DADOS MENTIROSO");    // Mesa Dados del Mentiroso
+    this.addTable(500, 156, false, "DIBUJA Y ADIVINA");    // Mesa Dibuja y Adivina
     // Fila 2 (Centro):
-    this.addTable(280, 250, true);     // Mesa de cartas / Duelo / C4 (x=280, y=250: test de colisión E2E)
-    this.addTable(420, 248, false);    // Mesa regular / Impostor
-    this.addTable(550, 248, false);    // Mesa Piedra, Papel o Tijera
+    this.addTable(280, 250, true, "DUELO / CONECTA 4");     // Mesa de cartas / Duelo / C4 (x=280, y=250: test de colisión E2E)
+    this.addTable(420, 248, false, "EL IMPOSTOR");    // Mesa regular / Impostor
+    this.addTable(550, 248, false, "PIEDRA PAPEL TIJERA");    // Mesa Piedra, Papel o Tijera
     // Fila 3 (Sur):
     this.addTable(220, 326, false);    // Mesa regular descanso
     this.addTable(420, 326, false);    // Mesa regular descanso
-    this.addTable(550, 326, false);    // Mesa Blackjack
+    this.addTable(550, 326, false, "BLACKJACK");    // Mesa Blackjack
 
     // Cartel de la carrera de mascotas (cerca de la pared este)
     this.objects.push({ sprite: 'props/race-board.png', x: 230, y: 160, sortY: 160, shadowW: 24 });
@@ -302,6 +302,16 @@ export class TavernScene extends BaseScene {
         action: () => this.hitPinataLocal(),
       },
       {
+        id: 'liars-dice', x: 360, y: 150, radius: 36, priority: 3, icon: '⚄',
+        label: 'Dados del Mentiroso', sub: '2 a 6 jugadores · farolea y descubre al mentiroso.',
+        action: () => this.app.ui.openBoardLobby(this, 'liarsDice'),
+      },
+      {
+        id: 'pixel-drawing', x: 500, y: 150, radius: 36, priority: 3, icon: '✎',
+        label: 'Dibuja y Adivina', sub: '2 a 8 jugadores · dibuja en píxeles y adivina la palabra.',
+        action: () => this.app.ui.openBoardLobby(this, 'pixelDrawing'),
+      },
+      {
         id: 'table-cards', x: 280, y: 242, radius: 38, priority: 4, icon: '⚔',
         label: 'Mesa de cartas', sub: 'Duelo de reflejos · Conecta 4 Rápido · apuestas opcionales.',
         action: () => this.app.ui.openTableMenu(this),
@@ -354,11 +364,33 @@ export class TavernScene extends BaseScene {
     return !this.collidesAt(x, y, 5);
   }
 
-  addTable(x, y, cards) {
+  addTable(x, y, cards, title = "") {
     this.objects.push({
       sprite: cards ? 'props/table-cards.png' : 'props/table.png',
       x, y, sortY: y, shadowW: cards ? 40 : 30,
     });
+    if (title) {
+      this.objects.push({
+        x, y: y - 34, sortY: 9990,
+        draw: (ctx) => {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.font = '7px "Jersey 10", sans-serif';
+          ctx.textAlign = "center";
+          const w = Math.max(36, Math.ceil(ctx.measureText(title).width) + 10);
+          const bx = Math.round(x - w / 2);
+          const by = Math.round(y - 36);
+          ctx.fillStyle = "rgba(22, 14, 28, 0.88)";
+          ctx.fillRect(bx - 1, by - 1, w + 2, 12);
+          ctx.strokeStyle = "#d6a34a";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx - 0.5, by - 0.5, w + 1, 11);
+          ctx.fillStyle = "#f2ce6b";
+          ctx.fillText(title, Math.round(x), by + 7);
+          ctx.restore();
+        },
+      });
+    }
     const w = cards ? 46 : 34;
     this.solids.push({ x: x - w / 2, y: y - 15, w, h: 15 });
     this.objects.push({ sprite: 'objects/furniture/furn-chair-a.png', x: x - 32, y: y + 2, sortY: y + 2, shadowW: 8 });

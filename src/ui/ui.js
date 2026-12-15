@@ -774,7 +774,7 @@ export class UI {
         <div class="world-map-frame"><canvas id="world-map-canvas" width="720" height="432"></canvas></div>
         <div class="world-map-legend">${legend}</div>
       </div>`,
-      actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
+      actions: [{ label: '+ Invitar amigo', kind: 'secondary', onClick: () => this.openGameInviteFriends(game) }, { label: 'Cerrar', kind: 'ghost', close: true }],
     });
     const canvas = body.querySelector('#world-map-canvas');
     if (canvas) {
@@ -2408,11 +2408,11 @@ export class UI {
       const me = (state.players || []).find((p) => p.id === myId);
       const isHost = state.hostId === myId;
       const phase = state.phase || 'idle';
-      const active = !['idle', 'lobby', 'finished'].includes(phase);
+      const active = !['idle', 'lobby', 'finished'].includes(phase) && (state.players?.length || 0) > 0;
       const count = state.count ?? state.players?.length ?? 0;
       const max = state.max || meta.max;
       const min = state.min || meta.min;
-      const canJoin = !seated && !active && phase !== 'finished' && count < max;
+      const canJoin = !seated && !active && count < max;
       const players = state.players || [];
       const rows = players.length
         ? players.map((p) => `<div class="board-player ${p.id === state.hostId ? 'host' : ''} ${p.ready ? 'ready' : ''}">
@@ -2592,8 +2592,8 @@ export class UI {
       const friend = target.find((f) => f.id === b.dataset.finviteGame);
       const res = await app.inviteToGame(b.dataset.finviteGame, game);
       if (res?.ok) {
-        this.closeModal();
         this.toast(`Invitación enviada a ${friend?.name || 'tu amigo'}.`, 'good');
+        this.openTableLobby(app.scene, game);
       }
     }));
   }
