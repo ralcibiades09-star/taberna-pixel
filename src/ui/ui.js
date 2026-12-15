@@ -4,7 +4,7 @@ import { sfxRetro } from '../core/sound.js';
 import { escapeHTML, formatCoins, cssUrl } from '../core/utils.js';
 import { drawCharacter, drawPet, drawEmote, EMOTES } from '../game/sprites.js';
 import { BUFF_DEFS, BAR_MENU, THROW_DEFS, JUKEBOX_TRACKS, buffForFood } from '../shared/social.js';
-import { RPG_GEAR, RPG_RARITIES, RPG_ZONES, CHEST_TIERS, playerStats, xpNeeded, RPG_BOSSES, forgeCost, MATERIALS, RPG_MAX_LEVEL, RPG_GEAR_SLOTS, RPG_INVENTORY_SIZE, gearValue } from '../shared/rpg.js';
+import { RPG_GEAR, RPG_RARITIES, RPG_ZONES, CHEST_TIERS, playerStats, xpNeeded, RPG_BOSSES, forgeCost, MATERIALS, RPG_MAX_LEVEL, RPG_GEAR_SLOTS, RPG_INVENTORY_SIZE, gearValue , RPG_CLASSES, RPG_COMPANIONS, RPG_TALENTS, talentPointsAvailable } from '../shared/rpg.js';
 import { stepped } from '../core/pixelgrad.js';
 
 // === SECCIÓN: Constantes y configuración UI ===
