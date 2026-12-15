@@ -580,6 +580,28 @@
       "feet": 29,
       "blurb": "Lenta para caminar, rapidísima para querer.",
       "texScale": 2
+    },
+    {
+      "id": "bunny-white",
+      "name": "Copito",
+      "species": "conejo",
+      "accent": "#f7c6d9",
+      "note": "Un conejito blanco muy curioso y saltarín.",
+      "sheet": "pets/bunny-white.png",
+      "portrait": "pets/portrait-rabbit-white-0.png",
+      "frameW": 32,
+      "frameH": 32,
+      "cols": 8,
+      "rows": 4,
+      "feet": 30,
+      "texScale": 1,
+      "scale": 1,
+      "rowsMap": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      }
     }
   ],
   "critters": [

@@ -1544,6 +1544,67 @@ export class UI {
   /* ------------------------------------------------------------------ */
   // === SECCIÓN: Tienda, inventario, mascota, jugadores ===
 
+  openFairyShop(scene) {
+    const fairy = scene?.fairyNpc;
+    const quotes = fairy?.quotes || ["¡Bienvenido a mi rincón mágico!"];
+    let quote = quotes[Math.floor(Math.random() * quotes.length)];
+    const items = [
+      { id: "potion1", name: "Poción de Vida", desc: "Restaura salud al instante en combate.", price: 25, buy: () => { Save.addPotion(1); } },
+      { id: "potion3", name: "Pack 3 Pociones", desc: "Ahorra monedas para explorar la caverna.", price: 65, buy: () => { Save.addPotion(3); } },
+      { id: "heal", name: "Bendición del Hada", desc: "Cura toda tu vida ahora mismo.", price: 40, buy: () => { if (scene) { scene.hp = scene.stats.maxHp; this.syncRpgHud?.(scene); } } },
+      { id: "xp", name: "Polvo de Estrellas (+150 XP)", desc: "Experiencia pura para subir de nivel RPG.", price: 85, buy: () => { Save.addRpgXp(150); scene && (scene.stats = Save.rpgStats()); this.syncRpgHud?.(scene); } },
+      { id: "iron", name: "Lingote de Hierro (x2)", desc: "Material para reforzar equipo en la forja.", price: 50, buy: () => { Save.addMaterial("iron", 2); } },
+      { id: "gold", name: "Cristal Dorado (x1)", desc: "Material raro para mejoras avanzadas.", price: 95, buy: () => { Save.addMaterial("gold", 1); } },
+    ];
+    const render = () => {
+      const coins = Save.data.coins;
+      let html = `
+        <div style="display:flex;gap:12px;align-items:center;background:rgba(43,32,51,0.08);padding:10px;border:2px solid var(--ink);margin-bottom:10px;">
+          <div style="width:48px;height:48px;overflow:hidden;border:2px solid var(--ink);background:#1f2838;flex-shrink:0;position:relative;">
+            <img src="${cssUrl("rpg/fairy-npc.png")}" alt="Hada Lumina" style="width:192px;height:192px;max-width:none;image-rendering:pixelated;position:absolute;left:0;top:0;" />
+          </div>
+          <div>
+            <strong style="color:var(--wine);">Hada Lumina dice:</strong>
+            <p style="margin:3px 0 0;font-style:italic;">"${escapeHTML(quote)}"</p>
+          </div>
+        </div>
+        <div class="shop-grid">`;
+      for (const it of items) {
+        const can = coins >= it.price;
+        html += `
+          <div class="shop-item">
+            <div class="shop-copy">
+              <strong>${escapeHTML(it.name)}</strong>
+              <p>${escapeHTML(it.desc)}</p>
+            </div>
+            <button class="btn ${can ? "btn-primary" : "btn-ghost"}" type="button" data-fairy-buy="${it.id}" ${can ? "" : "disabled"}>${it.price} 🪙</button>
+          </div>`;
+      }
+      html += `</div>`;
+      const { body } = this.openModal({
+        kicker: "Caverna de las Ruinas · NPC",
+        title: "Tienda Mágica de Lumina",
+        sub: `Tienes ${formatCoins(coins)} monedas · Pociones: ${Save.rpg().potions || 0}`,
+        wide: true,
+        body: html,
+        actions: [
+          { label: "Otra charla", kind: "secondary", onClick: () => { quote = quotes[(quotes.indexOf(quote) + 1) % quotes.length]; sfxRetro.ui(); render(); } },
+          { label: "Cerrar", kind: "ghost", close: true },
+        ],
+      });
+      body.querySelectorAll("[data-fairy-buy]").forEach((btn) => btn.addEventListener("click", () => {
+        const it = items.find((x) => x.id === btn.dataset.fairyBuy);
+        if (!it || !Save.spend(it.price)) return;
+        it.buy();
+        sfx.coin?.();
+        this.refreshStats?.();
+        this.toast(`¡Compraste ${it.name}!`, "good");
+        render();
+      }));
+    };
+    render();
+  }
+
   openShop(scene) {
     const app = this.app;
     let tab = 'furniture';
