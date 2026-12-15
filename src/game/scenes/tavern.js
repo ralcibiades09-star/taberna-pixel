@@ -165,6 +165,17 @@ export class TavernScene extends BaseScene {
         ctx.fillStyle = "#2b1d26"; ctx.fillRect(222, 20, 16, 18);
         ctx.fillStyle = "#8a5b3b"; ctx.fillRect(223, 21, 14, 16);
         ctx.fillStyle = "#f2ce6b"; ctx.fillRect(228, 23, 4, 12); ctx.fillRect(225, 27, 10, 3);
+        // Escudos medievales adicionales en los muros laterales y vigas
+        for (const sx of new Array(135, 495)) {
+          ctx.fillStyle = "#2b1d26"; ctx.fillRect(sx - 9, 24, 18, 20);
+          ctx.fillStyle = "#4b3b57"; ctx.fillRect(sx - 8, 25, 16, 18);
+          ctx.fillStyle = "#f2ce6b"; ctx.fillRect(sx - 2, 27, 4, 14); ctx.fillRect(sx - 6, 32, 12, 4);
+        }
+        // Candiles de hierro colgados de la viga superior
+        for (const lx of new Array(150, 320, 480)) {
+          ctx.fillStyle = "#2b1d26"; ctx.fillRect(lx, 0, 2, 12);
+          ctx.fillStyle = "#f2ce6b"; ctx.fillRect(lx - 2, 12, 6, 5);
+        }
         ctx.restore();
       },
     });

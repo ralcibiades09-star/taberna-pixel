@@ -375,7 +375,7 @@ export class AdventureScene extends BaseScene {
 
   buildChestSpots() {
     const spots = [
-      ['pradera', 1, 180, 1060, true], ['pradera', 1, 180, 820], ['pradera', 2, 650, 1050],
+      ['pradera', 1, 235, 1030, true], ['pradera', 1, 180, 820], ['pradera', 2, 650, 1050],
       ['bosque', 1, 180, 120], ['bosque', 2, 620, 520],
       ['ruinas', 2, 900, 250], ['ruinas', 3, 1220, 780],
       ['tundra', 3, 1800, 550], ['tundra', 3, 1450, 120],

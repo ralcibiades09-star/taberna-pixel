@@ -118,13 +118,7 @@ export class HomeScene extends BaseScene {
     if (area === 'island') {
       this.rebuildCritterInteractions();
       this.rebuildPlotInteractions();
-      this.setupLitter({
-        max: 9,
-        initial: 3,
-        minEvery: 5,
-        maxEvery: 9.5,
-        types: [['leaf-pile', 5], ['branch', 3], ['coin', 1], ['lost-item', 1]],
-      });
+      // Isla limpia sin basura automatica
     } else {
       this.refreshInteractables();
     }
@@ -188,18 +182,7 @@ export class HomeScene extends BaseScene {
     this.makeFireflies();
     this.makeWaterGlints();
 
-    const rnd = seeded(hashInt(9281));
-    for (let i = 0; i < 24; i++) {
-      const x = 40 + rnd() * (IW - 80);
-      const y = 60 + rnd() * (IH - 100);
-      if (!this.pointOnLand(x, y)) continue;
-      if (this.isPath(Math.floor(x / T), Math.floor(y / T))) continue;
-      if (x > GARDEN.left - 10 && x < GARDEN.right + 10 && y > GARDEN.top - 10 && y < GARDEN.bottom + 30) continue;
-      if (x > 300 && x < 450 && y > 170 && y < 250) continue;
-      const kind = ['pebble', 'leaf-sprig', 'berry', 'pink-flower', 'daisy', 'mushroom-red'][Math.floor(rnd() * 6)];
-      const sprite = `objects/biome/${kind}.png`;
-      this.mapDecor.push({ sprite, x, y, scale: 1, alpha: 0.95 });
-    }
+    // Sin objetos aleatorios regados en el piso
   }
 
   pointOnLand(x, y) {
@@ -443,12 +426,9 @@ export class HomeScene extends BaseScene {
     for (const [x, y, k] of trees) this.addTree(x, y, k);
     // bosque nuevo del este y del sur
     const newTrees = [
-      [800, 260, 'tree-large'], [930, 180, 'tree-small'], [1060, 300, 'tree-hearts'],
-      [1200, 200, 'tree-large'], [1320, 360, 'tree-small'], [1390, 520, 'tree-large'],
-      [860, 620, 'tree-small'], [980, 540, 'tree-large'], [1110, 700, 'tree-hearts'],
-      [1260, 820, 'tree-large'], [1370, 980, 'tree-small'], [1160, 940, 'tree-large'],
-      [880, 900, 'tree-small'], [700, 1020, 'tree-hearts'], [520, 960, 'tree-small'],
-      [420, 860, 'tree-large'], [600, 720, 'tree-small'], [300, 760, 'tree-large'],
+      [800, 260, 'tree-large'], [1060, 300, 'tree-hearts'], [1260, 240, 'tree-large'],
+      [1320, 520, 'tree-large'], [1260, 820, 'tree-large'], [1160, 940, 'tree-small'],
+      [700, 1020, 'tree-hearts'], [420, 860, 'tree-large'], [300, 760, 'tree-small'],
     ];
     for (const [x, y, k] of newTrees) this.addTree(x, y, k);
     // mirador del portal
