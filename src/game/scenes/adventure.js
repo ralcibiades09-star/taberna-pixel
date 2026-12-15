@@ -1422,15 +1422,6 @@ export class AdventureScene extends BaseScene {
   nearestPlayer(x, y) {
     let best = { x: this.player.x, y: this.player.y, id: this.ownId, local: true };
     let bd = dist(x, y, this.player.x, this.player.y);
-    const cdef = RPG_COMPANIONS[this.stats?.companion || Save.rpg().companion || "none"];
-    if (cdef && cdef.id !== "none" && this.companionState) {
-      const c = this.companionState;
-      list.push({ y: c.y, draw: (ctx) => {
-        const ch = this.assets.character(cdef.char || "soldier");
-        if (ch) drawCharacter(ctx, this.assets, ch, Math.round(c.x), Math.round(c.y), c.dir, animFrame(c.animT, 8), { moving: c.moving, scale: 1.25 });
-        nameTag(ctx, cdef.name, c.x, c.y - 38, "#9ef0ff", this.bubbleBounds());
-      }});
-    }
     for (const r of this.remotes.values()) {
       const d = dist(x, y, r.x, r.y);
       if (d < bd) { bd = d; best = { x: r.x, y: r.y, id: r.id, local: false }; }
