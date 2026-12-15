@@ -42,7 +42,11 @@ export class Minigames {
     if (this.dismissedBoards.has(state.id) && state.phase === 'finished') return;
     if (!this.board) this.board = new BoardOverlay(app, this);
     this.board.update(state);
-    if (state.phase === 'finished') this.rewardBoard(state);
+    if (state.phase === 'finished') {
+      this.rewardBoard(state);
+      // Auto-close the board after a brief delay to show the result
+      setTimeout(() => this.closeBoard(false), 3000);
+    }
   }
 
   rewardBoard(state) {
@@ -997,7 +1001,7 @@ class BoardOverlay {
     const myId = this.app.net.youId;
     const me = state.players?.find((p) => p.id === myId);
     const isHost = state.hostId === myId;
-    this.center.classList.toggle('board-wide', ['connect4', 'impostor', 'blackjack'].includes(state.game));
+    this.center.classList.toggle('board-wide', ['connect4', 'impostor', 'blackjack', 'liarsDice', 'pixelDrawing', 'barrelRain'].includes(state.game));
     if (state.phase === 'lobby') {
       this.renderLobby(state, me, isHost);
       return;
@@ -1006,6 +1010,9 @@ class BoardOverlay {
     else if (state.game === 'rps') this.renderRps(state, me);
     else if (state.game === 'blackjack') this.renderBlackjack(state, me);
     else if (state.game === 'impostor') this.renderImpostor(state, me);
+    else if (state.game === 'liarsDice') this.renderLiarsDice(state, me);
+    else if (state.game === 'pixelDrawing') this.renderPixelDrawing(state, me);
+    else if (state.game === 'barrelRain') this.renderBarrelRain(state, me);
     this.bindCommon();
   }
 
@@ -1046,7 +1053,10 @@ class BoardOverlay {
     if (state.game === 'connect4') return 'Dos jugadores por turnos de 20 segundos. Conecta cuatro fichas en línea.';
     if (state.game === 'rps') return 'Dos jugadores, mejor de 3 rondas. Piedra, papel, tijera o hechizo.';
     if (state.game === 'blackjack') return 'De 1 a 6 jugadores contra Rufián. Pide cartas o plantéate.';
-    return 'De 3 a 12 jugadores. Una pista por turno y una votación para mandar a alguien al calabozo.';
+    if (state.game === 'impostor') return 'De 3 a 12 jugadores. Una pista por turno y una votación para mandar a alguien al calabozo.';
+    if (state.game === 'liarsDice') return 'De 2 a 6 jugadores. Apuesta cuántos dados con una cara hay en la mesa. Duda o sube la apuesta.';
+    if (state.game === 'pixelDrawing') return 'De 3 a 10 jugadores. Uno dibuja en pixel art por turnos, los demás adivinan la palabra.';
+    return 'De 2 a 8 jugadores. Esquiva barriles que caen del techo. El último en pie gana.';
   }
 
   renderConnect4(state, me) {
@@ -1233,6 +1243,359 @@ class BoardOverlay {
       sfx.click();
       this.renderCenter();
     }));
+    this.bindCommon();
+  }
+
+  /* ================================================================== */
+  /* Dados del Mentiroso (Liar's Dice)                                */
+  /* ================================================================== */
+  renderLiarsDice(state, me) {
+    const finished = state.phase === 'finished';
+    const myTurn = state.currentPlayerId === this.app.net.youId;
+    const currentBid = state.currentBid;
+    const lastAction = state.lastAction;
+
+    if (finished) {
+      const won = (state.winnerIds || []).includes(this.app.net.youId);
+      this.center.innerHTML = `
+        <p class="mg-kicker">Dados del Mentiroso · resultado</p>
+        <div class="mg-big" style="font-size:clamp(34px,6vw,58px)">${won ? '¡Ganaste!' : 'Perdiste los dados'}</div>
+        <p class="mg-sub">${escapeHTML(state.reason || '')}</p>
+        <div class="board-players">${state.players.map((p) => `
+          <div class="board-player ${(state.winnerIds || []).includes(p.id) ? 'host' : ''} ${p.alive === false ? 'eliminated' : ''}">
+            <img src="${cssUrl(this.app.assets.character(p.char).portrait)}" alt="" />
+            <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''}</strong>
+            <span>${p.alive === false ? 'eliminado' : 'sobreviviente'} · ${p.lostDice || 0} dados perdidos</span></div>
+          </div>`).join('')}</div>
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.bindCommon();
+      return;
+    }
+
+    // Build player list with dice
+    const playerRows = state.playOrder.map((id) => {
+      const p = state.players.find((pl) => pl.id === id);
+      if (!p) return '';
+      const isMe = p.id === this.app.net.youId;
+      const isCurrent = p.id === state.currentPlayerId;
+      const diceHtml = isMe && p.dice
+        ? `<div class="ld-dice">${p.dice.map((d, i) => `<span class="ld-die" data-die="${i}">${d}</span>`).join('')}</div>`
+        : p.alive ? `<span class="ld-dice-count">${(p.dice || []).length} dados</span>` : '<span class="ld-eliminado">ELIMINADO</span>';
+
+      return `
+        <div class="ld-player ${isCurrent ? 'current' : ''} ${isMe ? 'me' : ''} ${!p.alive ? 'eliminated' : ''}">
+          <img src="${cssUrl(this.app.assets.character(p.char).portrait)}" alt="" />
+          <div>
+            <strong>${escapeHTML(p.name)}${isMe ? ' (tú)' : p.bot ? ' <span class="bot-tag">BOT</span>' : ''}</strong>
+            <span>${diceHtml}</span>
+          </div>
+        </div>`;
+    }).join('');
+
+    const bidHtml = currentBid
+      ? `<div class="ld-bid">Apuesta actual: <b>${currentBid.count}</b> dados con cara <b>${currentBid.face}</b> <small>(por ${state.players.find((p) => p.id === currentBid.by)?.name || '?'})</small></div>`
+      : '<div class="ld-bid">Sin apuesta aún. El primer jugador abre.</div>';
+
+    const actionHtml = lastAction
+      ? `<div class="ld-last-action">Último: ${lastAction.type === 'bid' ? `Apuesta ${lastAction.count}x${lastAction.face}` : `¡Duda! ${lastAction.success ? '¡Tenía razón!' : 'Se equivocó'}`} (${lastAction.total || '?'})</div>`
+      : '';
+
+    this.center.innerHTML = `
+      <div class="ld-head">
+        <div class="ld-turn"><span>Turno de</span><b>${escapeHTML(state.players.find((p) => p.id === state.currentPlayerId)?.name || '…')}</b>${myTurn ? ' <i>← TÚ</i>' : ''}</div>
+        <div class="ld-timer"><i data-ld-clock>${Math.max(0, Math.ceil((state.turnEndsAt - Date.now()) / 1000))} s</i></div>
+      </div>
+      ${bidHtml}
+      ${actionHtml}
+      <div class="ld-players">${playerRows}</div>
+      ${myTurn && me.alive ? `
+        <form class="ld-bid-form" data-ld-bid>
+          <label>Cantidad: <input type="number" name="count" min="1" max="30" required /></label>
+          <label>Cara (1-6): <input type="number" name="face" min="1" max="6" required /></label>
+          <button class="btn btn-primary" type="submit">Apostar</button>
+          ${currentBid ? '<button class="btn btn-danger" type="button" data-ld-call>¡Dudo! (Llamar)</button>' : ''}
+        </form>
+      ` : '<p class="mg-footer-note">Espera tu turno. Mira tus dados y decide: ¿subes la apuesta o dudas?</p>'}
+      <div class="mg-actions"><button class="btn btn-ghost" type="button" data-leave>Abandonar</button></div>`;
+
+    const form = this.center.querySelector('[data-ld-bid]');
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const count = Number(form.count.value);
+      const face = Number(form.face.value);
+      if (!count || !face) return;
+      this.app.net.liarsDiceBid(count, face);
+      sfx.click();
+    });
+    this.center.querySelector('[data-ld-call]')?.addEventListener('click', () => {
+      this.app.net.liarsDiceCall();
+      sfx.click();
+    });
+    this.bindCommon();
+  }
+
+  /* ================================================================== */
+  /* Dibuja y Adivina (Pixel Drawing)                                 */
+  /* ================================================================== */
+  renderPixelDrawing(state, me) {
+    const finished = state.phase === 'finished';
+    const isDrawer = state.currentDrawerId === this.app.net.youId;
+    const isGuessing = state.phase === 'guessing';
+    const canvasSize = Math.min(this.cw * 0.8, 400);
+
+    if (finished) {
+      const won = (state.winnerIds || []).includes(this.app.net.youId);
+      this.center.innerHTML = `
+        <p class="mg-kicker">Dibuja y Adivina · resultado</p>
+        <div class="mg-big" style="font-size:clamp(34px,6vw,58px)">${won ? '¡Ganaste!' : 'Partida terminada'}</div>
+        <p class="mg-sub">${escapeHTML(state.reason || '')}</p>
+        <div class="board-players">${state.players.map((p) => `
+          <div class="board-player ${(state.winnerIds || []).includes(p.id) ? 'host' : ''}">
+            <img src="${cssUrl(this.app.assets.character(p.char).portrait)}" alt="" />
+            <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''}</strong>
+            <span>${p.score || 0} pts</span></div>
+          </div>`).join('')}</div>
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.bindCommon();
+      return;
+    }
+
+    this.center.innerHTML = `
+      <div class="pd-head">
+        <div class="pd-word">Ronda ${state.round || 1} · Palabra: ${isDrawer ? escapeHTML(state.word || '—') : isGuessing ? '¿Qué es?' : 'Dibuja…'}</div>
+        <div class="pd-turn"><span>Dibujante:</span><b>${escapeHTML(state.players.find((p) => p.id === state.currentDrawerId)?.name || '…')}</b></div>
+        <div class="pd-timer"><i data-pd-clock>${Math.max(0, Math.ceil((state.phaseEndsAt - Date.now()) / 1000))} s</i></div>
+      </div>
+      <div class="pd-main">
+        <canvas class="pd-canvas" width="${canvasSize}" height="${canvasSize}" style="width:${canvasSize}px;height:${canvasSize}px;image-rendering:pixelated;"></canvas>
+        <div class="pd-tools">
+          <div class="pd-colors" data-pd-colors>
+            ${['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ff8800', '#8800ff'].map(c => `<button class="pd-color ${c === '#000000' ? 'active' : ''}" type="button" style="background:${c}" data-color="${c}"></button>`).join('')}
+          </div>
+          <div class="pd-sizes">
+            <button class="pd-size active" type="button" data-size="2">●</button>
+            <button class="pd-size" type="button" data-size="4">●</button>
+            <button class="pd-size" type="button" data-size="8">●</button>
+          </div>
+          ${isDrawer && state.phase === 'drawing' ? `<button class="btn btn-secondary" type="button" data-pd-clear>Limpiar</button>` : ''}
+        </div>
+        ${isGuessing && !isDrawer ? `
+          <form class="pd-guess-form" data-pd-guess>
+            <input type="text" name="guess" maxlength="20" placeholder="Tu respuesta…" autocomplete="off" required />
+            <button class="btn btn-primary" type="submit">Adivinar</button>
+          </form>
+        ` : isDrawer ? '<p class="mg-footer-note">Dibuja la palabra en el canvas. Tienes 45s.</p>' : '<p class="mg-footer-note">Observa el dibujo y escribe tu respuesta. Tienes 15s.</p>'}
+        <div class="pd-guesses">
+          <h4>Adivinanzas:</h4>
+          ${(state.guesses || []).map((g) => `<div class="pd-guess ${g.correct ? 'correct' : ''}"><b>${escapeHTML(state.players.find((p) => p.id === g.id)?.name || 'Jugador')}</b>: ${escapeHTML(g.text)}${g.correct ? ' ✓' : ''}</div>`).join('') || '<span>Nadie ha adivinado aún.</span>'}
+        </div>
+      </div>
+      <div class="mg-actions"><button class="btn btn-ghost" type="button" data-leave>Abandonar</button></div>`;
+
+    // Setup drawing canvas
+    const canvas = this.center.querySelector('.pd-canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#f3e9c6';
+    ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+    // Draw existing strokes
+    if (state.drawing) {
+      for (const stroke of state.drawing) {
+        ctx.strokeStyle = stroke.color;
+        ctx.lineWidth = stroke.size;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < stroke.points.length; i++) {
+          const pt = stroke.points[i];
+          const x = (pt.x / 400) * canvasSize;
+          const y = (pt.y / 400) * canvasSize;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    let drawing = false;
+    let currentStroke = { points: [], color: '#000000', size: 2 };
+    let currentColor = '#000000';
+    let currentSize = 2;
+
+    const getPos = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * 400,
+        y: ((clientY - rect.top) / rect.height) * 400,
+      };
+    };
+
+    if (isDrawer && state.phase === 'drawing') {
+      const startStroke = (e) => {
+        drawing = true;
+        const pos = getPos(e);
+        currentStroke = { points: [pos], color: currentColor, size: currentSize };
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = currentSize;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo((pos.x / 400) * canvasSize, (pos.y / 400) * canvasSize);
+      };
+      const moveStroke = (e) => {
+        if (!drawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        currentStroke.points.push(pos);
+        ctx.lineTo((pos.x / 400) * canvasSize, (pos.y / 400) * canvasSize);
+        ctx.stroke();
+      };
+      const endStroke = () => {
+        if (!drawing) return;
+        drawing = false;
+        if (currentStroke.points.length > 1) {
+          this.app.net.pixelDrawingStroke(currentStroke.points, currentStroke.color, currentStroke.size);
+        }
+      };
+      canvas.addEventListener('mousedown', startStroke);
+      canvas.addEventListener('mousemove', moveStroke);
+      canvas.addEventListener('mouseup', endStroke);
+      canvas.addEventListener('mouseleave', endStroke);
+      canvas.addEventListener('touchstart', startStroke, { passive: false });
+      canvas.addEventListener('touchmove', moveStroke, { passive: false });
+      canvas.addEventListener('touchend', endStroke);
+
+      this.center.querySelectorAll('.pd-color').forEach((b) => {
+        b.addEventListener('click', () => {
+          currentColor = b.dataset.color;
+          this.center.querySelectorAll('.pd-color').forEach((c) => c.classList.toggle('active', c === b));
+        });
+      });
+      this.center.querySelectorAll('.pd-size').forEach((b) => {
+        b.addEventListener('click', () => {
+          currentSize = Number(b.dataset.size);
+          this.center.querySelectorAll('.pd-size').forEach((c) => c.classList.toggle('active', c === b));
+        });
+      });
+      this.center.querySelector('[data-pd-clear]')?.addEventListener('click', () => {
+        ctx.fillStyle = '#f3e9c6';
+        ctx.fillRect(0, 0, canvasSize, canvasSize);
+        this.app.net.pixelDrawingStroke([], '#000000', 2); // Clear signal
+      });
+    }
+
+    this.center.querySelector('[data-pd-guess]')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = e.target.guess;
+      const text = input.value.trim();
+      if (!text) return;
+      this.app.net.pixelDrawingGuess(text);
+      input.value = '';
+      sfx.click();
+    });
+    this.bindCommon();
+  }
+
+  /* ================================================================== */
+  /* Lluvia de Barriles (Barrel Rain)                                 */
+  /* ================================================================== */
+  renderBarrelRain(state, me) {
+    const finished = state.phase === 'finished';
+
+    if (finished) {
+      const won = (state.winnerIds || []).includes(this.app.net.youId);
+      this.center.innerHTML = `
+        <p class="mg-kicker">Lluvia de Barriles · resultado</p>
+        <div class="mg-big" style="font-size:clamp(34px,6vw,58px)">${won ? '¡Sobreviviste!' : 'Te aplastaron'}</div>
+        <p class="mg-sub">${escapeHTML(state.reason || '')}</p>
+        <div class="board-players">${state.players.map((p) => `
+          <div class="board-player ${(state.winnerIds || []).includes(p.id) ? 'host' : ''} ${p.status === 'eliminated' ? 'eliminated' : ''}">
+            <img src="${cssUrl(this.app.assets.character(p.char).portrait)}" alt="" />
+            <div><strong>${escapeHTML(p.name)}${p.id === this.app.net.youId ? ' (tú)' : ''}</strong>
+            <span>${p.status === 'eliminated' ? 'eliminado' : 'superviviente'}</span></div>
+          </div>`).join('')}</div>
+        <div class="mg-actions"><button class="btn btn-primary" type="button" data-leave>Volver a la taberna</button></div>`;
+      this.bindCommon();
+      return;
+    }
+
+    this.center.innerHTML = `
+      <div class="br-head">
+        <div class="br-timer"><i data-br-clock>${Math.max(0, Math.ceil((state.phaseEndsAt - Date.now()) / 1000))} s</i></div>
+        <div class="br-survivors">Supervivientes: <b>${state.survivors?.length || state.players.length}</b> / ${state.players.length}</div>
+      </div>
+      <canvas class="br-canvas" width="${this.cw}" height="${this.ch}" style="width:100%;height:100%;image-rendering:pixelated;"></canvas>
+      <div class="mg-actions"><button class="btn btn-ghost" type="button" data-leave>Abandonar</button></div>`;
+
+    const canvas = this.center.querySelector('.br-canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    canvas.width = this.cw;
+    canvas.height = this.ch;
+
+    // Draw barrels and player position (server sends barrels, client tracks own position)
+    const drawBarrels = () => {
+      if (!state.barrels) return;
+      for (const b of state.barrels) {
+        ctx.fillStyle = '#8b4513';
+        ctx.fillRect(b.x * (this.cw / 640), b.y * (this.ch / 384), b.size * (this.cw / 640), b.size * (this.ch / 384));
+        ctx.fillStyle = '#a0522d';
+        ctx.fillRect(b.x * (this.cw / 640) + 2, b.y * (this.ch / 384) + 2, b.size * (this.cw / 640) - 4, 2);
+      }
+    };
+
+    // Send position updates
+    let lastPosSend = 0;
+    const sendPos = (x, y) => {
+      const now = Date.now();
+      if (now - lastPosSend > 100) { // Throttle
+        this.app.net.barrelRainMove(x, y);
+        lastPosSend = now;
+      }
+    };
+
+    // Track mouse/touch for movement
+    const onMove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      sendPos(x, y);
+    };
+    canvas.addEventListener('mousemove', onMove);
+    canvas.addEventListener('touchmove', onMove, { passive: true });
+
+    // Animation loop for barrels
+    const animate = () => {
+      if (!this.open || this.state?.game !== 'barrelRain') return;
+      ctx.clearRect(0, 0, this.cw, this.ch);
+      // Background
+      const sky = stepped(ctx.createLinearGradient(0, 0, 0, this.ch), [[0, '#1a1a2e'], [1, '#0f0f1a']], 4);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, this.cw, this.ch);
+      // Rain effect
+      ctx.fillStyle = 'rgba(100,100,150,0.3)';
+      for (let i = 0; i < 50; i++) {
+        const rx = (i * 73) % this.cw;
+        const ry = (Date.now() * 0.3 + i * 127) % this.ch;
+        ctx.fillRect(rx, ry, 1, 8);
+      }
+      drawBarrels();
+      // Draw player
+      if (me.pos) {
+        const px = me.pos.x;
+        const py = me.pos.y;
+        const def = this.app.assets.character(me.char);
+        drawCharacter(ctx, this.app.assets, def, px, py, 'down', 0, { moving: true, scale: 2 });
+      }
+      requestAnimationFrame(animate);
+    };
+    animate();
+
     this.bindCommon();
   }
 

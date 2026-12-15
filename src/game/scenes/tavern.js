@@ -65,70 +65,120 @@ export class TavernScene extends BaseScene {
     g.fillStyle = 'rgba(129,139,131,0.18)';
     g.fillRect(16, 64, W - 32, 120);
 
-    // Decoración de suelo
-    this.mapDecor.push({ sprite: 'props/dancefloor.png', x: 300, y: 212, sortY: -9999, shadow: false });
-    this.mapDecor.push({ sprite: 'props/rug-red.png', x: 116, y: 282, sortY: -9998 });
-    this.mapDecor.push({ sprite: 'props/rug-green.png', x: 436, y: 338, sortY: -9997 });
+    // Decoración de suelo - centrada y simétrica
+    this.mapDecor.push({ sprite: 'props/dancefloor.png', x: 320, y: 220, sortY: -9999, shadow: false });
+    this.mapDecor.push({ sprite: 'props/rug-red.png', x: 180, y: 290, sortY: -9998 });
+    this.mapDecor.push({ sprite: 'props/rug-green.png', x: 460, y: 290, sortY: -9997 });
 
-    // Barra
-    this.objects.push({ sprite: 'props/bar.png', x: 436, y: 156, sortY: 156, shadowW: 90, shadowAlpha: 0.18 });
-    this.solids.push({ x: 350, y: 130, w: 168, h: 28 });
-    this.candleSpots.push({ x: 372, y: 128 }, { x: 432, y: 128 }, { x: 492, y: 128 });
-    // taburetes
-    for (const x of [366, 392, 418, 444, 470, 496, 520]) {
-      this.objects.push({ sprite: 'objects/furniture/furn-stool.png', x, y: 178, sortY: 178, shadowW: 8 });
-      this.solids.push({ x: x - 5, y: 172, w: 10, h: 6 });
+    // Barra - AL LADO IZQUIERDO (x: 80-180), vertical
+    this.objects.push({ sprite: 'props/bar.png', x: 108, y: 164, sortY: 164, shadowW: 90, shadowAlpha: 0.18, scale: 0.85 });
+    this.solids.push({ x: 48, y: 110, w: 120, h: 108 });
+    this.candleSpots.push({ x: 64, y: 100 }, { x: 108, y: 100 }, { x: 152, y: 100 });
+    // taburetes a la derecha de la barra
+    for (const y of [140, 170, 200, 230, 260]) {
+      this.objects.push({ sprite: 'objects/furniture/furn-stool.png', x: 172, y, sortY: y, shadowW: 8 });
+      this.solids.push({ x: 164, y: y - 6, w: 16, h: 8 });
     }
 
-    // Chimenea y alfombra
-    this.objects.push({ sprite: 'props/fireplace.png', x: 88, y: 232, sortY: 232, shadowW: 44 });
-    this.solids.push({ x: 58, y: 214, w: 60, h: 18 });
-    this.objects.push({ sprite: 'objects/furniture/furn-plant-tall.png', x: 36, y: 298, sortY: 298, shadowW: 9 });
-    this.solids.push({ x: 30, y: 292, w: 12, h: 6 });
-    this.firePos = { x: 88, y: 204 };
+    // Chimenea y alfombra - CENTRO IZQUIERDA
+    this.objects.push({ sprite: 'props/fireplace.png', x: 120, y: 280, sortY: 280, shadowW: 44 });
+    this.solids.push({ x: 90, y: 262, w: 60, h: 18 });
+    this.objects.push({ sprite: 'objects/furniture/furn-plant-tall.png', x: 56, y: 330, sortY: 330, shadowW: 9 });
+    this.solids.push({ x: 50, y: 324, w: 12, h: 6 });
+    this.firePos = { x: 120, y: 252 };
 
-    // Mesas
-    this.addTable(208, 282, true);
-    this.addTable(438, 292, false);
-    this.addTable(548, 238, false);
-    this.addTable(152, 352, false);
+    // MESAS ORGANIZADAS - zona derecha (barra izquierda) y centro
+    // Fila superior: 2 mesas de juego
+    this.addTable(320, 160, false);    // Mesa 1 - Dados del Mentiroso
+    this.addTable(480, 160, false);    // Mesa 2 - Dibuja y Adivina
+    // Fila central: mesa de cartas + 2 mesas regulares
+    this.addTable(280, 250, true);     // Mesa de cartas (centro)
+    this.addTable(440, 250, false);    // Mesa regular
+    this.addTable(560, 250, false);    // Mesa regular
+    // Fila inferior: 2 mesas regulares + Blackjack
+    this.addTable(200, 330, false);    // Mesa regular
+    this.addTable(440, 330, false);    // Mesa regular
+    this.addTable(560, 330, false);    // Blackjack
 
-    // Cartel de la carrera
-    this.objects.push({ sprite: 'props/race-board.png', x: 500, y: 250, sortY: 250, shadowW: 26 });
-    this.solids.push({ x: 490, y: 244, w: 20, h: 8 });
-    // Cajas y barriles
+    // Cartelitos de minijuegos nuevos (pixel art signage)
+    this.objects.push({
+      draw: (ctx) => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#2b1d26';
+        ctx.fillRect(302, 138, 36, 22);
+        ctx.fillStyle = '#6b422b';
+        ctx.fillRect(304, 140, 32, 18);
+        ctx.fillStyle = '#8a5b3b';
+        ctx.fillRect(305, 141, 30, 16);
+        ctx.fillStyle = '#f2ce6b';
+        ctx.font = '7px "Jersey 10", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('DADOS', 320, 151);
+        ctx.fillText('MENTIROSO', 320, 159);
+        ctx.restore();
+      },
+      x: 320, y: 136, sortY: 136, shadowW: 10,
+    });
+    this.solids.push({ x: 312, y: 132, w: 16, h: 8 });
+
+    this.objects.push({
+      draw: (ctx) => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#2b1d26';
+        ctx.fillRect(462, 138, 36, 22);
+        ctx.fillStyle = '#6b422b';
+        ctx.fillRect(464, 140, 32, 18);
+        ctx.fillStyle = '#8a5b3b';
+        ctx.fillRect(465, 141, 30, 16);
+        ctx.fillStyle = '#f2ce6b';
+        ctx.font = '7px "Jersey 10", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('DIBUJA', 480, 151);
+        ctx.fillText('Y ADIVINA', 480, 159);
+        ctx.restore();
+      },
+      x: 480, y: 136, sortY: 136, shadowW: 10,
+    });
+    this.solids.push({ x: 472, y: 132, w: 16, h: 8 });
+
+    // Cartel de la carrera (cerca de la chimenea)
+    this.objects.push({ sprite: 'props/race-board.png', x: 240, y: 280, sortY: 280, shadowW: 26 });
+    this.solids.push({ x: 230, y: 274, w: 20, h: 8 });
+    // Cajas y barriles decorativos
     for (const [sprite, x, y, sw] of [
-      ['props/barrel.png', 344, 134, 12],
-      ['props/barrel.png', 362, 134, 12],
-      ['props/crate.png', 338, 158, 12],
-      ['props/crate.png', 606, 142, 12],
-      ['props/barrel.png', 606, 186, 12],
+      ['props/barrel.png', 30, 130, 12],
+      ['props/barrel.png', 30, 160, 12],
+      ['props/crate.png', 30, 190, 12],
+      ['props/crate.png', 610, 130, 12],
+      ['props/barrel.png', 610, 160, 12],
+      ['props/barrel.png', 610, 190, 12],
     ]) {
       this.objects.push({ sprite, x, y, sortY: y, shadowW: sw });
       this.solids.push({ x: x - 7, y: y - 7, w: 14, h: 8 });
     }
-    // Plantas
-    for (const [x, y] of [[36, 366], [604, 340], [372, 74], [116, 74]]) {
+    // Plantas en esquinas
+    for (const [x, y] of [[36, 366], [604, 340], [36, 74], [604, 74]]) {
       this.objects.push({ sprite: 'objects/furniture/furn-plant-leaf.png', x, y, sortY: y, shadowW: 10 });
       if (y > 300) this.solids.push({ x: x - 6, y: y - 6, w: 12, h: 6 });
     }
 
     // Decoración nueva: caldero, pociones, cristales, libreros, alfombras y antorchas.
     const newDecor = [
-      ['props/new/cauldron-big.png', 148, 224, 14, true],
-      ['props/new/potion-shelf.png', 560, 116, 10, true],
-      ['props/new/bookshelf-tall.png', 250, 112, 10, true],
-      ['props/new/bookshelf.png', 340, 112, 10, true],  // Moved right to avoid overlap
-      ['props/new/crystal-blue.png', 168, 196, 6, false],  // Moved up
-      ['props/new/crystal-purple.png', 192, 200, 6, false],  // Spread out
-      ['props/new/crystal-green.png', 168, 212, 6, false],  // Spread out
-      ['props/new/torch-stand.png', 336, 196, 8, true],
-      ['props/new/torch-stand.png', 596, 236, 8, true],
-      ['props/new/lantern-stand.png', 622, 300, 8, true],
+      ['props/new/cauldron-big.png', 220, 180, 14, true],
+      ['props/new/potion-shelf.png', 580, 100, 10, true],
+      ['props/new/bookshelf-tall.png', 540, 100, 10, true],
+      ['props/new/crystal-blue.png', 200, 220, 6, false],
+      ['props/new/crystal-purple.png', 240, 220, 6, false],
+      ['props/new/crystal-green.png', 220, 250, 6, false],
+      ['props/new/torch-stand.png', 280, 180, 8, true],
+      ['props/new/torch-stand.png', 580, 220, 8, true],
+      ['props/new/lantern-stand.png', 620, 300, 8, true],
       ['props/new/large-plant.png', 46, 314, 6, false],
-      ['props/new/table-map.png', 250, 188, 16, true],
-      ['props/new/rug-purple.png', 380, 242, 18, false],
-      ['props/new/rug-blue.png', 512, 190, 18, false],
+      ['props/new/table-map.png', 320, 100, 16, true],
+      ['props/new/rug-purple.png', 380, 220, 18, false],
+      ['props/new/rug-blue.png', 520, 170, 18, false],
     ];
     for (const [sprite, x, y, sw, solid] of newDecor) {
       this.objects.push({ sprite, x, y, sortY: y, shadowW: sw, shadowAlpha: 0.18 });
@@ -145,35 +195,67 @@ export class TavernScene extends BaseScene {
     this.objects.push({ sprite: 'props/new/tree-birch.png', x: 62, y: 98, sortY: 98, shadowW: 18 });
     this.objects.push({ sprite: 'props/new/bush-0.png', x: 620, y: 360, sortY: 360, shadowW: 12 });
 
-    // Tablón del ranking global (interactivo)
-    this.rankingPos = { x: 392, y: 122 };
+    // Tablón del ranking global (interactivo) - PARED NORTE CENTRO
+    this.rankingPos = { x: 320, y: 96 };
     this.objects.push({
-      x: 392, y: 122, sortY: 122, shadowW: 34, shadowAlpha: 0.12,
+      x: 320, y: 96, sortY: 96, shadowW: 44, shadowAlpha: 0.12,
       draw: (ctx) => {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.fillStyle = '#2b1d26';
-        ctx.fillRect(358, 64, 68, 58);
+        ctx.fillRect(276, 38, 88, 58);
         ctx.fillStyle = '#6b422b';
-        ctx.fillRect(361, 67, 62, 52);
+        ctx.fillRect(279, 41, 82, 52);
         ctx.fillStyle = '#8a5b3b';
-        ctx.fillRect(363, 69, 58, 48);
+        ctx.fillRect(281, 43, 78, 48);
         ctx.fillStyle = '#4a2d22';
-        for (let i = 0; i < 5; i++) ctx.fillRect(366, 74 + i * 8, 52, 1);
+        for (let i = 0; i < 5; i++) ctx.fillRect(284, 48 + i * 8, 72, 1);
         ctx.fillStyle = '#f2ce6b';
         ctx.font = '8px "Jersey 10", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('TOP 10', 392, 79);
+        ctx.fillText('TOP 10', 320, 53);
         ctx.fillStyle = '#f3e9c6';
         ctx.font = '6px "Jersey 10", sans-serif';
-        ['1  ★', '2  ★', '3  ★', '4  ·', '5  ·'].forEach((line, i) => ctx.fillText(line, 392, 90 + i * 6));
+        ['1  ★', '2  ★', '3  ★', '4  ·', '5  ·'].forEach((line, i) => ctx.fillText(line, 320, 64 + i * 6));
         ctx.fillStyle = '#e6bd63';
-        ctx.fillRect(371, 62, 42, 2);
+        ctx.fillRect(291, 36, 58, 2);
         ctx.restore();
       },
     });
 
-    // Rockola interactiva
+    // Tablón de misiones diarias - PARED NORTE CENTRO (a la derecha del ranking)
+    this.missionsPos = { x: 440, y: 96 };
+    this.objects.push({
+      x: 440, y: 96, sortY: 96, shadowW: 44, shadowAlpha: 0.12,
+      draw: (ctx) => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#2b1d26';
+        ctx.fillRect(396, 38, 88, 58);
+        ctx.fillStyle = '#6b422b';
+        ctx.fillRect(399, 41, 82, 52);
+        ctx.fillStyle = '#8a5b3b';
+        ctx.fillRect(401, 43, 78, 48);
+        ctx.fillStyle = '#4a2d22';
+        for (let i = 0; i < 3; i++) ctx.fillRect(404, 48 + i * 12, 72, 1);
+        ctx.fillStyle = '#f2ce6b';
+        ctx.font = '8px "Jersey 10", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('MISIONES', 440, 53);
+        ctx.fillStyle = '#f3e9c6';
+        ctx.font = '6px "Jersey 10", sans-serif';
+        const missions = Save.missionList?.() || [];
+        missions.slice(0, 3).forEach((m, i) => {
+          const txt = m.claimed ? '✓ ' + m.name.slice(0, 8) : m.progress >= m.target ? '★ ' + m.name.slice(0, 8) : m.name.slice(0, 10);
+          ctx.fillText(txt, 440, 64 + i * 12);
+        });
+        ctx.fillStyle = '#e6bd63';
+        ctx.fillRect(411, 36, 58, 2);
+        ctx.restore();
+      },
+    });
+
+    // Rockola interactiva - ESQUINA DERECHA ABAJO
     this.jukeboxPos = { x: 602, y: 332 };
     this.objects.push({
       x: 602, y: 332, sortY: 332, shadowW: 18,
@@ -181,7 +263,7 @@ export class TavernScene extends BaseScene {
     });
     this.solids.push({ x: 592, y: 326, w: 20, h: 8 });
 
-    // Puerta de salida al fondo
+    // Puerta de salida al fondo - CENTRO ABAJO
     this.objects.push({
       draw: (ctx) => {
         ctx.fillStyle = '#2b1d26';
@@ -202,23 +284,28 @@ export class TavernScene extends BaseScene {
       sortY: 388,
     });
 
-    // Luces colgantes
-    this.chandeliers = [{ x: 280, y: 58 }, { x: 486, y: 58 }];
-    this.candleSpots.push({ x: 208, y: 266 }, { x: 438, y: 276 }, { x: 548, y: 222 }, { x: 152, y: 336 }, { x: 596, y: 200 });
+    // Luces colgantes - simétricas
+    this.chandeliers = [{ x: 240, y: 58 }, { x: 400, y: 58 }, { x: 560, y: 58 }];
+    this.candleSpots.push({ x: 320, y: 234 }, { x: 480, y: 234 }, { x: 280, y: 314 }, { x: 440, y: 314 }, { x: 560, y: 314 });
 
-    // NPC tabernero
-    this.bartender = { x: 436, y: 118, char: 'oro', name: 'Rufián' };
+    // NPC tabernero - detrás de la barra
+    this.bartender = { x: 108, y: 90, char: 'oro', name: 'Rufián' };
     this.tables = [
-      { x: 208, y: 282, kind: 'cards' },
-      { x: 438, y: 292, kind: 'table' },
-      { x: 548, y: 238, kind: 'table' },
-      { x: 152, y: 352, kind: 'table' },
+      { x: 320, y: 160, kind: 'dice' },
+      { x: 480, y: 160, kind: 'draw' },
+      { x: 280, y: 250, kind: 'cards' },
+      { x: 440, y: 250, kind: 'table' },
+      { x: 560, y: 250, kind: 'table' },
+      { x: 200, y: 330, kind: 'table' },
+      { x: 440, y: 330, kind: 'table' },
+      { x: 560, y: 330, kind: 'blackjack' },
     ];
 
     this.glowSpots.push(
       { x: this.firePos.x, y: this.firePos.y + 2, r: 58, alpha: 0.24 },
-      { x: 280, y: 84, r: 42, alpha: 0.18 },
-      { x: 486, y: 84, r: 42, alpha: 0.18 },
+      { x: 240, y: 84, r: 42, alpha: 0.18 },
+      { x: 400, y: 84, r: 42, alpha: 0.18 },
+      { x: 560, y: 84, r: 42, alpha: 0.18 },
     );
     for (const c of this.candleSpots) this.glowSpots.push({ x: c.x, y: c.y, r: 18, alpha: 0.12 });
 
@@ -230,14 +317,19 @@ export class TavernScene extends BaseScene {
         action: () => this.petPet(),
       },
       {
-        id: 'bar', x: 436, y: 158, radius: 44, priority: 3, icon: '♪',
+        id: 'bar', x: 108, y: 164, radius: 44, priority: 3, icon: '♪',
         label: 'Pedir algo en la barra', sub: 'Rufián sirve bebidas y comidas con poderes.',
         action: () => this.app.ui.openBarMenu(this),
       },
       {
-        id: 'ranking', x: 392, y: 138, radius: 38, priority: 3, icon: '★',
+        id: 'ranking', x: 320, y: 112, radius: 38, priority: 3, icon: '★',
         label: 'Tablón del Ranking Global', sub: 'Top 10 de la taberna · toca para verlo.',
         action: () => this.app.ui.openRanking(),
+      },
+      {
+        id: 'missions', x: 440, y: 112, radius: 38, priority: 3, icon: '✦',
+        label: 'Tablón de Misiones Diarias', sub: '3 misiones nuevas cada día · recompensas.',
+        action: () => this.app.ui.openMissions(),
       },
       {
         id: 'jukebox', x: 602, y: 335, radius: 34, priority: 3, icon: '♫',
@@ -245,38 +337,38 @@ export class TavernScene extends BaseScene {
         action: () => this.app.ui.openJukebox(),
       },
       {
-        id: 'pinata', x: 356, y: 208, radius: 40, priority: 6, icon: '★', dynamic: true,
+        id: 'pinata', x: 120, y: 200, radius: 40, priority: 6, icon: '★', dynamic: true,
         hidden: () => !this.pinata,
         label: 'Golpear la piñata de monedas', sub: () => this.pinata ? `Entre todos · ${this.pinata.hp}/${this.pinata.maxHp} golpes` : 'Aparece cada pocos minutos.',
         action: () => this.hitPinataLocal(),
       },
       {
-        id: 'table-cards', x: 208, y: 276, radius: 38, priority: 4, icon: '⚔',
+        id: 'table-cards', x: 280, y: 244, radius: 38, priority: 4, icon: '⚔',
         label: 'Mesa de cartas', sub: 'Duelo de reflejos · Conecta 4 Rápido · apuestas opcionales.',
         action: () => this.app.ui.openTableMenu(this),
       },
       {
-        id: 'impostor', x: 438, y: 286, radius: 36, priority: 3, icon: '?',
+        id: 'impostor', x: 440, y: 244, radius: 36, priority: 3, icon: '?',
         label: 'El Impostor de la Taberna', sub: '3 a 12 jugadores · pistas, secretos y calabozo.',
         action: () => this.app.ui.openBoardLobby(this, 'impostor'),
       },
       {
-        id: 'rps', x: 548, y: 232, radius: 36, priority: 3, icon: '✦',
+        id: 'rps', x: 560, y: 244, radius: 36, priority: 3, icon: '✦',
         label: 'Piedra, Papel, Tijera o Hechizo', sub: '2 jugadores · mejor de 3 con cartas y apuesta.',
         action: () => this.app.ui.openBoardLobby(this, 'rps'),
       },
       {
-        id: 'blackjack', x: 152, y: 346, radius: 36, priority: 3, icon: '♥',
+        id: 'blackjack', x: 560, y: 324, radius: 36, priority: 3, icon: '♥',
         label: 'Blackjack del Tabernero', sub: '1 a 6 jugadores contra Rufián · apuesta monedas.',
         action: () => this.app.ui.openBoardLobby(this, 'blackjack'),
       },
       {
-        id: 'race', x: 500, y: 242, radius: 40, priority: 4, icon: '➜',
+        id: 'race', x: 240, y: 272, radius: 40, priority: 4, icon: '➜',
         label: 'Apuntarse a la carrera de mascotas', sub: '2 a 8 jugadores · gana quien más rápido toque.',
         action: () => this.app.ui.openRaceLobby(this),
       },
       {
-        id: 'fire', x: 88, y: 232, radius: 38, priority: 2, icon: '♨',
+        id: 'fire', x: 120, y: 280, radius: 38, priority: 2, icon: '♨',
         label: 'Calentarse junto a la chimenea', sub: 'El fuego crepita y la madera huele a bosque.',
         action: () => this.warmUp(),
       },
@@ -299,7 +391,7 @@ export class TavernScene extends BaseScene {
   litterAllowedAt(x, y) {
     if (x < 30 || x > this.w - 30 || y < 78 || y > this.h - 40) return false;
     // la trastienda de la barra no es accesible
-    if (x > 344 && x < 532 && y < 176) return false;
+    if (x > 34 && x < 180 && y < 180) return false;
     return !this.collidesAt(x, y, 5);
   }
 
@@ -404,23 +496,23 @@ export class TavernScene extends BaseScene {
   onPinataSpawn(data) {
     this.pinata = data ? { ...data } : null;
     this.pinataBounce = 1;
-    if (data) this.particles.confetti(356, 170, 24);
+    if (data) this.particles.confetti(120, 170, 24);
   }
 
   onPinataHit(data) {
     if (!this.pinata) return;
     this.pinata.hp = data.hp;
     this.pinataBounce = 1;
-    this.particles.coins(356, 186, 5);
-    this.particles.sparkle(356, 180, '#f2ce6b', 6);
+    this.particles.coins(120, 186, 5);
+    this.particles.sparkle(120, 180, '#f2ce6b', 6);
     sfx.tap?.();
   }
 
   onPinataBreak() {
     this.pinata = null;
-    this.particles.confetti(356, 180, 70);
-    this.particles.coins(356, 190, 16);
-    this.particles.sparkle(356, 180, '#f2ce6b', 20);
+    this.particles.confetti(120, 180, 70);
+    this.particles.coins(120, 190, 16);
+    this.particles.sparkle(120, 180, '#f2ce6b', 20);
     sfx.pinata?.();
   }
 
@@ -428,23 +520,22 @@ export class TavernScene extends BaseScene {
     if (!this.pinata) return;
     this.app.net.pinataHit();
     this.pinataBounce = 1;
-    this.particles.sparkle(356, 184, '#f2ce6b', 4);
+    this.particles.sparkle(120, 184, '#f2ce6b', 4);
   }
 
   onThrowLanded(data) {
     if (!data) return;
     const from = data.fromId === this.ownId ? this.player : this.remotes.get(data.fromId);
     const to = data.toId === this.ownId ? this.player : this.remotes.get(data.toId);
-    const fx = from?.x ?? 356;
+    const fx = from?.x ?? 120;
     const fy = from?.y ?? 220;
-    const tx = to?.x ?? 356;
+    const tx = to?.x ?? 120;
     const ty = to?.y ?? 220;
     this.throws.push({ kind: data.kind || 'cake', fx, fy, tx, ty, t: 0, dur: 0.62 });
     this.splats.set(data.toId, { kind: data.kind, fromName: data.fromName, ts: Date.now() });
     sfx.throw?.();
     if (data.toId === this.ownId) sfx.splat?.();
   }
-
 
 
   updateExtra(dt) {
@@ -525,7 +616,7 @@ export class TavernScene extends BaseScene {
     this.smokeTimer += dt;
     if (this.smokeTimer > 0.7) {
       this.smokeTimer = 0;
-      this.particles.smoke(92, 150, 1);
+      this.particles.smoke(124, 198, 1);
     }
     // mantener orden de la lista de jugadores
     if (this._uiTimer == null) this._uiTimer = 0;
@@ -588,7 +679,7 @@ export class TavernScene extends BaseScene {
     if (this.pinata) {
       list.push({
         y: 196,
-        draw: (ctx) => this.drawPinata(ctx, 356, 196, this.pinata, this.pinataBounce, this.time),
+        draw: (ctx) => this.drawPinata(ctx, 120, 196, this.pinata, this.pinataBounce, this.time),
       });
     }
     if (this.bartender) {
@@ -641,7 +732,7 @@ export class TavernScene extends BaseScene {
     ctx.strokeStyle = '#c9a27a';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(356, 48);
+    ctx.moveTo(120, 48);
     ctx.lineTo(cx, cy - 18);
     ctx.stroke();
     // cuerpo del burrito piñata
@@ -748,7 +839,7 @@ export class TavernScene extends BaseScene {
     if (night <= 0.02) return;
     const a = Math.min(1, night * 1.12);
     // ventanas del fondo encendidas
-    for (const x of [116, 372, 560]) {
+    for (const x of [116, 320, 520]) {
       drawGlow(ctx, x, 34, 26, '255,196,100', 0.18 * a, this.time);
       ctx.save();
       ctx.globalAlpha = 0.4 * a;
@@ -787,29 +878,33 @@ export class TavernScene extends BaseScene {
     ctx.font = '8px "Jersey 10", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(172, 236, 74, 13);
+    ctx.fillRect(284, 116, 74, 13);
     ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('MESA DE DUELO', 209, 245);
+    ctx.fillText('MESA DE DUELO', 321, 125);
     ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(462, 192, 78, 13);
+    ctx.fillRect(444, 116, 78, 13);
     ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('CARRERA', 501, 201);
+    ctx.fillText('CARRERA', 483, 125);
     ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(400, 262, 78, 12);
+    ctx.fillRect(404, 206, 78, 12);
     ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('IMPOSTOR', 439, 271);
+    ctx.fillText('IMPOSTOR', 443, 215);
     ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(512, 210, 74, 12);
+    ctx.fillRect(524, 206, 74, 12);
     ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('CARTAS', 549, 219);
+    ctx.fillText('CARTAS', 561, 215);
     ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(116, 324, 74, 12);
+    ctx.fillRect(164, 286, 74, 12);
     ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('BLACKJACK', 153, 333);
+    ctx.fillText('BLACKJACK', 201, 295);
     ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(366, 42, 52, 11);
+    ctx.fillRect(286, 42, 52, 11);
     ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('RANKING', 392, 50);
+    ctx.fillText('RANKING', 312, 50);
+    ctx.fillStyle = 'rgba(23,18,30,0.86)';
+    ctx.fillRect(406, 42, 52, 11);
+    ctx.fillStyle = '#f2ce6b';
+    ctx.fillText('MISIONES', 432, 50);
     ctx.restore();
     // fuego
     const fire = this.assets.img(`props/fire-${Math.floor(this.time * 9) % 6}.png`);
@@ -830,7 +925,7 @@ export class TavernScene extends BaseScene {
       drawGlow(ctx, g.x, g.y, g.r, g.color || '255,196,100', g.alpha ?? 0.16, this.time);
     }
     // pista de baile
-    this.warmGlow(ctx, 356, 250, 74, 0.012);
+    this.warmGlow(ctx, 320, 260, 74, 0.012);
     ctx.save();
     ctx.globalAlpha = 0.018;
     ctx.fillStyle = '#ffb65c';
@@ -876,8 +971,8 @@ export class TavernScene extends BaseScene {
   orderDrink() {
     if (this._drinkCooldown > this.time) return;
     this._drinkCooldown = this.time + 20;
-    this.particles.sparkle(436, 132, '#f2ce6b', 10);
-    this.particles.float(436, 120, '¡Salud!', '#f2ce6b');
+    this.particles.sparkle(108, 132, '#f2ce6b', 10);
+    this.particles.float(108, 120, '¡Salud!', '#f2ce6b');
     this.particles.hearts(this.pet.x, this.pet.y - 12);
     sfx.feed();
     const lines = [

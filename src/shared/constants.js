@@ -22,9 +22,9 @@ export const TAVERN = {
 };
 
 export const ADVENTURE = {
-  w: 1920,
-  h: 1152,
-  bounds: { minX: 30, maxX: 1890, minY: 30, maxY: 1122 },
+  w: 2560,
+  h: 1408,
+  bounds: { minX: 30, maxX: 2530, minY: 30, maxY: 1378 },
   spawn: { x: 260, y: 1080 },
 };
 
@@ -58,6 +58,9 @@ export const BOARD = {
   rps: { min: 2, max: 2, roundMs: 15000, base: 25, name: 'Piedra, Papel, Tijera o Hechizo' },
   blackjack: { min: 1, max: 6, base: 25, name: 'Blackjack del Tabernero' },
   impostor: { min: 3, max: 12, clueMs: 30000, voteMs: 25000, base: 30, name: 'El Impostor de la Taberna' },
+  liarsDice: { min: 2, max: 6, roundMs: 30000, base: 35, name: 'Dados del Mentiroso' },
+  pixelDrawing: { min: 3, max: 10, roundMs: 40000, drawMs: 25000, guessMs: 10000, base: 40, name: 'Dibuja y Adivina' },
+  barrelRain: { min: 2, max: 8, roundMs: 30000, base: 30, name: 'Lluvia de Barriles' },
 };
 
 export const BOARD_GAMES = Object.keys(BOARD);

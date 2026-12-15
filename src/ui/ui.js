@@ -19,9 +19,12 @@ const TABLE_UI = {
   rps: { name: 'Piedra, Papel, Tijera o Hechizo', icon: '✦', min: 2, max: 2, hint: 'Dos jugadores al mejor de 3. El hechizo vence a piedra y tijera; el papel lo absorbe.' },
   blackjack: { name: 'Blackjack del Tabernero', icon: '♥', min: 1, max: 6, hint: 'De 1 a 6 jugadores contra Rufián. Pide cartas, plántate y acerca al 21.' },
   impostor: { name: 'El Impostor de la Taberna', icon: '?', min: 3, max: 12, hint: 'De 3 a 12 jugadores. Una palabra secreta, pistas por turno y una votación al calabozo.' },
+  liarsDice: { name: 'Dados del Mentiroso', icon: '🎲', min: 2, max: 6, hint: 'De 2 a 6 jugadores. Apuesta la cantidad de dados con una cara. ¡Duda o sube la apuesta!' },
+  pixelDrawing: { name: 'Dibuja y Adivina', icon: '🎨', min: 3, max: 10, hint: 'De 3 a 10 jugadores. Uno dibuja en pixel art, los demás adivinan la palabra.' },
+  barrelRain: { name: 'Lluvia de Barriles', icon: '🛢️', min: 2, max: 8, hint: 'De 2 a 8 jugadores. Esquiva barriles que caen del techo. ¡El último en pie gana!' },
 };
 
-const GAME_ORDER = ['race', 'duel', 'connect4', 'rps', 'blackjack', 'impostor'];
+const GAME_ORDER = ['race', 'duel', 'connect4', 'rps', 'blackjack', 'impostor', 'liarsDice', 'pixelDrawing', 'barrelRain'];
 
 export class UI {
   constructor(app) {
@@ -46,7 +49,7 @@ export class UI {
       'friends-btn', 'friends-badge', 'ranking-btn',
       'zone-kicker', 'zone-name', 'zone-sub', 'room-plaque', 'room-code', 'room-count', 'copy-room', 'room-leave',
       'coin-chip', 'coins', 'pet-chip', 'pet-level', 'pet-xp-fill', 'hud-pet-portrait', 'players-btn', 'players-count', 'menu-btn',
-      'act-btn', 'act-icon', 'act-label', 'pet-btn', 'bag-btn', 'chat-btn', 'context-prompt',
+      'act-btn', 'act-icon', 'act-label', 'pet-btn', 'bag-btn', 'chat-btn', 'context-prompt', 'context-float-btn',
       'joystick', 'joystick-knob', 'key-hint', 'chat-bar', 'chat-log', 'chat-input', 'chat-form', 'chat-close',
       'toast-layer', 'invite-layer', 'modal-layer', 'minigame-layer', 'zone-banner', 'zone-banner-kicker',
       'zone-banner-title', 'zone-banner-sub', 'room-banner', 'game-canvas',
@@ -112,6 +115,15 @@ export class UI {
       this.syncSound();
       this.toast(muted ? 'Música y efectos apagados.' : 'Música de taberna encendida.', muted ? 'info' : 'good');
     });
+    
+    // Close chat when clicking outside on mobile
+    document.addEventListener('click', (e) => {
+      const isMobile = window.matchMedia?.('(pointer: coarse)').matches;
+      if (isMobile && this.chatOpen && !e.target.closest('#chat-bar') && !e.target.closest('#chat-btn')) {
+        this.toggleChat(false);
+      }
+    });
+    
     this.buildEmoteBar();
     const rpg = (id, fn) => {
       const node = el[id];
@@ -1230,10 +1242,18 @@ export class UI {
   setPrompt({ label, sub, key = this.app.isTouch ? 'TOCA' : 'E', icon = '✦', onAct }) {
     key = this.app.isTouch ? 'TOCA' : key;
     this.currentPrompt = { label, sub, key, icon, onAct };
+    const isMobile = window.matchMedia?.('(pointer: coarse)').matches;
     const el = this.el['context-prompt'];
-    el.classList.remove('hidden');
-    el.innerHTML = `<span class="prompt-icon" aria-hidden="true">${escapeHTML(icon)}</span><span><b>${escapeHTML(label)}</b>${sub ? ` <span class="prompt-sub">${escapeHTML(sub)}</span>` : ''}</span><span class="key">${escapeHTML(key)}</span>`;
-    el.onclick = () => { sfx.click(); onAct?.(); };
+    if (!isMobile) {
+      // Desktop: show center prompt
+      el.classList.remove('hidden');
+      el.innerHTML = `<span class="prompt-icon" aria-hidden="true">${escapeHTML(icon)}</span><span><b>${escapeHTML(label)}</b>${sub ? ` <span class="prompt-sub">${escapeHTML(sub)}</span>` : ''}</span><span class="key">${escapeHTML(key)}</span>`;
+      el.onclick = () => { sfx.click(); onAct?.(); };
+    } else {
+      // Mobile: hide center prompt, show floating button
+      el.classList.add('hidden');
+      this.setContextFloatBtn({ icon, label, onAct });
+    }
   }
 
   updatePromptSub(sub) {
@@ -1247,6 +1267,46 @@ export class UI {
     this.currentPrompt = null;
     this.el['context-prompt'].classList.add('hidden');
     this.el['context-prompt'].innerHTML = '';
+    // Also hide floating button
+    this.setContextFloatBtn(null);
+  }
+
+  /** Set contextual floating action button (mobile replacement for center prompt) */
+  setContextFloatBtn(opts) {
+    const btn = this.el['context-float-btn'];
+    if (!btn) return;
+    if (!opts || (!opts.icon && !opts.onAct)) {
+      btn.classList.add('hidden');
+      btn.classList.remove('has-notification');
+      btn.onclick = null;
+      return;
+    }
+    const { icon = '✦', label = '', onAct, showNotification = false } = opts;
+    btn.textContent = icon;
+    btn.title = label;
+    btn.classList.remove('hidden');
+    btn.classList.toggle('has-notification', showNotification);
+    btn.onclick = () => { sfx.click(); onAct?.(); };
+  }
+
+  /** Show/hide new message indicator on chat button */
+  setChatNotification(show) {
+    const btn = this.el['chat-btn'];
+    if (!btn) return;
+    btn.classList.toggle('has-notification', show);
+    if (show && !this.chatOpen) {
+      // Add visual indicator if not already present
+      if (!btn.querySelector('.chat-notif-dot')) {
+        const dot = document.createElement('span');
+        dot.className = 'chat-notif-dot';
+        dot.style.cssText = 'position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;background:#e05a5a;border:2px solid #140b07;animation:pulse-dot 1.5s ease-in-out infinite;';
+        btn.style.position = 'relative';
+        btn.appendChild(dot);
+      }
+    } else {
+      const dot = btn.querySelector('.chat-notif-dot');
+      if (dot) dot.remove();
+    }
   }
 
   setAction({ label, icon = '✦', enabled = true }) {
@@ -1258,7 +1318,13 @@ export class UI {
   toggleChat(open) {
     if (!this.app.isInTavern()) return;
     this.chatOpen = open;
-    this.el['chat-bar'].classList.toggle('hidden', !open);
+    const isMobile = window.matchMedia?.('(pointer: coarse)').matches;
+    if (isMobile) {
+      this.el['chat-bar'].classList.toggle('open', open);
+      this.el['chat-bar'].classList.remove('hidden');
+    } else {
+      this.el['chat-bar'].classList.toggle('hidden', !open);
+    }
     if (open) {
       this.app.input?.setEnabled(false);
       setTimeout(() => this.el['chat-input'].focus(), 30);
@@ -1266,6 +1332,8 @@ export class UI {
       this.el['chat-input'].blur();
       this.app.syncInputState?.();
     }
+    // Hide new message indicator when chat opens
+    if (open) this.setChatNotification(false);
   }
 
   setChatUI(enabled) {
@@ -2299,7 +2367,7 @@ export class UI {
     const app = this.app;
     const meta = TABLE_UI[game];
     if (!meta) return;
-    const isBoard = ['connect4', 'rps', 'blackjack', 'impostor'].includes(game);
+    const isBoard = ['connect4', 'rps', 'blackjack', 'impostor', 'liarsDice', 'pixelDrawing', 'barrelRain'].includes(game);
     if (!this._tableBets) this._tableBets = {};
     const bet = this._tableBets[game] ?? 0;
     let bodyEl = null;

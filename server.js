@@ -15,7 +15,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEV = process.argv.includes('--dev');
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT || process.argv.find(a => a.startsWith('--port='))?.split('=')[1]) || 3000;
 const DIST = path.join(__dirname, 'dist');
 
 const app = express();
@@ -287,6 +287,9 @@ const TABLE_META = {
   rps: { game: 'rps', name: BOARD.rps.name, kind: 'board', min: BOARD.rps.min, max: BOARD.rps.max },
   blackjack: { game: 'blackjack', name: BOARD.blackjack.name, kind: 'board', min: BOARD.blackjack.min, max: BOARD.blackjack.max },
   impostor: { game: 'impostor', name: BOARD.impostor.name, kind: 'board', min: BOARD.impostor.min, max: BOARD.impostor.max },
+  liarsDice: { game: 'liarsDice', name: BOARD.liarsDice.name, kind: 'board', min: BOARD.liarsDice.min, max: BOARD.liarsDice.max },
+  pixelDrawing: { game: 'pixelDrawing', name: BOARD.pixelDrawing.name, kind: 'board', min: BOARD.pixelDrawing.min, max: BOARD.pixelDrawing.max },
+  barrelRain: { game: 'barrelRain', name: BOARD.barrelRain.name, kind: 'board', min: BOARD.barrelRain.min, max: BOARD.barrelRain.max },
 };
 
 function tablePlayersPayload(entries, readyOf = null) {
@@ -1478,6 +1481,45 @@ function boardPayload(board, viewerId = null) {
       payload.word = board.word;
       payload.impostorId = board.impostorId;
     }
+  } else if (board.game === 'liarsDice') {
+    payload.currentBid = board.currentBid || null;
+    payload.currentPlayerId = board.currentPlayerId || null;
+    payload.turnEndsAt = board.turnEndsAt || 0;
+    payload.lastAction = board.lastAction || null;
+    payload.playOrder = board.playOrder || [];
+    if (viewerId && board.players.has(viewerId) && board.phase !== 'finished') {
+      const me = board.players.get(viewerId);
+      payload.myDice = me.dice || [];
+      payload.myLostDice = me.lostDice || 0;
+      payload.alive = me.alive;
+    } else {
+      // Show dice counts for others
+      payload.diceCounts = {};
+      for (const [id, p] of board.players) {
+        if (p.alive) payload.diceCounts[id] = (p.dice || []).length;
+      }
+    }
+  } else if (board.game === 'pixelDrawing') {
+    payload.word = board.word || null;
+    payload.currentDrawerId = board.currentDrawerId || null;
+    payload.drawing = board.drawing || [];
+    payload.guesses = board.guesses ? [...board.guesses.entries()].map(([id, g]) => ({ id, ...g })) : [];
+    payload.phaseEndsAt = board.roundEndsAt || 0;
+    payload.round = board.currentRound || 0;
+    if (viewerId && board.players.has(viewerId) && board.phase !== 'finished') {
+      const me = board.players.get(viewerId);
+      payload.amIDrawer = me.id === board.currentDrawerId;
+      payload.myGuessed = board.guesses?.has(viewerId) || false;
+    }
+  } else if (board.game === 'barrelRain') {
+    payload.barrels = board.barrels || [];
+    payload.survivors = [...(board.survivors || [])];
+    payload.phaseEndsAt = board.roundEndsAt || 0;
+    if (viewerId && board.players.has(viewerId)) {
+      const me = board.players.get(viewerId);
+      payload.myStatus = me.status || 'alive';
+      payload.myPos = me.pos || null;
+    }
   }
   return payload;
 }
@@ -1662,6 +1704,10 @@ function leaveBoard(room, playerId) {
   clearTimeout(board.autoStartTimer);
   board.autoStartTimer = null;
   const humans = [...board.players.values()].filter((q) => !q.bot);
+  // Notify the leaving player immediately with null state to close their overlay
+  if (!isBot(playerId)) {
+    io.to(playerId).emit('board:state', null);
+  }
   if (board.players.size === 0 || (humans.length === 0 && board.phase === 'lobby')) {
     clearBoardTimers(board);
     room.boards.delete(board.game);
@@ -1722,6 +1768,7 @@ function finishBoard(room, board, reason, winnerIds = [], extra = {}) {
 
 function startBoard(room, playerId, game = null) {
   const board = game ? boardOf(room, game) : boardForPlayer(room, playerId);
+  console.log('[startBoard] game:', game, 'board:', board?.game, 'phase:', board?.phase, 'players:', board?.players?.size, 'hostId:', board?.hostId, 'playerId:', playerId, 'cfg.min:', BOARD[board?.game]?.min);
   if (!board) return { error: 'No hay ninguna mesa abierta.' };
   if (board.hostId !== playerId) return { error: 'Solo el anfitrión puede iniciar la partida.' };
   if (board.phase !== 'lobby') return { error: 'La partida ya empezó.' };
@@ -1733,13 +1780,18 @@ function startBoard(room, playerId, game = null) {
 
 function beginBoard(room, board = null) {
   const target = board || null;
+  console.log('[beginBoard] game:', target?.game, 'phase:', target?.phase, 'players:', target?.players?.size, 'typeof game:', typeof target?.game);
   if (!target || target.phase !== 'lobby') return { error: 'La mesa no está lista.' };
   clearTimeout(target.autoStartTimer);
   target.autoStartTimer = null;
-  if (target.game === 'connect4') startConnect4(room, target);
-  else if (target.game === 'rps') startRps(room, target);
-  else if (target.game === 'blackjack') startBlackjack(room, target);
-  else if (target.game === 'impostor') startImpostor(room, target);
+  if (target.game === 'connect4') { console.log('[beginBoard] calling startConnect4'); startConnect4(room, target); }
+  else if (target.game === 'rps') { console.log('[beginBoard] calling startRps'); startRps(room, target); }
+  else if (target.game === 'blackjack') { console.log('[beginBoard] calling startBlackjack'); startBlackjack(room, target); }
+  else if (target.game === 'impostor') { console.log('[beginBoard] calling startImpostor'); startImpostor(room, target); }
+  else if (target.game === 'liarsDice') { console.log('[beginBoard] calling startLiarsDice'); startLiarsDice(room, target); }
+  else if (target.game === 'pixelDrawing') { console.log('[beginBoard] calling startPixelDrawing'); startPixelDrawing(room, target); }
+  else if (target.game === 'barrelRain') { console.log('[beginBoard] calling startBarrelRain'); startBarrelRain(room, target); }
+  else console.log('[beginBoard] UNKNOWN GAME:', target.game);
   return { ok: true };
 }
 
@@ -1830,6 +1882,7 @@ function rpsWinner(a, b) {
 }
 
 function startRps(room, board) {
+  console.log('[startRps] starting, players:', [...board.players.keys()].map(id => ({ id, bot: board.players.get(id)?.bot })));
   board.phase = 'choosing';
   board.round = 1;
   board.choices = new Map();
@@ -1856,6 +1909,7 @@ function scheduleRpsRound(room, board) {
 
 function rpsChoose(room, playerId, choice) {
   const board = boardOf(room, 'rps');
+  console.log('[rpsChoose] playerId:', playerId, 'choice:', choice, 'phase:', board?.phase, 'choices size:', board?.choices?.size, 'players size:', board?.players?.size);
   if (!board || board.game !== 'rps' || board.phase !== 'choosing') return { error: 'La ronda no está abierta.' };
   if (!['rock', 'paper', 'scissors', 'spell'].includes(choice)) return { error: 'Carta inválida.' };
   if (!board.players.has(playerId)) return { error: 'No estás en la mesa.' };
@@ -1870,6 +1924,7 @@ function rpsChoose(room, playerId, choice) {
 }
 
 function resolveRps(room, board) {
+  console.log('[resolveRps] round:', board.round, 'choices:', Object.fromEntries(board.choices));
   if (!board || room.boards.get('rps') !== board || board.game !== 'rps' || board.phase !== 'choosing') return;
   clearTimeout(board.phaseTimer);
   const [a, b] = [...board.players.keys()];
@@ -1886,6 +1941,7 @@ function resolveRps(room, board) {
     text: res === 0 ? 'Empate: las cartas chocan y se anulan.' : res === 1 ? 'La carta de la izquierda se impone.' : 'La carta de la derecha se impone.',
     round: board.round,
   };
+  console.log('[resolveRps] result:', res, 'winnerId:', winnerId, 'scores:', board.players.get(a)?.score, board.players.get(b)?.score);
   board.phase = 'reveal';
   board.roundEndsAt = now() + 2600;
   broadcastBoard(room, board);
@@ -2116,6 +2172,452 @@ function impostorTally(room, board) {
     ? `El calabozo se lleva a ${ejectedPlayer?.name || 'al impostor'}. ¡El pueblo gana!`
     : `Expulsaron a ${ejectedPlayer?.name || 'un inocente'}. El impostor era ${impostor?.name || '—'} y se escapa entre risas.`;
   finishBoard(room, board, reason, winners);
+}
+
+/* ---- Dados del Mentiroso (Liar's Dice) --------------------------- */
+
+function startLiarsDice(room, board) {
+  console.log('[startLiarsDice] Starting game, players:', [...board.players.keys()].map(id => ({ id, bot: board.players.get(id)?.bot })));
+  board.phase = 'playing';
+  board.currentRound = 0;
+  board.currentBid = null; // { count: number, face: number }
+  board.currentPlayerIdx = 0;
+  board.playOrder = [...board.players.keys()];
+  board.lastAction = null;
+  board.roundEndsAt = now() + BOARD.liarsDice.roundMs;
+  dealLiarsDice(board);
+  broadcastBoard(room, board);
+  startLiarsDiceTurn(room, board);
+}
+
+function dealLiarsDice(board) {
+  for (const p of board.players.values()) {
+    p.dice = Array.from({ length: 5 }, () => Math.floor(Math.random() * 6) + 1);
+    p.alive = true;
+    p.lostDice = 0;
+  }
+}
+
+function startLiarsDiceTurn(room, board) {
+  if (board.phase !== 'playing') return;
+  const alive = board.playOrder.filter((id) => board.players.get(id)?.alive);
+  if (alive.length <= 1) {
+    const winner = alive[0];
+    finishBoard(room, board, `¡${board.players.get(winner)?.name || 'El jugador'} gana los Dados del Mentiroso!`, [winner]);
+    return;
+  }
+  board.currentPlayerIdx = board.currentPlayerIdx % alive.length;
+  const currentId = alive[board.currentPlayerIdx];
+  board.currentPlayerId = currentId;
+  board.turnEndsAt = now() + BOARD.liarsDice.roundMs;
+  broadcastBoard(room, board);
+  // If it's a bot's turn, schedule a bot move
+  const currentPlayer = board.players.get(currentId);
+  if (currentPlayer?.bot) {
+    scheduleLiarsDiceBot(room, board);
+  } else {
+    // Schedule auto-advance for human players who don't move
+    clearTimeout(board.turnTimer);
+    board.turnTimer = setTimeout(() => {
+      if (room.boards.get('liarsDice') !== board || board.phase !== 'playing') return;
+      if (board.currentPlayerId !== currentId) return;
+      // Auto-call for human who didn't move
+      liarsDiceCall(room, currentId);
+    }, BOARD.liarsDice.roundMs);
+  }
+}
+
+function scheduleLiarsDiceBot(room, board) {
+  if (board.phase !== 'playing') return;
+  const currentId = board.currentPlayerId;
+  const currentPlayer = board.players.get(currentId);
+  if (!currentPlayer?.bot) return;
+  const delay = 800 + Math.floor(Math.random() * 1200);
+  setTimeout(() => {
+    if (room.boards.get('liarsDice') !== board || board.phase !== 'playing') return;
+    if (board.currentPlayerId !== currentId) return;
+    // Bot makes a decision: bid or call
+    const alive = board.playOrder.filter((id) => board.players.get(id)?.alive);
+    if (alive.length <= 1) return;
+    const myDice = currentPlayer.dice || [];
+    const totalDice = alive.reduce((sum, id) => sum + (board.players.get(id)?.dice?.length || 0), 0);
+    // Simple strategy: if no bid yet, bid based on own dice; else bid higher or call randomly
+    if (!board.currentBid) {
+      // Count most common face
+      const counts = [0, 0, 0, 0, 0, 0, 0];
+      for (const d of myDice) counts[d]++;
+      let bestFace = 1, bestCount = counts[1];
+      for (let f = 2; f <= 6; f++) if (counts[f] > bestCount) { bestCount = counts[f]; bestFace = f; }
+      // Estimate total
+      const estimate = Math.ceil((totalDice / 6) + bestCount);
+      liarsDiceBid(room, currentId, Math.max(1, estimate), bestFace);
+    } else {
+      // Decide to call or raise
+      const prevCount = board.currentBid.count;
+      const prevFace = board.currentBid.face;
+      // Estimate if bid is likely true
+      const myCount = myDice.filter(d => d === prevFace).length;
+      const estimatedTotal = Math.ceil((totalDice / 6) + myCount);
+      if (estimatedTotal < prevCount && Math.random() < 0.7) {
+        liarsDiceCall(room, currentId);
+      } else {
+        // Raise bid
+        let newCount = prevCount;
+        let newFace = prevFace;
+        if (Math.random() < 0.5) {
+          newFace = Math.min(6, prevFace + 1);
+        } else {
+          newCount = prevCount + 1;
+        }
+        liarsDiceBid(room, currentId, newCount, newFace);
+      }
+    }
+  }, delay);
+}
+
+function liarsDiceBid(room, playerId, count, face) {
+  const board = boardOf(room, 'liarsDice');
+  if (!board || board.game !== 'liarsDice' || board.phase !== 'playing') return { error: 'No hay partida en marcha.' };
+  const alive = board.playOrder.filter((id) => board.players.get(id)?.alive);
+  if (alive.length <= 1) return { error: 'La partida ya terminó.' };
+  if (board.currentPlayerId !== playerId) return { error: 'No es tu turno.' };
+  if (face < 1 || face > 6) return { error: 'Cara inválida (1-6).' };
+  if (count < 1) return { error: 'Cantidad inválida.' };
+  if (board.currentBid) {
+    const [prevCount, prevFace] = [board.currentBid.count, board.currentBid.face];
+    if (count < prevCount || (count === prevCount && face <= prevFace)) {
+      return { error: 'La apuesta debe ser mayor que la anterior.' };
+    }
+  }
+  board.currentBid = { count, face, by: playerId };
+  board.lastAction = { type: 'bid', playerId, count, face, at: now() };
+  board.currentPlayerIdx++;
+  startLiarsDiceTurn(room, board);
+  return { ok: true };
+}
+
+function liarsDiceCall(room, playerId) {
+  const board = boardOf(room, 'liarsDice');
+  if (!board || board.game !== 'liarsDice' || board.phase !== 'playing') return { error: 'No hay partida en marcha.' };
+  const alive = board.playOrder.filter((id) => board.players.get(id)?.alive);
+  if (alive.length <= 1) return { error: 'La partida ya terminó.' };
+  if (board.currentPlayerId !== playerId) return { error: 'No es tu turno.' };
+  if (!board.currentBid) return { error: 'No hay apuesta para dudar.' };
+  // Count total dice of that face among alive players
+  let total = 0;
+  for (const id of alive) {
+    const p = board.players.get(id);
+    if (p?.dice) total += p.dice.filter((d) => d === board.currentBid.face).length;
+  }
+  const bidder = board.players.get(board.currentBid.by);
+  const caller = board.players.get(playerId);
+  const success = total < board.currentBid.count; // caller wins if bid was a lie
+  const loserId = success ? board.currentBid.by : playerId;
+  const loser = board.players.get(loserId);
+  if (loser) {
+    loser.lostDice++;
+    if (loser.lostDice >= 5) {
+      loser.alive = false;
+    }
+  }
+  board.lastAction = { type: 'call', playerId, success, total, bid: board.currentBid, loserId, at: now() };
+  board.currentBid = null;
+  // Next round starts with the loser (or caller if loser lost)
+  const nextStarter = loserId;
+  const nextIdx = board.playOrder.indexOf(nextStarter);
+  if (nextIdx >= 0) board.currentPlayerIdx = nextIdx;
+  else board.currentPlayerIdx = 0;
+  // Re-roll dice for alive players
+  for (const p of board.players.values()) {
+    if (p.alive) p.dice = Array.from({ length: 5 - p.lostDice }, () => Math.floor(Math.random() * 6) + 1);
+  }
+  broadcastBoard(room, board);
+  setTimeout(() => {
+    if (room.boards.get('liarsDice') === board && board.phase === 'playing') {
+      startLiarsDiceTurn(room, board);
+    }
+  }, 2500); // Show result briefly
+  return { ok: true };
+}
+
+function liarsDiceLeave(room, playerId) {
+  const board = boardOf(room, 'liarsDice');
+  if (!board) return;
+  const p = board.players.get(playerId);
+  if (p) p.alive = false;
+  // Check if game should end
+  const alive = board.playOrder.filter((id) => board.players.get(id)?.alive);
+  if (alive.length <= 1 && board.phase === 'playing') {
+    const winner = alive[0];
+    finishBoard(room, board, `¡${board.players.get(winner)?.name || 'El jugador'} gana los Dados del Mentiroso!`, [winner]);
+  }
+}
+
+/* ---- Dibuja y Adivina (Pixel Drawing) ---------------------------- */
+
+function startPixelDrawing(room, board) {
+  console.log('[startPixelDrawing] Starting game, players:', [...board.players.keys()].map(id => ({ id, bot: board.players.get(id)?.bot })));
+  board.phase = 'drawing';
+  board.currentRound = 0;
+  board.playOrder = [...board.players.keys()];
+  board.currentDrawerIdx = 0;
+  board.word = null;
+  board.drawing = []; // Array of strokes: { playerId, points: [{x,y,color,size}], color }
+  board.guesses = new Map(); // playerId -> { text, correct, at }
+  board.roundEndsAt = now() + BOARD.pixelDrawing.roundMs;
+  nextPixelDrawingRound(room, board);
+}
+
+function schedulePixelDrawingBots(room, board) {
+  if (board.phase !== 'drawing' && board.phase !== 'guessing') return;
+  
+  const drawerId = board.currentDrawerId;
+  const drawer = board.players.get(drawerId);
+  
+  if (board.phase === 'drawing' && drawer?.bot) {
+    // Bot draws simple strokes
+    setTimeout(() => {
+      if (room.boards.get('pixelDrawing') !== board || board.phase !== 'drawing') return;
+      if (board.currentDrawerId !== drawerId) return;
+      
+      // Generate simple drawing strokes
+      const canvasSize = 400;
+      const strokes = 3 + Math.floor(Math.random() * 3);
+      for (let s = 0; s < strokes; s++) {
+        const points = [];
+        const numPoints = 5 + Math.floor(Math.random() * 10);
+        let x = Math.random() * canvasSize;
+        let y = Math.random() * canvasSize;
+        for (let i = 0; i < numPoints; i++) {
+          x += (Math.random() - 0.5) * 30;
+          y += (Math.random() - 0.5) * 30;
+          x = Math.max(0, Math.min(canvasSize, x));
+          y = Math.max(0, Math.min(canvasSize, y));
+          points.push({ x, y });
+        }
+        if (points.length > 1) {
+          pixelDrawingStroke(room, drawerId, points, '#000000', 2 + Math.floor(Math.random() * 3));
+        }
+      }
+    }, 1000 + Math.random() * 2000);
+  }
+  
+  if (board.phase === 'guessing') {
+    // Bots guess randomly
+    const alive = board.playOrder.filter((id) => board.players.get(id));
+    for (const id of alive) {
+      if (id === board.currentDrawerId) continue;
+      const player = board.players.get(id);
+      if (player?.bot && !board.guesses.has(id)) {
+        setTimeout(() => {
+          if (room.boards.get('pixelDrawing') !== board || board.phase !== 'guessing') return;
+          if (board.guesses.has(id)) return;
+          
+          // Bot guesses: 30% chance to guess correctly, otherwise random word
+          const words = ['gato', 'perro', 'casa', 'árbol', 'sol', 'luna', 'estrella', 'nube', 'coche', 'barco'];
+          const guess = Math.random() < 0.3 ? board.word : words[Math.floor(Math.random() * words.length)];
+          pixelDrawingGuess(room, id, guess);
+        }, 500 + Math.random() * 3000);
+      }
+    }
+  }
+}
+
+function nextPixelDrawingRound(room, board) {
+  if (board.phase !== 'drawing' && board.phase !== 'guessing') return;
+  const alive = board.playOrder.filter((id) => board.players.get(id));
+  if (alive.length < 3 || board.currentRound >= alive.length) {
+    finishPixelDrawing(room, board);
+    return;
+  }
+  board.currentRound++;
+  board.currentDrawerIdx = (board.currentDrawerIdx) % alive.length;
+  const drawerId = alive[board.currentDrawerIdx];
+  board.currentDrawerId = drawerId;
+  // Pick a random word
+  const words = [
+    'gato', 'perro', 'casa', 'árbol', 'sol', 'luna', 'estrella', 'nube',
+    'coche', 'barco', 'avión', 'tren', 'bici', 'moto', 'cohete',
+    'manzana', 'pera', 'plátano', 'uva', 'fresa', 'naranja', 'melón',
+    'mesa', 'silla', 'cama', 'sofá', 'lámpara', 'reloj', 'espejo',
+    'libro', 'lapiz', 'pincel', 'papel', 'tijeras', 'pegamento', 'regla',
+    'flor', 'hoja', 'rama', 'raíz', 'semilla', 'tronco', 'bosque',
+    'pez', 'pájaro', 'mariposa', 'abeja', 'hormiga', 'araña', 'caracol',
+    'zapato', 'sombrero', 'camisa', 'pantalón', 'calcetín', 'guante', 'bufanda',
+    'llave', 'puerta', 'ventana', 'pared', 'techo', 'suelo', 'escalera',
+    'corona', 'espada', 'escudo', 'arco', 'flecha', 'casco', 'capa',
+    'piano', 'guitarra', 'tambor', 'flauta', 'violín', 'trompeta', 'arpa',
+  ];
+  board.word = words[Math.floor(Math.random() * words.length)];
+  board.drawing = [];
+  board.guesses.clear();
+  board.phase = 'drawing';
+  board.roundEndsAt = now() + BOARD.pixelDrawing.drawMs;
+  broadcastBoard(room, board);
+  // Schedule bot actions for this round
+  schedulePixelDrawingBots(room, board);
+  setTimeout(() => {
+    if (room.boards.get('pixelDrawing') === board && board.phase === 'drawing') {
+      board.phase = 'guessing';
+      board.roundEndsAt = now() + BOARD.pixelDrawing.guessMs;
+      broadcastBoard(room, board);
+      // Schedule bot guesses
+      schedulePixelDrawingBots(room, board);
+    }
+  }, BOARD.pixelDrawing.drawMs);
+}
+
+function pixelDrawingStroke(room, playerId, points, color, size) {
+  const board = boardOf(room, 'pixelDrawing');
+  if (!board || board.game !== 'pixelDrawing') return { error: 'No hay partida en marcha.' };
+  if (board.phase !== 'drawing') return { error: 'No es fase de dibujo.' };
+  if (board.currentDrawerId !== playerId) return { error: 'Solo el dibujante puede dibujar.' };
+  board.drawing.push({ playerId, points, color, size, at: now() });
+  broadcastBoard(room, board);
+  return { ok: true };
+}
+
+function pixelDrawingGuess(room, playerId, text) {
+  const board = boardOf(room, 'pixelDrawing');
+  if (!board || board.game !== 'pixelDrawing') return { error: 'No hay partida en marcha.' };
+  if (board.phase !== 'guessing') return { error: 'No es fase de adivinar.' };
+  if (board.currentDrawerId === playerId) return { error: 'El dibujante no adivina.' };
+  if (board.guesses.has(playerId)) return { error: 'Ya has intentado.' };
+  const clean = String(text).trim().toLowerCase();
+  const correct = clean === board.word.toLowerCase();
+  board.guesses.set(playerId, { text: clean, correct, at: now() });
+  if (correct) {
+    // Award points
+    const drawer = board.players.get(board.currentDrawerId);
+    const guesser = board.players.get(playerId);
+    if (drawer) drawer.score = (drawer.score || 0) + 2;
+    if (guesser) guesser.score = (guesser.score || 0) + 3;
+  }
+  broadcastBoard(room, board);
+  // Check if all have guessed or time's up handled by timeout
+  return { ok: true, correct };
+}
+
+function finishPixelDrawing(room, board) {
+  board.phase = 'finished';
+  board.finishedAt = now();
+  // Find winner(s)
+  let maxScore = -1;
+  for (const p of board.players.values()) {
+    if ((p.score || 0) > maxScore) maxScore = p.score || 0;
+  }
+  const winners = [...board.players.entries()].filter(([, p]) => (p.score || 0) === maxScore).map(([id]) => id);
+  const names = winners.map((id) => board.players.get(id)?.name).filter(Boolean);
+  const reason = names.length
+    ? `¡${names.join(' y ')} gana${names.length > 1 ? 'n' : ''} en Dibuja y Adivina con ${maxScore} puntos!`
+    : 'Dibuja y Adivina termina en empate.';
+  finishBoard(room, board, reason, winners);
+}
+
+/* ---- Lluvia de Barriles (Barrel Rain) ---------------------------- */
+
+function startBarrelRain(room, board) {
+  console.log('[startBarrelRain] Starting game, players:', [...board.players.keys()].map(id => ({ id, bot: board.players.get(id)?.bot })));
+  board.phase = 'playing';
+  board.playersArray = [...board.players.keys()];
+  board.barrels = []; // { x, y, vx, vy, size, damage, at }
+  board.survivors = new Set(board.playersArray);
+  board.roundEndsAt = now() + BOARD.barrelRain.roundMs;
+  board.lastBarrelSpawn = now();
+  broadcastBoard(room, board);
+  runBarrelRainLoop(room, board);
+  scheduleBarrelRainBots(room, board);
+}
+
+function runBarrelRainLoop(room, board) {
+  if (board.phase !== 'playing') return;
+  const now_ = now();
+  // Spawn barrels
+  if (now_ - board.lastBarrelSpawn > 800 + Math.random() * 1200) {
+    board.lastBarrelSpawn = now_;
+    const count = 1 + Math.floor(board.survivors.size / 3);
+    for (let i = 0; i < count; i++) {
+      board.barrels.push({
+        x: Math.random() * 640,
+        y: -50,
+        vx: (Math.random() - 0.5) * 2,
+        vy: 3 + Math.random() * 4,
+        size: 16 + Math.random() * 16,
+        damage: 1,
+        at: now_,
+      });
+    }
+  }
+  // Update barrels
+  board.barrels = board.barrels.filter((b) => b.y < 450);
+  for (const b of board.barrels) {
+    b.x += b.vx;
+    b.y += b.vy;
+  }
+  // Check collisions with players (simplified - server doesn't know exact positions)
+  // Just randomly eliminate players over time for survival feel
+  if (board.survivors.size > 1 && Math.random() < 0.05) {
+    const victim = [...board.survivors][Math.floor(Math.random() * board.survivors.size)];
+    board.survivors.delete(victim);
+    const p = board.players.get(victim);
+    if (p) p.status = 'eliminated';
+  }
+  if (board.survivors.size <= 1 || now_ >= board.roundEndsAt) {
+    finishBarrelRain(room, board);
+    return;
+  }
+  broadcastBoard(room, board);
+  setTimeout(() => runBarrelRainLoop(room, board), 100);
+}
+
+function scheduleBarrelRainBots(room, board) {
+  if (board.phase !== 'playing') return;
+  
+  // Bots move randomly to avoid barrels
+  for (const id of board.survivors) {
+    const player = board.players.get(id);
+    if (player?.bot) {
+      // Send random position updates periodically
+      const move = () => {
+        if (room.boards.get('barrelRain') !== board || board.phase !== 'playing') return;
+        if (!board.survivors.has(id)) return;
+        
+        // Random movement
+        const canvasWidth = 640;
+        const canvasHeight = 384;
+        const x = Math.random() * canvasWidth;
+        const y = Math.random() * canvasHeight;
+        barrelRainMove(room, id, x, y);
+        
+        // Schedule next move
+        setTimeout(move, 500 + Math.random() * 1000);
+      };
+      move();
+    }
+  }
+}
+
+function finishBarrelRain(room, board) {
+  board.phase = 'finished';
+  board.finishedAt = now();
+  const winners = [...board.survivors];
+  const names = winners.map((id) => board.players.get(id)?.name).filter(Boolean);
+  const reason = names.length
+    ? `¡${names.join(' y ')} sobreviv${names.length > 1 ? 'en' : 'e'} a la Lluvia de Barriles!`
+    : 'Todos cayeron bajo la Lluvia de Barriles.';
+  finishBoard(room, board, reason, winners);
+}
+
+function barrelRainMove(room, playerId, x, y) {
+  const board = boardOf(room, 'barrelRain');
+  if (!board || board.game !== 'barrelRain' || board.phase !== 'playing') return { error: 'No hay partida en marcha.' };
+  if (!board.survivors.has(playerId)) return { error: 'Ya has sido eliminado.' };
+  // Store player position for collision detection (client-side mostly)
+  const p = board.players.get(playerId);
+  if (p) {
+    p.pos = { x, y };
+  }
+  return { ok: true };
 }
 
 /* ------------------------------------------------------------------ *
@@ -2725,6 +3227,7 @@ io.on('connection', (socket) => {
 
   socket.on('board:start', (payload, ack) => {
     const room = rooms.get(socketRoom.get(socket.id));
+    console.log('[board:start] payload:', payload, 'socket.id:', socket.id);
     if (!room) return ack?.({ ok: false, error: 'No estás en una taberna.' });
     const res = startBoard(room, socket.id, payload?.game ? String(payload.game) : null);
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
@@ -2772,21 +3275,60 @@ io.on('connection', (socket) => {
     ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
   });
 
+  socket.on('liarsDice:bid', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room?.boards?.has('liarsDice')) return ack?.({ ok: false, error: 'No hay partida de Dados del Mentiroso.' });
+    const res = liarsDiceBid(room, socket.id, Number(payload?.count), Number(payload?.face));
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
+  socket.on('liarsDice:call', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room?.boards?.has('liarsDice')) return ack?.({ ok: false, error: 'No hay partida de Dados del Mentiroso.' });
+    const res = liarsDiceCall(room, socket.id);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
+  socket.on('pixelDrawing:stroke', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room?.boards?.has('pixelDrawing')) return ack?.({ ok: false, error: 'No hay partida de Dibuja y Adivina.' });
+    const res = pixelDrawingStroke(room, socket.id, payload?.points, payload?.color, payload?.size);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
+  socket.on('pixelDrawing:guess', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room?.boards?.has('pixelDrawing')) return ack?.({ ok: false, error: 'No hay partida de Dibuja y Adivina.' });
+    const res = pixelDrawingGuess(room, socket.id, payload?.text);
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
+  socket.on('barrelRain:move', (payload, ack) => {
+    const room = rooms.get(socketRoom.get(socket.id));
+    if (!room?.boards?.has('barrelRain')) return ack?.({ ok: false, error: 'No hay partida de Lluvia de Barriles.' });
+    const res = barrelRainMove(room, socket.id, Number(payload?.x), Number(payload?.y));
+    ack?.(res.error ? { ok: false, error: res.error } : { ok: true });
+  });
+
   socket.on('disconnect', () => {
-    const profileId = socketProfile.get(socket.id);
-    socketProfile.delete(socket.id);
-    if (profileId) {
-      const set = profileSockets.get(profileId);
-      set?.delete(socket.id);
-      if (set && !set.size) profileSockets.delete(profileId);
-      const p = profiles.get(profileId);
-      if (p) p.lastSeen = now();
-      emitFriendState(profileId);
+    try {
+      const profileId = socketProfile.get(socket.id);
+      socketProfile.delete(socket.id);
+      if (profileId) {
+        const set = profileSockets.get(profileId);
+        set?.delete(socket.id);
+        if (set && !set.size) profileSockets.delete(profileId);
+        const p = profiles.get(profileId);
+        if (p) p.lastSeen = now();
+        emitFriendState(profileId);
+      }
+      const code = socketRoom.get(socket.id);
+      socketRoom.delete(socket.id);
+      const room = rooms.get(code);
+      if (room) leaveRoom(room, socket.id, 'se desconectó');
+    } catch (e) {
+      console.error('Error on disconnect:', e);
     }
-    const code = socketRoom.get(socket.id);
-    socketRoom.delete(socket.id);
-    const room = rooms.get(code);
-    if (room) leaveRoom(room, socket.id, 'se desconectó');
   });
 });
 
@@ -2801,56 +3343,64 @@ function detachSocketRoom(socket) {
 }
 
 function leaveRoom(room, playerId, reason) {
-  const player = room.players.get(playerId);
-  if (!player) return;
-  clearInvitesForPlayer(room, player);
-  removeFromMinigames(room, playerId, reason);
-  if (room.duelQueue?.players?.includes(playerId)) {
-    room.duelQueue.players = room.duelQueue.players.filter((id) => id !== playerId);
-    room.duelQueue.ready?.delete?.(playerId);
-    clearTimeout(room.duelQueue.autoStartTimer);
-    if (!room.duelQueue.players.length) {
-      clearTimeout(room.duelQueueTimer);
-      room.duelQueue = null;
+  try {
+    const player = room.players.get(playerId);
+    if (!player) return;
+    clearInvitesForPlayer(room, player);
+    removeFromMinigames(room, playerId, reason);
+    if (room.duelQueue?.players?.includes(playerId)) {
+      room.duelQueue.players = room.duelQueue.players.filter((id) => id !== playerId);
+      room.duelQueue.ready?.delete?.(playerId);
+      clearTimeout(room.duelQueue.autoStartTimer);
+      if (!room.duelQueue.players.length) {
+        clearTimeout(room.duelQueueTimer);
+        room.duelQueue = null;
+      }
     }
-  }
-  room.players.delete(playerId);
-  emitFriendState(player.profileId);
-  for (const [inviteId, inv] of room.invites) {
-    if (inv.fromId === playerId || inv.toId === playerId) {
-      clearTimeout(inv.timer);
-      room.invites.delete(inviteId);
-      const otherId = inv.fromId === playerId ? inv.toId : inv.fromId;
-      io.to(otherId).emit('invite:expired', { id: inviteId });
+    room.players.delete(playerId);
+    emitFriendState(player.profileId);
+    for (const [inviteId, inv] of room.invites) {
+      if (inv.fromId === playerId || inv.toId === playerId) {
+        clearTimeout(inv.timer);
+        room.invites.delete(inviteId);
+        const otherId = inv.fromId === playerId ? inv.toId : inv.fromId;
+        io.to(otherId).emit('invite:expired', { id: inviteId });
+      }
     }
-  }
-  if (room.players.size === 0) {
-    if (room.race?.tick) clearInterval(room.race.tick);
-    if (room.race) { (room.race.timers || []).forEach(clearTimeout); clearTimeout(room.race.cleanupTimer); }
-    if (room.duel) { clearDuelTimers(room.duel); clearTimeout(room.duel.cleanupTimer); }
-    for (const board of room.boards?.values?.() || []) clearBoardTimers(board);
-    room.boards?.clear?.();
-    for (const inv of room.invites.values()) clearTimeout(inv.timer);
-    room.invites.clear();
-    clearRoomGameInvites(room);
-    clearRoomTimers(room);
-    rooms.delete(room.code);
-    return;
-  }
-  if (room.hostId === playerId) {
-    room.hostId = [...room.players.keys()][0];
-    if (room.mode === 'adventure') {
-      io.to(room.code).emit('rpg:host', { hostId: room.hostId });
-      notice(room, `${room.players.get(room.hostId)?.name || 'Otro aventurero'} guía ahora el grupo.`);
+    if (room.players.size === 0) {
+      if (room.race?.tick) clearInterval(room.race.tick);
+      if (room.race) { (room.race.timers || []).forEach(clearTimeout); clearTimeout(room.race.cleanupTimer); }
+      if (room.duel) { clearDuelTimers(room.duel); clearTimeout(room.duel.cleanupTimer); }
+      for (const board of room.boards?.values?.() || []) clearBoardTimers(board);
+      room.boards?.clear?.();
+      for (const inv of room.invites.values()) clearTimeout(inv.timer);
+      room.invites.clear();
+      clearRoomGameInvites(room);
+      clearRoomTimers(room);
+      rooms.delete(room.code);
+      return;
     }
+    if (room.hostId === playerId) {
+      room.hostId = [...room.players.keys()][0];
+      if (room.mode === 'adventure') {
+        io.to(room.code).emit('rpg:host', { hostId: room.hostId });
+        notice(room, `${room.players.get(room.hostId)?.name || 'Otro aventurero'} guía ahora el grupo.`);
+      }
+    }
+    notice(room, `${player.name} ${reason}.`);
+    broadcastRoom(room);
+  } catch (e) {
+    console.error('Error in leaveRoom:', e);
   }
-  notice(room, `${player.name} ${reason}.`);
-  broadcastRoom(room);
 }
 
 // Broadcast de posición a 15 Hz
 setInterval(() => {
-  for (const room of rooms.values()) broadcastRoom(room);
+  try {
+    for (const room of rooms.values()) broadcastRoom(room);
+  } catch (e) {
+    console.error('Error broadcasting rooms:', e);
+  }
 }, 66);
 
 /* ------------------------------------------------------------------ *

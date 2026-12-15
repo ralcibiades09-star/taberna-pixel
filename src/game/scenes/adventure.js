@@ -8,18 +8,16 @@ import {
   RPG_GEAR, CHEST_TIERS, playerStats, chestRewards, enemyDrop,
   bossChestTier, materialName, RPG_RARITIES,
 } from '../../shared/rpg.js';
-import { drawCharacter, drawGlow, nameTag, pixelShadow, animFrame, crisp } from '../sprites.js';
+import { drawCharacter, drawGlow, nameTag, pixelShadow, animFrame, crisp, drawPet } from '../sprites.js';
 import { buffForFood } from '../../shared/social.js';
 
 const T = TILE_UNITS;
 
 /**
- * Los enemigos se dibujaban con escalas como 1.45 o 1.9: cada píxel de arte
- * caía en 5.8 o 7.6 px de pantalla (irregular y más grueso que el mundo).
- * Se ajusta a múltiplos de 0.5 para que el píxel sea siempre entero y se acerque
- * a la densidad del resto del juego.
+ * Los enemigos ahora usan renderScale explícito en sus definiciones.
+ * snapEnemyScale se mantiene para compatibilidad con definiciones antiguas.
  */
-function snapEnemyScale(v) { return Math.max(1, Math.round(v * 0.75 * 2) / 2); }
+function snapEnemyScale(v) { return Math.max(1, Math.round(v * 2) / 2); }
 
 /** Silueta blanca de una hoja de sprites (para el destello al recibir un golpe). */
 const _whiteCache = new WeakMap();
@@ -42,7 +40,10 @@ const WORLD_H = RPG_WORLD.h;
 const DIR_VEC = {
   left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
 };
-const ENEMY_COUNT = { pradera: 6, bosque: 7, ruinas: 7, tundra: 7, abismo: 6 };
+const ENEMY_COUNT = { 
+  pradera: 12, bosque: 12, ruinas: 12, tundra: 10, abismo: 10, 
+  cienaga: 8, volcan: 8, celestial: 8 
+};
 
 function cloneRng(seed) {
   return seeded(hashInt(seed));
@@ -367,6 +368,9 @@ export class AdventureScene extends BaseScene {
       ['ruinas', 2, 900, 250], ['ruinas', 3, 1220, 780],
       ['tundra', 3, 1800, 550], ['tundra', 3, 1450, 120],
       ['abismo', 3, 1800, 1080], ['abismo', 4, 1450, 760],
+      ['cienaga', 1, 100, 350], ['cienaga', 2, 350, 150],
+      ['volcan', 1, 100, 1150], ['volcan', 2, 350, 1250],
+      ['celestial', 1, 2300, 350], ['celestial', 2, 2150, 150],
     ];
     for (const [zone, tier, x, y] of spots) {
       this.addChest({ id: `chest-${zone}-${tier}-${x}`, x, y, tier, world: true, respawn: 180 });
@@ -410,8 +414,9 @@ export class AdventureScene extends BaseScene {
 
   buildZoneSigns() {
     const signs = [
-      ['bosque', 740, 610], ['pradera', 740, 690], ['ruinas', 780, 100],
-      ['ruinas', 1340, 100], ['tundra', 1380, 610], ['abismo', 1380, 690],
+      ['bosque', 740, 610], ['pradera', 940, 690], ['ruinas', 980, 100],
+      ['ruinas', 1580, 100], ['tundra', 1620, 610], ['abismo', 1620, 690],
+      ['cienaga', 180, 180], ['volcan', 180, 980], ['celestial', 1800, 180],
     ];
     for (const [zone, x, y] of signs) {
       this.objects.push({ sprite: 'rpg/props/sign.png', x, y, scale: 2.1, sortY: y, shadowW: 10 });
@@ -2112,13 +2117,18 @@ export class AdventureScene extends BaseScene {
     if (!img) return;
     const idx = Math.floor(e.animT * (meta.fps || 6)) % meta.frames;
     const sx = idx * meta.frameW;
-    const scale = snapEnemyScale(def.renderScale || 1.5);
+    // Use explicit renderScale from enemy definition (with elite scaling)
+    const baseScale = def.renderScale || 1.5;
+    // Elite enemies (higher tier zones) get 1.5x scale
+    const isElite = def.zone >= 4 || (def.zone === 3 && (e.type === 'skeleton' || e.type === 'flyingEye'));
+    const scale = baseScale * (isElite ? 1.5 : 1.0);
     const dw = (meta.frameW / TEX_SCALE) * scale;
     const dh = (meta.frameH / TEX_SCALE) * scale;
     const dx = Math.round(e.x - dw / 2);
     const dy = Math.round(e.y - dh + 3);
     const alpha = e.dead ? Math.max(0, 1 - e.deathT / 1.8) : 1;
-    pixelShadow(ctx, e.x, e.y + 1, Math.max(8, dw * 0.5), 0.24);
+    // Wider shadow for elite enemies
+    pixelShadow(ctx, e.x, e.y + 1, Math.max(8, dw * (isElite ? 0.6 : 0.5)), isElite ? 0.3 : 0.24);
     ctx.save();
     ctx.globalAlpha = alpha;
     // destello blanco escalonado (sin degradado): 2 pasos al recibir un golpe
@@ -2135,6 +2145,17 @@ export class AdventureScene extends BaseScene {
     }
     ctx.restore();
     if (e.dead) return;
+    // Elite visual indicator (glowing outline)
+    if (isElite) {
+      ctx.save();
+      ctx.globalAlpha = 0.3 + 0.2 * Math.sin(this.time * 4);
+      ctx.strokeStyle = def.color || '#f2ce6b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y - dh * 0.3, dw * 0.55, dh * 0.3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     // Barra de vida flotante nítida, con marco pixelado y muescas.
     const showHp = e.hp < e.maxHp || e.burn || e.hitFlash > 0 || e.attackT > 0 || this.aimTargetId === e.id;
     if (showHp) {
@@ -2218,8 +2239,9 @@ export class AdventureScene extends BaseScene {
     const dx = Math.round(b.x - dw / 2);
     const dy = Math.round(b.y - dh + 4);
     const alpha = b.dead ? Math.max(0, 1 - b.deathT / 3) : 1;
-    pixelShadow(ctx, b.x, b.y + 2, dw * 0.45, 0.3);
-    if (b.enraged && !b.dead) drawGlow(ctx, b.x, b.y - dh * 0.5, dw * 0.55, '224,90,239', 0.18, this.time);
+    // Wider shadow for epic boss presence
+    pixelShadow(ctx, b.x, b.y + 2, dw * 0.65, 0.35);
+    if (b.enraged && !b.dead) drawGlow(ctx, b.x, b.y - dh * 0.5, dw * 0.65, '224,90,239', 0.22, this.time);
     ctx.save();
     ctx.globalAlpha = alpha;
     const flash = b.dead ? 0 : b.hitFlash > 0.12 ? 0.75 : b.hitFlash > 0.06 ? 0.35 : 0;
@@ -2235,18 +2257,26 @@ export class AdventureScene extends BaseScene {
     }
     ctx.restore();
     if (b.dead) return;
-    const w = Math.max(60, dw * 0.62);
+    // Epic boss bar with wider shadow and more presence
+    const w = Math.max(80, dw * 0.75);
     const bx = Math.round(b.x - w / 2);
-    const by = Math.round(b.y - dh - 8);
+    const by = Math.round(b.y - dh - 12);
     ctx.save();
-    ctx.fillStyle = 'rgba(20,14,26,.85)';
-    ctx.fillRect(bx - 1, by - 1, w + 2, 6);
+    // Shadow behind boss bar
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(bx - 2, by - 2, w + 4, 10);
+    ctx.fillStyle = 'rgba(20,14,26,.9)';
+    ctx.fillRect(bx - 1, by - 1, w + 2, 8);
     ctx.fillStyle = b.enraged ? '#e05aef' : '#c94a5a';
-    ctx.fillRect(bx, by, Math.max(0, Math.round(w * (b.hp / b.maxHp))), 4);
-    ctx.fillStyle = '#f3e9c6';
-    ctx.font = '7px "Jersey 10", sans-serif';
+    ctx.fillRect(bx, by, Math.max(0, Math.round(w * (b.hp / b.maxHp))), 6);
+    // Highlight on boss bar
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillRect(bx, by, Math.max(0, Math.round(w * (b.hp / b.maxHp))), 2);
+    // Boss name with accent color
+    ctx.fillStyle = def.accent || '#f3e9c6';
+    ctx.font = '9px "Jersey 10", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(b.name, Math.round(b.x), by - 5);
+    ctx.fillText(b.name, Math.round(b.x), by - 6);
     ctx.restore();
     if (b.telegraph) this.drawTelegraph(ctx, b.telegraph, b);
   }
@@ -2316,9 +2346,11 @@ export class AdventureScene extends BaseScene {
 
   drawRemote(ctx, r) {
     const def = this.assets.character(r.char || 'sprout');
+    const baseScale = 1.35; // Player/pet scale multiplier
     drawCharacter(ctx, this.assets, def, Math.round(r.x), Math.round(r.y), r.dir, animFrame(r.animT, 9), {
       moving: r.moving,
       bob: r.moving ? 0 : Math.sin(this.time * 2 + r.x) * 0.4,
+      scale: baseScale,
     });
     const petDef = this.assets.pet(r.pet || 'cat-orange-0');
     if (petDef) {
@@ -2327,22 +2359,17 @@ export class AdventureScene extends BaseScene {
       ctx.globalAlpha = 0.95;
       const px = Math.round(r.petX);
       const py = Math.round(r.petY);
-      const img = this.assets.img(petDef.sheet);
-      if (img) {
-        const fw = petDef.frameW || 16;
-        const fh = petDef.frameH || 16;
-        ctx.drawImage(img, 0, 0, fw, fh, px - 8, py - 14, 16, 16);
-      }
+      drawPet(ctx, this.assets, petDef, px, py, 'down', 0, { scale: baseScale, moving: false });
       ctx.restore();
     }
-    nameTag(ctx, r.name, r.x, r.y - 42, '#bfe9ff', this.bubbleBounds());
+    nameTag(ctx, r.name, r.x, r.y - 42 * baseScale, '#bfe9ff', this.bubbleBounds());
     if (r.hp < r.maxHp) {
       const w = 26;
       ctx.save();
       ctx.fillStyle = 'rgba(20,14,26,.7)';
-      ctx.fillRect(Math.round(r.x - w / 2), Math.round(r.y - 50), w, 3);
+      ctx.fillRect(Math.round(r.x - w / 2), Math.round(r.y - 50 * baseScale), w, 3);
       ctx.fillStyle = '#6fd48a';
-      ctx.fillRect(Math.round(r.x - w / 2), Math.round(r.y - 50), Math.max(0, Math.round(w * (r.hp / r.maxHp))), 3);
+      ctx.fillRect(Math.round(r.x - w / 2), Math.round(r.y - 50 * baseScale), Math.max(0, Math.round(w * (r.hp / r.maxHp))), 3);
       ctx.restore();
     }
   }

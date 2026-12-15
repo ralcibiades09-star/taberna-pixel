@@ -1765,6 +1765,60 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
 .chat-close { color: rgba(255, 231, 160, 0.62); }
 .chat-close:hover { color: #fff1d2; }
 
+/* ---- Floating action button (contextual) -------------------------- */
+.context-float-btn {
+  position: absolute;
+  z-index: 8;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 140px);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #b14a5a, #8e2f42 58%, #621e2c);
+  border: 3px solid #c69a45;
+  border-color: #ffe7a0 #8a5a1f #5d3a14 #d5a343;
+  box-shadow: inset 0 0 0 2px #140b07, 0 6px 0 rgba(0, 0, 0, 0.55);
+  color: #fff3dc;
+  font-family: var(--display);
+  font-size: 24px;
+  cursor: pointer;
+  transition: transform 0.06s steps(2), box-shadow 0.06s steps(2), filter 0.1s ease;
+  animation: float-btn-in 0.2s steps(4) both;
+}
+@keyframes float-btn-in { from { opacity: 0; transform: translateY(8px) scale(0.9); } to { opacity: 1; transform: none; } }
+.context-float-btn:hover { transform: translate(-1px, -1px); box-shadow: inset 0 0 0 2px #140b07, 0 7px 0 rgba(0, 0, 0, 0.58); filter: brightness(1.1); }
+.context-float-btn:active { transform: translate(3px, 3px); box-shadow: inset 0 0 0 2px #140b07, 0 2px 0 rgba(0, 0, 0, 0.5); }
+.context-float-btn.hidden { display: none; }
+.context-float-btn.has-notification::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e05a5a;
+  border: 2px solid #140b07;
+  animation: pulse-dot 1.5s ease-in-out infinite;
+}
+@keyframes pulse-dot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.2); opacity: 0.7; } }
+
+/* Chat notification dot for chat button */
+.action-btn.has-notification { position: relative; }
+.action-btn.has-notification .chat-notif-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e05a5a;
+  border: 2px solid #140b07;
+  animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
 /* ---- emotes rápidos --------------------------------------------- */
 .emote-bar {
   position: absolute;
@@ -1799,6 +1853,51 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
 .emote-btn canvas { width: 26px; height: 26px; image-rendering: pixelated; }
 .emote-btn:hover { filter: brightness(1.18); border-color: #ffe7a0; }
 .emote-btn:active { transform: translate(2px, 2px); box-shadow: inset 0 0 0 1px #140b07, 0 1px 0 rgba(0, 0, 0, 0.4); }
+
+/* ---- chat bar mobile: hidden by default, only opens on button tap --- */
+@media (max-width: 700px) {
+  .chat-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 92px;
+    transform: translateX(-50%) translateY(120px);
+    width: min(500px, calc(100vw - 28px));
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease, max-height 0.3s ease;
+    z-index: 10;
+  }
+  .chat-bar.open {
+    transform: translateX(-50%) translateY(0);
+    max-height: 300px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .chat-btn { display: flex !important; }
+  
+  /* Hide context-prompt (center banner) on mobile - replaced by floating button */
+  .context-prompt { display: none !important; }
+  
+  /* Floating action button on mobile */
+  .context-float-btn {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 80px);
+  }
+  
+  /* Compact action dock and emote bar for 80% screen space */
+  .action-btn { width: 52px; min-height: 50px; padding: 4px 2px; }
+  .action-icon { width: 18px; height: 18px; font-size: 17px; }
+  .action-label { font-size: 13px; max-width: 48px; }
+  .emote-bar { 
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 70px);
+    padding: 4px 5px;
+    gap: 4px;
+  }
+  .emote-btn { width: 34px; height: 34px; }
+  .emote-btn canvas { width: 22px; height: 22px; }
+}
 
 /* ---- modales con marco de madera --------------------------------- */
 .modal-layer { background: rgba(10, 5, 3, 0.82); }

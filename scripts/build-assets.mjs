@@ -212,6 +212,103 @@ function scaleNearest(src, f) {
   return out;
 }
 
+/**
+ * Aplica un tono cromático (tint) a una imagen PNG.
+ * Usa HSL para desplazar el matiz manteniendo luminosidad y saturación.
+ */
+function applyTint(src, hueShift, saturationMult = 1.0, lightnessMult = 1.0) {
+  const out = make(src.width, src.height);
+  for (let y = 0; y < src.height; y++) {
+    for (let x = 0; x < src.width; x++) {
+      const [r, g, b, a] = px(src, x, y);
+      if (a === 0) continue;
+      
+      // Convertir RGB a HSL
+      const rNorm = r / 255, gNorm = g / 255, bNorm = b / 255;
+      const max = Math.max(rNorm, gNorm, bNorm);
+      const min = Math.min(rNorm, gNorm, bNorm);
+      let h = 0, s = 0, l = (max + min) / 2;
+      
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case rNorm: h = (gNorm - bNorm) / d + (gNorm < bNorm ? 6 : 0); break;
+          case gNorm: h = (bNorm - rNorm) / d + 2; break;
+          case bNorm: h = (rNorm - gNorm) / d + 4; break;
+        }
+        h /= 6; // Normalizar a 0-1
+      }
+      
+      // Aplicar desplazamiento de matiz
+      h = (h + hueShift / 360) % 1;
+      if (h < 0) h += 1;
+      s = Math.min(1, s * saturationMult);
+      l = Math.min(1, l * lightnessMult);
+      
+      // Convertir HSL a RGB
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1/6) return p + (q - p) * 6 * t;
+        if (t < 1/2) return q;
+        if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+        return p;
+      };
+      
+      let rNew, gNew, bNew;
+      if (s === 0) {
+        rNew = gNew = bNew = l;
+      } else {
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+        rNew = hue2rgb(p, q, h + 1/3);
+        gNew = hue2rgb(p, q, h);
+        bNew = hue2rgb(p, q, h - 1/3);
+      }
+      
+      setPx(out, x, y, [
+        Math.round(rNew * 255),
+        Math.round(gNew * 255),
+        Math.round(bNew * 255),
+        a
+      ]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Genera variantes cromáticas de una mascota base.
+ * Crea múltiples archivos con diferentes tonos.
+ */
+function generatePetVariants(baseId, baseSheet, basePortrait, variants) {
+  const results = [];
+  for (const variant of variants) {
+    if (variant.id === baseId) {
+      // La variante base ya existe
+      results.push(variant);
+      continue;
+    }
+    const sheetPath = `pets/${variant.id}.png`;
+    const portraitPath = `pets/portrait-${variant.id}.png`;
+    
+    // Aplicar tint a la hoja de sprites y al retrato
+    const tintedSheet = applyTint(baseSheet, variant.hueShift || 0, variant.satMult || 1.0, variant.lightMult || 1.0);
+    const tintedPortrait = applyTint(basePortrait, variant.hueShift || 0, variant.satMult || 1.0, variant.lightMult || 1.0);
+    
+    write(sheetPath, tintedSheet);
+    write(portraitPath, tintedPortrait);
+    
+    results.push({
+      ...variant,
+      sheet: sheetPath,
+      portrait: portraitPath,
+    });
+  }
+  return results;
+}
+
 function resampleNearest(src, tw, th) {
   const out = make(tw, th);
   for (let y = 0; y < th; y++) {
@@ -449,6 +546,128 @@ function buildCow() {
     speed: 0.97, scale: 1, feet: 30,
     blurb: 'Lenta para caminar, rapidísima para querer.',
   }];
+}
+
+/* ------------------------------------------------------------------ *
+ * NUEVAS MASCOTAS: Zorro, Lobo, Conejo, Dragón (con variantes cromáticas)
+ * ------------------------------------------------------------------ */
+
+const FOX_VARIANTS = [
+  { id: 'fox-red-0', name: 'Zorro Rojo', accent: '#E07A3A', hueShift: 0, satMult: 1.0, lightMult: 1.0 },
+  { id: 'fox-white-0', name: 'Zorro Ártico', accent: '#E8E8F0', hueShift: 0, satMult: 0.2, lightMult: 1.4 },
+  { id: 'fox-black-0', name: 'Zorro Nocturno', accent: '#3A3A4A', hueShift: 0, satMult: 0.3, lightMult: 0.35 },
+  { id: 'fox-silver-0', name: 'Zorro Plateado', accent: '#B8B8C8', hueShift: 0, satMult: 0.15, lightMult: 0.9 },
+  { id: 'fox-gold-0', name: 'Zorro Dorado', accent: '#E8C85A', hueShift: 30, satMult: 1.2, lightMult: 1.1 },
+];
+
+const WOLF_VARIANTS = [
+  { id: 'wolf-grey-0', name: 'Lobo Gris', accent: '#9A9AA8', hueShift: 0, satMult: 1.0, lightMult: 1.0 },
+  { id: 'wolf-white-0', name: 'Lobo Blanco', accent: '#F0F0F8', hueShift: 0, satMult: 0.15, lightMult: 1.35 },
+  { id: 'wolf-black-0', name: 'Lobo Sombrío', accent: '#2A2A3A', hueShift: 0, satMult: 0.2, lightMult: 0.3 },
+  { id: 'wolf-brown-0', name: 'Lobo Marrón', accent: '#A0784A', hueShift: 25, satMult: 1.1, lightMult: 0.85 },
+  { id: 'wolf-alpha-0', name: 'Lobo Alfa', accent: '#F0D85A', hueShift: 45, satMult: 1.3, lightMult: 1.05 },
+];
+
+const RABBIT_VARIANTS = [
+  { id: 'rabbit-brown-0', name: 'Conejo Marrón', accent: '#A8784A', hueShift: 0, satMult: 1.0, lightMult: 1.0 },
+  { id: 'rabbit-white-0', name: 'Conejo Blanco', accent: '#F8F8F8', hueShift: 0, satMult: 0.1, lightMult: 1.4 },
+  { id: 'rabbit-grey-0', name: 'Conejo Gris', accent: '#A0A0A8', hueShift: 0, satMult: 0.2, lightMult: 0.9 },
+  { id: 'rabbit-spotted-0', name: 'Conejo Manchado', accent: '#C8A078', hueShift: 15, satMult: 1.0, lightMult: 1.05 },
+  { id: 'rabbit-golden-0', name: 'Conejo Dorado', accent: '#F0D85A', hueShift: 40, satMult: 1.3, lightMult: 1.15 },
+];
+
+const DRAGON_VARIANTS = [
+  { id: 'dragon-red-0', name: 'Cría de Dragón Roja', accent: '#E04A3A', hueShift: 0, satMult: 1.0, lightMult: 1.0 },
+  { id: 'dragon-blue-0', name: 'Cría de Dragón Azul', accent: '#4A8AE0', hueShift: 220, satMult: 1.0, lightMult: 1.0 },
+  { id: 'dragon-green-0', name: 'Cría de Dragón Verde', accent: '#4AE06A', hueShift: 100, satMult: 1.0, lightMult: 1.0 },
+  { id: 'dragon-gold-0', name: 'Cría de Dragón Dorada', accent: '#F0D83A', hueShift: 45, satMult: 1.3, lightMult: 1.15 },
+  { id: 'dragon-void-0', name: 'Cría de Dragón del Vacío', accent: '#8A3AE0', hueShift: 280, satMult: 1.2, lightMult: 0.85 },
+];
+
+function buildFox() {
+  // Usar el sprite de zorro de los critters como base
+  const src = read('personajes/Outline/MiniFox.png');
+  const cell = 32;
+  const fw = cell, fh = cell;
+  const mapRight = { walkRow: 0, walk: [0, 1, 2, 3], idleRow: 1, idle: [0, 1, 0, 1], flip: false };
+  const mapLeft = { ...mapRight, flip: true };
+  const sheet = petSheetFrom(src, fw, fh, { down: mapRight, right: mapRight, left: mapLeft, up: mapRight });
+  const basePortrait = squarePortrait(crop(src, 0, 0, cell, cell), 72, 0.84, 3);
+  
+  write('pets/fox-red-0.png', sheet);
+  write('pets/portrait-fox-red-0.png', basePortrait);
+  
+  const basePet = {
+    id: 'fox-red-0', name: 'Zorro Rojo', accent: '#E07A3A', kind: 'fox',
+    sheet: 'pets/fox-red-0.png', portrait: 'pets/portrait-fox-red-0.png',
+    frameW: 32, frameH: 32, cols: 8, rows: 4,
+    walk: [0, 1, 2, 3], idle: [4, 5, 6, 7],
+    rowsMap: { down: 0, left: 1, right: 2, up: 3 },
+    speed: 1.15, scale: 1, feet: 26,
+    blurb: 'Astuto y rápido, siempre husmeando tesoros.',
+  };
+  
+  return generatePetVariants('fox-red-0', sheet, basePortrait, FOX_VARIANTS);
+}
+
+function buildWolf() {
+  const src = read('personajes/Outline/MiniWolf.png');
+  const cell = 32;
+  const fw = cell, fh = cell;
+  const mapRight = { walkRow: 0, walk: [0, 1, 2, 3], idleRow: 1, idle: [0, 1, 0, 1], flip: false };
+  const mapLeft = { ...mapRight, flip: true };
+  const sheet = petSheetFrom(src, fw, fh, { down: mapRight, right: mapRight, left: mapLeft, up: mapRight });
+  const basePortrait = squarePortrait(crop(src, 0, 0, cell, cell), 72, 0.84, 3);
+  
+  write('pets/wolf-grey-0.png', sheet);
+  write('pets/portrait-wolf-grey-0.png', basePortrait);
+  
+  const basePet = {
+    id: 'wolf-grey-0', name: 'Lobo Gris', accent: '#9A9AA8', kind: 'wolf',
+    sheet: 'pets/wolf-grey-0.png', portrait: 'pets/portrait-wolf-grey-0.png',
+    frameW: 32, frameH: 32, cols: 8, rows: 4,
+    walk: [0, 1, 2, 3], idle: [4, 5, 6, 7],
+    rowsMap: { down: 0, left: 1, right: 2, up: 3 },
+    speed: 1.2, scale: 1.1, feet: 28,
+    blurb: 'Leal compañero de caza, aúlla a la luna.',
+  };
+  
+  return generatePetVariants('wolf-grey-0', sheet, basePortrait, WOLF_VARIANTS);
+}
+
+function buildRabbit() {
+  // Usar el conejo de los critters
+  const src = read('personajes/Outline/MiniBunny.png');
+  const cell = 32;
+  const fw = 24, fh = 24; // Escalado más pequeño para conejo
+  const mapRight = { walkRow: 0, walk: [0, 1, 2, 3], idleRow: 1, idle: [0, 1, 0, 1], flip: false };
+  const mapLeft = { ...mapRight, flip: true };
+  // Necesitamos reescalar el sprite
+  const scaledSrc = scaleNearest(src, 0.75);
+  const sheet = petSheetFrom(scaledSrc, fw, fh, { down: mapRight, right: mapRight, left: mapLeft, up: mapRight });
+  const basePortrait = squarePortrait(crop(scaledSrc, 0, 0, fw, fh), 72, 0.84, 3);
+  
+  write('pets/rabbit-brown-0.png', sheet);
+  write('pets/portrait-rabbit-brown-0.png', basePortrait);
+  
+  return generatePetVariants('rabbit-brown-0', sheet, basePortrait, RABBIT_VARIANTS);
+}
+
+function buildDragon() {
+  // Crear un dragón simple programáticamente (basado en el sprite de murciélago o similar)
+  const src = read('personajes/Outline/MiniFox.png'); // Usar como base y modificar
+  const cell = 32;
+  const fw = cell, fh = cell;
+  const mapRight = { walkRow: 0, walk: [0, 1, 2, 3], idleRow: 1, idle: [0, 1, 0, 1], flip: false };
+  const mapLeft = { ...mapRight, flip: true };
+  const sheet = petSheetFrom(src, fw, fh, { down: mapRight, right: mapRight, left: mapLeft, up: mapRight });
+  // Modificar para que parezca más un dragón (añadir alas, cola)
+  const basePortrait = squarePortrait(crop(src, 0, 0, cell, cell), 72, 0.84, 3);
+  
+  write('pets/dragon-red-0.png', sheet);
+  write('pets/portrait-dragon-red-0.png', basePortrait);
+  
+  return generatePetVariants('dragon-red-0', sheet, basePortrait, DRAGON_VARIANTS);
 }
 
 /* ------------------------------------------------------------------ *
@@ -1585,6 +1804,17 @@ async function main() {
   cats = await safe('gatos', buildCats, cats);
   chicken = await safe('gallina', buildChicken, chicken);
   cow = await safe('vaca', buildCow, cow);
+  
+  // Nuevas mascotas con variantes cromáticas
+  let foxes = PREV?.pets?.filter((p) => p.kind === 'fox') || [];
+  let wolves = PREV?.pets?.filter((p) => p.kind === 'wolf') || [];
+  let rabbits = PREV?.pets?.filter((p) => p.kind === 'rabbit') || [];
+  let dragons = PREV?.pets?.filter((p) => p.kind === 'dragon') || [];
+  foxes = await safe('zorros', buildFox, foxes);
+  wolves = await safe('lobos', buildWolf, wolves);
+  rabbits = await safe('conejos', buildRabbit, rabbits);
+  dragons = await safe('dragones', buildDragon, dragons);
+  
   const critters = await safe('animalitos del bosque', buildCritters, PREV?.critters || []);
   const objects = await safe('objetos Sprout Lands', buildObjects, PREV?.objects || { furniture: [], biome: [], crops: [], chests: [], cabin: null, coop: null });
   const custom = buildCustomProps();
@@ -1593,7 +1823,7 @@ async function main() {
 
   const manifest = await buildManifest({
     characters,
-    pets: [...cats, ...chicken, ...cow],
+    pets: [...cats, ...chicken, ...cow, ...foxes, ...wolves, ...rabbits, ...dragons],
     critters,
     objects,
     custom,

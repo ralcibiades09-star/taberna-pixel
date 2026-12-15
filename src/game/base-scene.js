@@ -799,29 +799,32 @@ export class BaseScene {
   drawPetSprite(ctx, petX, petY, dir, moving, animT, bubble, name, level, isLocal) {
     const def = this.assets.pet(Save.data.profile?.pet || 'cat-orange-0');
     const frame = animFrame(animT, moving ? 9 : 4);
+    const baseScale = 1.35; // Player/pet scale multiplier
     drawPet(ctx, this.assets, def, petX, petY, dir, frame, {
       moving,
       bob: isLocal ? this.pet.bob : 0,
+      scale: baseScale,
     });
     if (level > 1) {
       ctx.save();
       ctx.fillStyle = '#f2ce6b';
       ctx.globalAlpha = 0.8;
       const lx = Math.round(petX);
-      const ly = Math.round(petY - 28);
+      const ly = Math.round(petY - 28 * baseScale);
       ctx.fillRect(lx - 1, ly, 3, 2);
       ctx.fillRect(lx - 2, ly + 1, 5, 2);
       ctx.fillRect(lx - 1, ly + 3, 3, 1);
       ctx.restore();
     }
-    if (name) nameTag(ctx, name, petX, petY - 30, '#f2ce6b', this.bubbleBounds());
-    if (bubble) speechBubble(ctx, bubble, petX, petY - 34, 26, this.bubbleBounds());
+    if (name) nameTag(ctx, name, petX, petY - 30 * baseScale, '#f2ce6b', this.bubbleBounds());
+    if (bubble) speechBubble(ctx, bubble, petX, petY - 34 * baseScale, 26, this.bubbleBounds());
   }
 
   drawLocalPet(ctx) {
     const def = this.assets.pet(Save.data.profile?.pet || 'cat-orange-0');
     const frame = animFrame(this.pet.animT, this.pet.moving ? 9 : 4);
-    const scale = Save.buffScale();
+    const baseScale = 1.35; // Player/pet scale multiplier
+    const scale = (Save.buffScale() || 1) * baseScale;
     drawPet(ctx, this.assets, def, Math.round(this.pet.x), Math.round(this.pet.y), this.pet.dir, frame, {
       moving: this.pet.moving, bob: this.pet.bob, scale,
     });
@@ -925,7 +928,8 @@ export class BaseScene {
     const frame = animFrame(p.animT, 9);
     const buff = Save.activeBuff();
     const bdef = buff ? BUFF_DEFS[buff.id] : null;
-    const scale = bdef?.scale || 1;
+    const baseScale = 1.35; // Player/pet scale multiplier
+    const scale = (bdef?.scale || 1) * baseScale;
     if (bdef?.aura) {
       drawGlow(ctx, p.x, p.y - 14 * scale, 26, '255,214,106', 0.34, this.time);
     }

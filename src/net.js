@@ -409,6 +409,41 @@ export class Net {
     });
   }
 
+  liarsDiceBid(count, face) {
+    if (!this.joined) return;
+    this.socket.emit('liarsDice:bid', { count, face }, (res) => {
+      if (!res?.ok && res?.error) this.app.ui?.toast(res.error, 'bad');
+    });
+  }
+
+  liarsDiceCall() {
+    if (!this.joined) return;
+    this.socket.emit('liarsDice:call', {}, (res) => {
+      if (!res?.ok && res?.error) this.app.ui?.toast(res.error, 'bad');
+    });
+  }
+
+  pixelDrawingStroke(points, color, size) {
+    if (!this.joined) return;
+    this.socket.emit('pixelDrawing:stroke', { points, color, size }, (res) => {
+      if (!res?.ok && res?.error) this.app.ui?.toast(res.error, 'bad');
+    });
+  }
+
+  pixelDrawingGuess(text) {
+    if (!this.joined) return;
+    this.socket.emit('pixelDrawing:guess', { text }, (res) => {
+      if (!res?.ok && res?.error) this.app.ui?.toast(res.error, 'bad');
+    });
+  }
+
+  barrelRainMove(x, y) {
+    if (!this.joined) return;
+    this.socket.emit('barrelRain:move', { x, y }, (res) => {
+      if (!res?.ok && res?.error) this.app.ui?.toast(res.error, 'bad');
+    });
+  }
+
   playerProfile(id) {
     if (id === this.youId) return this.profile();
     return this.app.scene?.remotes?.get(id) || null;
