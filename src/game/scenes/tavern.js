@@ -151,7 +151,7 @@ export class TavernScene extends BaseScene {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         // Estandartes medievales rojo vino y oro en las columnas
-        for (const bx of) {
+        for (const bx of new Array(176, 264, 380, 505, 585)) {
           ctx.fillStyle = "#2b1d26"; ctx.fillRect(bx - 7, 14, 14, 34);
           ctx.fillStyle = "#8f2f3f"; ctx.fillRect(bx - 6, 15, 12, 28);
           ctx.fillStyle = "#f2ce6b"; ctx.fillRect(bx - 6, 15, 12, 2);
