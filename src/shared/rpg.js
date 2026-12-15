@@ -17,133 +17,75 @@ export const RPG_RARITIES = {
 };
 
 export const RPG_ZONES = [
-  // Zona 1 - Pradera (expandida con subzonas)
   {
-    id: 'pradera', zone: 1, name: 'Pradera Verde', short: 'Pradera',
-    kicker: 'Zona 1 · Nv. 1–2 · Fácil', level: [1, 2], color: '#6f9a4e', accent: '#a8c46b',
+    id: "pradera", zone: 1, name: "Lago y Pradera Verde", short: "Pradera",
+    kicker: "Zona 1 · Nv. 1–2 · Tranquila", level:, color: "#6f9a4e", accent: "#a8c46b",
     rect: { x: 0, y: 640, w: 960, h: 512 },
-    spawn: { x: 180, y: 1060 }, bossSpawn: { x: 500, y: 800 }, bossId: 'golem',
-    enemies: ['slime', 'mushroom', 'tinyZombie', 'bunnyHopper', 'firefly'],
+    spawn: { x: 180, y: 1060 }, bossSpawn: { x: 780, y: 740 }, bossId: "golem",
+    enemies: ["slime", "mushroom", "tinyZombie"],
     subzones: [
-      { id: 'pradera_campamento', name: 'Campamento Seguro', rect: { x: 0, y: 1000, w: 320, h: 152 } },
-      { id: 'pradera_entrada', name: 'Entrada a la Pradera', rect: { x: 0, y: 880, w: 320, h: 120 } },
-      { id: 'pradera_central', name: 'Clarín Central', rect: { x: 320, y: 900, w: 320, h: 200 } },
-      { id: 'pradera_colinas', name: 'Colinas del Viento', rect: { x: 640, y: 880, w: 320, h: 272 } },
+      { id: "pradera_lago", name: "Orilla del Lago Tranquilo", rect: { x: 0, y: 920, w: 420, h: 232 } },
+      { id: "pradera_central", name: "Sendero de la Pradera", rect: { x: 420, y: 840, w: 300, h: 312 } },
+      { id: "pradera_altar", name: "Claro del Guardián", rect: { x: 640, y: 640, w: 320, h: 260 } },
     ],
-    description: 'Colinas suaves, setos y slimes adormilados bajo el sol.',
+    description: "Un lago sereno y praderas verdes para explorar con calma.",
   },
-  // Zona 2 - Bosque (expandida con subzonas)
   {
-    id: 'bosque', zone: 2, name: 'Bosque Otoñal', short: 'Bosque',
-    kicker: 'Zona 2 · Nv. 3–4 · Normal', level: [3, 4], color: '#a06a36', accent: '#e2a45a',
+    id: "bosque", zone: 2, name: "Bosque Otoñal", short: "Bosque",
+    kicker: "Zona 2 · Nv. 3–4 · Normal", level:, color: "#a06a36", accent: "#e2a45a",
     rect: { x: 0, y: 0, w: 960, h: 640 },
-    spawn: { x: 260, y: 560 }, bossSpawn: { x: 500, y: 200 }, bossId: 'nightborne',
-    enemies: ['bombGoblin', 'orc', 'pumpkin', 'thornBeast', 'mossWalker'],
+    spawn: { x: 260, y: 560 }, bossSpawn: { x: 500, y: 180 }, bossId: "nightborne",
+    enemies: ["bombGoblin", "orc", "pumpkin"],
     subzones: [
-      { id: 'bosque_entrada', name: 'Lindes del Bosque', rect: { x: 0, y: 480, w: 320, h: 160 } },
-      { id: 'bosque_profundo', name: 'Bosque Profundo', rect: { x: 320, y: 320, w: 320, h: 320 } },
-      { id: 'bosque_claro', name: 'Claro de la Luna', rect: { x: 640, y: 400, w: 320, h: 240 } },
+      { id: "bosque_entrada", name: "Lindes del Bosque", rect: { x: 0, y: 440, w: 480, h: 200 } },
+      { id: "bosque_profundo", name: "Arboleda de Cobre", rect: { x: 0, y: 0, w: 960, h: 440 } },
     ],
-    description: 'Hojas de cobre, duendes bomberos y orcos que no duermen.',
+    description: "Hojas de cobre, duendes bomberos y senderos antiguos.",
   },
-  // Zona 3 - Ruinas (expandida)
   {
-    id: 'ruinas', zone: 3, name: 'Ruinas Malditas', short: 'Ruinas',
-    kicker: 'Zona 3 · Nv. 5–6 · Difícil', level: [5, 6], color: '#5b5b68', accent: '#9d7eb5',
+    id: "ruinas", zone: 3, name: "Mazmorra de las Ruinas", short: "Ruinas",
+    kicker: "Zona 3 · Nv. 5–6 · Difícil", level:, color: "#5b5b68", accent: "#9d7eb5",
     rect: { x: 960, y: 0, w: 640, h: 1152 },
-    spawn: { x: 1200, y: 1000 }, bossSpawn: { x: 1060, y: 560 }, bossId: 'necromancer',
-    enemies: ['skeleton', 'flyingEye', 'doc', 'cursedKnight', 'shadowStalker'],
+    spawn: { x: 1120, y: 1020 }, bossSpawn: { x: 1280, y: 240 }, bossId: "necromancer",
+    enemies: ["skeleton", "flyingEye", "doc"],
     subzones: [
-      { id: 'ruinas_entrada', name: 'Puertas Arruinadas', rect: { x: 960, y: 900, w: 320, h: 252 } },
-      { id: 'ruinas_sala', name: 'Sala del Trono', rect: { x: 1280, y: 700, w: 320, h: 452 } },
-      { id: 'ruinas_cripta', name: 'Criptas Olvidadas', rect: { x: 960, y: 300, w: 640, h: 400 } },
+      { id: "ruinas_entrada", name: "Atrio de Piedra", rect: { x: 960, y: 800, w: 640, h: 352 } },
+      { id: "ruinas_sala", name: "Galería Clásica", rect: { x: 960, y: 400, w: 640, h: 400 } },
+      { id: "ruinas_cripta", name: "Cámara del Nigromante", rect: { x: 960, y: 0, w: 640, h: 400 } },
     ],
-    description: 'Columnas rotas, ojos que flotan y un ejército de huesos.',
+    description: "Pasillos de piedra ordenados, columnas antiguas y cofres ocultos.",
   },
-  // Zona 4 - Tundra (expandida)
   {
-    id: 'tundra', zone: 4, name: 'Tundra Helada', short: 'Tundra',
-    kicker: 'Zona 4 · Nv. 7–8 · Muy difícil', level: [7, 8], color: '#8fc4d8', accent: '#d6f2ff',
-    rect: { x: 1600, y: 0, w: 560, h: 750 },
-    spawn: { x: 1700, y: 650 }, bossSpawn: { x: 1660, y: 260 }, bossId: 'frost',
-    enemies: ['iceBeast', 'fallenKnight', 'frostWyrm', 'blizzardSpirit'],
+    id: "tundra", zone: 4, name: "Tundra Helada", short: "Tundra",
+    kicker: "Zona 4 · Nv. 7–8 · Muy difícil", level:, color: "#8fc4d8", accent: "#d6f2ff",
+    rect: { x: 1600, y: 0, w: 960, h: 700 },
+    spawn: { x: 1740, y: 580 }, bossSpawn: { x: 2240, y: 220 }, bossId: "frost",
+    enemies: ["iceBeast", "fallenKnight"],
     subzones: [
-      { id: 'tundra_entrada', name: 'Paso Glaciar', rect: { x: 1600, y: 550, w: 280, h: 200 } },
-      { id: 'tundra_cima', name: 'Cima del Viento', rect: { x: 1880, y: 300, w: 280, h: 250 } },
-      { id: 'tundra_cueva', name: 'Cueva de Hielo', rect: { x: 1600, y: 100, w: 560, h: 200 } },
+      { id: "tundra_entrada", name: "Paso Glaciar", rect: { x: 1600, y: 400, w: 960, h: 300 } },
+      { id: "tundra_cima", name: "Fortaleza de Escarcha", rect: { x: 1600, y: 0, w: 960, h: 400 } },
     ],
-    description: 'Viento blanco, bestias de escarcha y caballeros que nunca volvieron.',
+    description: "Nieve eterna, cristales de hielo y guardianes congelados.",
   },
-  // Zona 5 - Abismo (expandida)
   {
-    id: 'abismo', zone: 5, name: 'Abismo del Segador', short: 'Abismo',
-    kicker: 'Zona 5 · Nv. 9–10 · Pesadilla', level: [9, 10], color: '#4a2c5e', accent: '#d06ce0',
-    rect: { x: 1600, y: 750, w: 560, h: 402 },
-    spawn: { x: 1700, y: 1080 }, bossSpawn: { x: 1660, y: 900 }, bossId: 'bringer',
-    enemies: ['specter', 'voidWalker', 'abyssMaw', 'soulHarvester'],
+    id: "abismo", zone: 5, name: "Abismo del Segador", short: "Abismo",
+    kicker: "Zona 5 · Nv. 9–10 · Final", level:, color: "#4a2c5e", accent: "#d06ce0",
+    rect: { x: 1600, y: 700, w: 960, h: 708 },
+    spawn: { x: 1740, y: 840 }, bossSpawn: { x: 2260, y: 1180 }, bossId: "bringer",
+    enemies: ["specter", "fallenKnight"],
     subzones: [
-      { id: 'abismo_entrada', name: 'Umbral del Vacío', rect: { x: 1600, y: 1000, w: 280, h: 152 } },
-      { id: 'abismo_nucleo', name: 'Núcleo Abisal', rect: { x: 1880, y: 850, w: 280, h: 302 } },
-      { id: 'abismo_camara', name: 'Cámara del Segador', rect: { x: 1600, y: 750, w: 560, h: 100 } },
+      { id: "abismo_entrada", name: "Umbral Oscuro", rect: { x: 1600, y: 700, w: 960, h: 350 } },
+      { id: "abismo_camara", name: "Santuario Final", rect: { x: 1600, y: 1050, w: 960, h: 358 } },
     ],
-    description: 'El cielo se ha rasgado. Algo enorme arrastra una guadaña.',
-  },
-  // NUEVA ZONA 6 - Ciénaga (nueva zona nivel 11-12)
-  {
-    id: 'cienaga', zone: 6, name: 'Ciénaga Putrefacta', short: 'Ciénaga',
-    kicker: 'Zona 6 · Nv. 11–12 · Infernal', level: [11, 12], color: '#3d5a3f', accent: '#7fa882',
-    rect: { x: 0, y: 0, w: 500, h: 500 },
-    spawn: { x: 250, y: 400 }, bossSpawn: { x: 250, y: 100 }, bossId: 'bogWitch',
-    enemies: ['bogSlime', 'mosquitoSwarm', 'rotWorm', 'willowWisp'],
-    subzones: [
-      { id: 'cienaga_entrada', name: 'Orillas Fétidas', rect: { x: 0, y: 300, w: 500, h: 200 } },
-      { id: 'cienaga_centro', name: 'Corazón Podrido', rect: { x: 100, y: 100, w: 300, h: 200 } },
-      { id: 'cienaga_arbol', name: 'Sauce Llorón', rect: { x: 200, y: 50, w: 100, h: 100 } },
-    ],
-    description: 'Aguas estancadas, insectos voraces y un árbol que susurra.',
-  },
-  // NUEVA ZONA 7 - Volcán (nueva zona nivel 13-14)
-  {
-    id: 'volcan', zone: 7, name: 'Corazón de Fuego', short: 'Volcán',
-    kicker: 'Zona 7 · Nv. 13–14 · Apocalíptico', level: [13, 14], color: '#8b2e1e', accent: '#ff6b35',
-    rect: { x: 0, y: 908, w: 500, h: 500 },
-    spawn: { x: 250, y: 1200 }, bossSpawn: { x: 250, y: 1100 }, bossId: 'magmaLord',
-    enemies: ['lavaElemental', 'ashGolem', 'emberBat', 'pyroclast'],
-    subzones: [
-      { id: 'volcan_entrada', name: 'Fauces Ardientes', rect: { x: 0, y: 908, w: 500, h: 200 } },
-      { id: 'volcan_camara', name: 'Cámara Magmática', rect: { x: 100, y: 1108, w: 300, h: 200 } },
-      { id: 'volcan_nucleo', name: 'Núcleo Fundido', rect: { x: 200, y: 1258, w: 100, h: 100 } },
-    ],
-    description: 'Ríos de lava, cenizas eternas y el señor del fuego.',
-  },
-  // NUEVA ZONA 8 - Ciudad Celestial (nueva zona nivel 15-16)
-  {
-    id: 'celestial', zone: 8, name: 'Ciudad Celestial', short: 'Celestial',
-    kicker: 'Zona 8 · Nv. 15–16 · Divino', level: [15, 16], color: '#e8d5b7', accent: '#fff8e7',
-    rect: { x: 2060, y: 0, w: 500, h: 500 },
-    spawn: { x: 2310, y: 400 }, bossSpawn: { x: 2310, y: 100 }, bossId: 'archon',
-    enemies: ['lightSentinel', 'cherub', 'starGuardian', 'hallowKnight'],
-    subzones: [
-      { id: 'celestial_entrada', name: 'Puertas de Luz', rect: { x: 2060, y: 300, w: 500, h: 200 } },
-      { id: 'celestial_jardin', name: 'Jardín Eterno', rect: { x: 2160, y: 100, w: 300, h: 200 } },
-      { id: 'celestial_trono', name: 'Sala del Arcón', rect: { x: 2260, y: 50, w: 100, h: 100 } },
-    ],
-    description: 'Ciudad flotante de luz, guardianes celestiales y el Arcón.',
+    description: "El desafío final del reino.",
   },
 ];
 
 export const ZONE_BY_ID = Object.fromEntries(RPG_ZONES.map((z) => [z.id, z]));
 
 export function zoneAt(x, y) {
-  // Zona 8: Ciudad Celestial (esquina superior derecha)
-  if (x >= 2200 && y < 300) return ZONE_BY_ID.celestial;
-  // Zona 7: Volcán (esquina inferior izquierda)
-  if (x < 300 && y > 1100) return ZONE_BY_ID.volcan;
-  // Zona 6: Ciénaga (esquina superior izquierda)
-  if (x < 300 && y < 300) return ZONE_BY_ID.cienaga;
-  // Zonas originales expandidas
   if (x < 960) return y < 640 ? ZONE_BY_ID.bosque : ZONE_BY_ID.pradera;
-  if (x >= 1600) return y < 750 ? ZONE_BY_ID.tundra : ZONE_BY_ID.abismo;
+  if (x >= 1600) return y < 700 ? ZONE_BY_ID.tundra : ZONE_BY_ID.abismo;
   return ZONE_BY_ID.ruinas;
 }
 

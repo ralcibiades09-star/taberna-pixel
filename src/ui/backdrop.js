@@ -1,4 +1,3 @@
-import { drawCharacter, drawPet, drawSprite } from '../game/sprites.js';
 import { stepped } from '../core/pixelgrad.js';
 
 /** Diorama animado de fondo para el menú, dibujado a 480x270 y estirado con pixelado. */
@@ -117,16 +116,6 @@ export class MenuBackdrop {
       ctx.fillRect(px, py, 2, 2);
     }
     ctx.globalAlpha = 1;
-    // personaje y mascota
-    const charDef = A.character('sprout');
-    const petDef = A.pet('cat-orange-0');
-    drawCharacter(ctx, A, charDef, 300, 252, 'down', 0, { moving: false, scale: 1, bob: Math.sin(t * 2) * 1.2 });
-    drawPet(ctx, A, petDef, 336, 254, 'down', Math.floor(t * 2) % 4, { moving: false, scale: 1, bob: Math.sin(t * 2.3) * 1 });
-    // otro cliente
-    const char2 = A.character('noche');
-    const pet2 = A.pet('cat-white-0');
-    drawCharacter(ctx, A, char2, 174, 250, 'down', 0, { moving: false, scale: 1, bob: Math.sin(t * 1.8 + 2) * 1 });
-    drawPet(ctx, A, pet2, 142, 254, 'down', Math.floor(t * 1.6 + 1) % 4, { moving: false, scale: 1, bob: Math.sin(t * 2 + 1) * 1 });
     // motas
     for (const p of this.particles) {
       const x = p.x + Math.sin(t * p.speed + p.phase) * 14;

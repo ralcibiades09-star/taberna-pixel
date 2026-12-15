@@ -40,10 +40,7 @@ const WORLD_H = RPG_WORLD.h;
 const DIR_VEC = {
   left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
 };
-const ENEMY_COUNT = { 
-  pradera: 12, bosque: 12, ruinas: 12, tundra: 10, abismo: 10, 
-  cienaga: 8, volcan: 8, celestial: 8 
-};
+const ENEMY_COUNT = { pradera: 6, bosque: 8, ruinas: 8, tundra: 7, abismo: 7 };
 
 function cloneRng(seed) {
   return seeded(hashInt(seed));
@@ -219,47 +216,61 @@ export class AdventureScene extends BaseScene {
   }
 
   buildProps() {
+    // === 1. LAGO TRANQUILO EN EL INICIO (Pradera x: 180, y: 1060) ===
+    this.mapDecor.push({
+      sortY: -9996,
+      draw: (ctx) => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        // Orilla de arena suave y agua cristalina
+        ctx.fillStyle = "#c2b280";
+        ctx.beginPath(); ctx.ellipse(110, 1020, 74, 52, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#3b8ea5";
+        ctx.beginPath(); ctx.ellipse(110, 1020, 64, 44, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#5bc0be";
+        ctx.beginPath(); ctx.ellipse(106, 1016, 48, 30, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      },
+    });
+    // Nenufares y flores alrededor del lago
+    this.addDecor("objects/biome/lilypad.png", 92, 1012, { scale: 1.4 });
+    this.addDecor("objects/biome/lilypad-small.png", 132, 1028, { scale: 1.4 });
+    this.addDecor("objects/biome/daisy.png", 150, 975, { scale: 1.4, sway: true });
+    this.addDecor("objects/biome/pink-flower.png", 68, 1065, { scale: 1.4, sway: true });
+    this.addProp("rpg/props/tree-0.png", 65, 955, { scale: 2.8, solidW: 16, solidH: 8 });
+    this.addProp("rpg/props/tree-1.png", 265, 965, { scale: 2.8, solidW: 16, solidH: 8 });
+
+    // === 2. MAZMORRA CLASICA ORDENADA (Columnas simetricas en pasillos de Ruinas y Abismo) ===
+    for (let y = 160; y <= 1040; y += 160) {
+      if (Math.abs(y - 240) > 90) {
+        this.addProp("rpg/props/column.png", 1040, y, { scale: 2.4, solidW: 16, solidH: 8 });
+        this.addProp("rpg/props/column.png", 1520, y, { scale: 2.4, solidW: 16, solidH: 8 });
+      }
+    }
+    for (let y = 780; y <= 1320; y += 180) {
+      if (Math.abs(y - 1180) > 100) {
+        this.addProp("rpg/props/column-wall.png", 1680, y, { scale: 2.4, tint: "120,50,150", tintAlpha: 0.3, solidW: 16, solidH: 8 });
+        this.addProp("rpg/props/column-wall.png", 2480, y, { scale: 2.4, tint: "120,50,150", tintAlpha: 0.3, solidW: 16, solidH: 8 });
+      }
+    }
+
+    // === 3. DECORACION LIMPIA EN BORDES (Sin estorbar caminos ni arenas) ===
     for (const zone of RPG_ZONES) {
       const rnd = cloneRng(9200 + zone.zone * 73);
       const { rect } = zone;
-      const count = zone.id === 'ruinas' || zone.id === 'abismo' ? 18 : 22;
+      const count = zone.id === "ruinas" || zone.id === "abismo" ? 6 : 10;
       for (let i = 0; i < count; i++) {
-        const x = rect.x + 70 + rnd() * (rect.w - 140);
-        const y = rect.y + 70 + rnd() * (rect.h - 140);
-        if (this.nearBossArena(x, y, 150)) continue;
-        if (this.nearChestSpot(x, y, 55)) continue;
-        if (dist(x, y, zone.spawn.x, zone.spawn.y) < 52) continue;
-        const roll = rnd();
-        if (zone.id === 'pradera') {
-          if (roll < 0.34) this.addProp(this.propSprite(zone.id, 'tree', i), x, y, { scale: 2.9 + rnd() * 0.8, solidW: 18, solidH: 9, shadowW: 20 });
-          else if (roll < 0.55) this.addProp(this.propSprite(zone.id, 'rock', i), x, y, { scale: 1.9 + rnd() * 0.7, solidW: 16, solidH: 8, shadowW: 15 });
-          else if (roll < 0.78) this.addProp(this.propSprite(zone.id, 'bush', i), x, y, { scale: 2.1 + rnd() * 0.6, solidW: 16, solidH: 7, shadowW: 14 });
-          else this.addDecor(this.propSprite(zone.id, 'flower', i), x, y, { scale: 1.5, sway: true });
-        } else if (zone.id === 'bosque') {
-          if (roll < 0.4) this.addProp(this.propSprite(zone.id, 'tree', i), x, y, { scale: 2.7 + rnd() * 0.9, tint: '150,92,40', tintAlpha: 0.24, solidW: 18, solidH: 9, shadowW: 20 });
-          else if (roll < 0.58) this.addProp(this.propSprite(zone.id, 'rock', i), x, y, { scale: 1.8 + rnd() * 0.6, solidW: 16, solidH: 8, shadowW: 14 });
-          else if (roll < 0.76) this.addProp(this.propSprite(zone.id, 'bush', i), x, y, { scale: 2 + rnd() * 0.5, tint: '160,96,44', tintAlpha: 0.18, solidW: 15, solidH: 7, shadowW: 13 });
-          else if (roll < 0.9) this.addProp(this.propSprite(zone.id, 'log', i), x, y, { scale: 2, solidW: 20, solidH: 7, shadowW: 16 });
-          else this.addDecor(this.propSprite(zone.id, 'flower', i), x, y, { scale: 1.5, sway: true });
-        } else if (zone.id === 'ruinas') {
-          if (roll < 0.32) this.addProp(this.propSprite(zone.id, 'column', i), x, y, { scale: 2.4 + rnd() * 0.6, solidW: 16, solidH: 9, shadowW: 18 });
-          else if (roll < 0.52) this.addProp(this.propSprite(zone.id, 'tomb', i), x, y, { scale: 2.1 + rnd() * 0.5, solidW: 14, solidH: 7, shadowW: 13 });
-          else if (roll < 0.7) this.addDecor(this.propSprite(zone.id, 'skull', i), x, y, { scale: 1.5, alpha: 0.9 });
-          else if (roll < 0.86) this.addProp(this.propSprite(zone.id, 'crate', i), x, y, { scale: 2.2, solidW: 18, solidH: 8, shadowW: 15 });
-          else this.addDecor('objects/biome/stone-pile.png', x, y, { scale: 2.2, alpha: 0.9 });
-        } else if (zone.id === 'tundra') {
-          if (roll < 0.36) this.addProp(this.propSprite(zone.id, 'tree', i), x, y, { scale: 2.8 + rnd() * 0.9, solidW: 18, solidH: 9, shadowW: 20 });
-          else if (roll < 0.56) this.addProp(this.propSprite(zone.id, 'rock', i), x, y, { scale: 1.9 + rnd() * 0.7, tint: '200,230,255', tintAlpha: 0.28, solidW: 16, solidH: 8, shadowW: 15 });
-          else if (roll < 0.74) this.addProp(this.propSprite(zone.id, 'crystal', i), x, y, { scale: 2.1 + rnd() * 0.8, solidW: 12, solidH: 7, shadowW: 12 });
-          else if (roll < 0.88) this.addProp(this.propSprite(zone.id, 'tomb', i), x, y, { scale: 2, tint: '170,210,240', tintAlpha: 0.3, solidW: 14, solidH: 7, shadowW: 13 });
-          else this.addDecor('rpg/props/rock-2.png', x, y, { scale: 1.7, alpha: 0.85 });
-        } else {
-          if (roll < 0.28) this.addProp(this.propSprite(zone.id, 'column', i), x, y, { scale: 2.4 + rnd() * 0.6, tint: '120,50,150', tintAlpha: 0.3, solidW: 16, solidH: 9, shadowW: 18 });
-          else if (roll < 0.44) this.addDecor(this.propSprite(zone.id, 'skull', i), x, y, { scale: 1.7, alpha: 0.92 });
-          else if (roll < 0.62) this.addProp(this.propSprite(zone.id, 'tomb', i), x, y, { scale: 2.1, tint: '110,50,140', tintAlpha: 0.34, solidW: 14, solidH: 7, shadowW: 13 });
-          else if (roll < 0.8) this.addProp(this.propSprite(zone.id, 'crystal', i), x, y, { scale: 2.3 + rnd() * 0.7, solidW: 12, solidH: 7, shadowW: 12 });
-          else this.addProp(this.propSprite(zone.id, 'tree', i), x, y, { scale: 2.5, tint: '80,30,110', tintAlpha: 0.4, solidW: 16, solidH: 8, shadowW: 18 });
-        }
+        const edge = i % 2 === 0;
+        const x = edge ? rect.x + 60 + rnd() * 110 : rect.x + rect.w - 170 + rnd() * 110;
+        const y = rect.y + 80 + rnd() * (rect.h - 160);
+        if (this.nearBossArena(x, y, 160)) continue;
+        if (this.nearChestSpot(x, y, 65)) continue;
+        if (dist(x, y, zone.spawn.x, zone.spawn.y) < 130) continue;
+        if (zone.id === "pradera") this.addProp(this.propSprite(zone.id, "tree", i), x, y, { scale: 2.8, solidW: 16, solidH: 8 });
+        else if (zone.id === "bosque") this.addProp(this.propSprite(zone.id, "tree", i), x, y, { scale: 2.7, tint: "150,92,40", tintAlpha: 0.24, solidW: 16, solidH: 8 });
+        else if (zone.id === "ruinas") this.addProp(this.propSprite(zone.id, "tomb", i), x, y, { scale: 2.0, solidW: 14, solidH: 7 });
+        else if (zone.id === "tundra") this.addProp(this.propSprite(zone.id, "tree", i), x, y, { scale: 2.8, solidW: 16, solidH: 8 });
+        else this.addProp(this.propSprite(zone.id, "crystal", i), x, y, { scale: 2.2, solidW: 12, solidH: 7 });
       }
     }
   }
@@ -1612,7 +1623,7 @@ export class AdventureScene extends BaseScene {
       }
       if (b.state === 'dormant') {
         const near = this.nearestPlayer(b.x, b.y);
-        if (near.dist < 230) this.wakeBoss(b.id);
+        if (near.dist < 135) this.wakeBoss(b.id);
         continue;
       }
       const target = this.nearestPlayer(b.x, b.y);

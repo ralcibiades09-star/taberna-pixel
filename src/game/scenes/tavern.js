@@ -72,7 +72,7 @@ export class TavernScene extends BaseScene {
     // ================== BARRA OESTE (tabernero) ==================
     this.objects.push({ sprite: 'props/bar.png', x: 108, y: 164, sortY: 164, shadowW: 90, shadowAlpha: 0.18, scale: 0.85 });
     this.solids.push({ x: 48, y: 110, w: 120, h: 108 });
-    this.candleSpots.push({ x: 64, y: 100 }, { x: 108, y: 100 }, { x: 152, y: 100 });
+    this.candleSpots.push();
     // taburetes a la derecha de la barra
     for (const y of [140, 170, 200, 230, 260]) {
       this.objects.push({ sprite: 'objects/furniture/furn-stool.png', x: 172, y, sortY: y, shadowW: 8 });
@@ -575,7 +575,7 @@ export class TavernScene extends BaseScene {
     this.smokeTimer += dt;
     if (this.smokeTimer > 0.7) {
       this.smokeTimer = 0;
-      this.particles.smoke(this.firePos.x + 4, this.firePos.y + 116, 1);
+      this.particles.smoke(this.firePos.x + 4, this.firePos.y - 16, 1);
     }
     // mantener orden de la lista de jugadores
     if (this._uiTimer == null) this._uiTimer = 0;

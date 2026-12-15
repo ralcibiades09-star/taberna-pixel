@@ -189,7 +189,7 @@ export class HomeScene extends BaseScene {
     this.makeWaterGlints();
 
     const rnd = seeded(hashInt(9281));
-    for (let i = 0; i < 58; i++) {
+    for (let i = 0; i < 24; i++) {
       const x = 40 + rnd() * (IW - 80);
       const y = 60 + rnd() * (IH - 100);
       if (!this.pointOnLand(x, y)) continue;
@@ -377,7 +377,7 @@ export class HomeScene extends BaseScene {
       gseed = (gseed * 1664525 + 1013904223) >>> 0;
       return gseed / 4294967296;
     };
-    for (let i = 0; i < 88; i++) {
+    for (let i = 0; i < 36; i++) {
       const x = 48 + grnd() * (IW - 96);
       const y = 62 + grnd() * (IH - 110);
       if (!this.pointOnLand(x, y)) continue;
