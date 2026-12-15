@@ -41,6 +41,9 @@ const now = () => Date.now();
 const uid = () => Math.random().toString(36).slice(2, 10);
 const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+// === SECCIÓN: Helpers básicos ===
+
+// === SECCIÓN: Perfiles persistentes, amigos y ranking ===
 /* ------------------------------------------------------------------ *
  * Perfiles persistentes, amigos y ranking
  * ------------------------------------------------------------------ */
@@ -277,6 +280,7 @@ function nameOf(room, id) {
   return room.players.get(id)?.name || [...(room.players.values())].find((p) => p.id === id)?.name || (isBot(id) ? 'el bot' : 'Alguien');
 }
 
+// === SECCIÓN: Mesas compartidas de la taberna ===
 /* ------------------------------------------------------------------ *
  * Mesas compartidas de la taberna
  * ------------------------------------------------------------------ */
@@ -737,6 +741,7 @@ function notice(room, text) {
   io.to(room.code).emit('room:notice', { text, ts: now() });
 }
 
+// === SECCIÓN: Piñata cooperativa, rockola y colas visibles ===
 /* ------------------------------------------------------------------ *
  * Piñata cooperativa, rockola y colas visibles
  * ------------------------------------------------------------------ */
@@ -892,6 +897,7 @@ function addPlayerToRoom(room, socket, profile) {
   return player;
 }
 
+// === SECCIÓN: Carrera de mascotas ===
 /* ------------------------------------------------------------------ *
  * Carrera de mascotas
  * ------------------------------------------------------------------ */
@@ -1100,6 +1106,7 @@ function racePlayWithBot(room, playerId) {
   return { ok: true };
 }
 
+// === SECCIÓN: Duelo de reflejos ===
 /* ------------------------------------------------------------------ *
  * Duelo de reflejos
  * ------------------------------------------------------------------ */
@@ -1375,6 +1382,7 @@ function scheduleDuelCleanup(room) {
   }, 30000);
 }
 
+// === SECCIÓN: Juegos de mesa (Conecta 4, RPS Hechizo, Blackjack, Impostor, Dados, Dibujo, Barriles) ===
 /* ------------------------------------------------------------------ *
  * Juegos de mesa (Conecta 4, RPS Hechizo, Blackjack e Impostor)
  * ------------------------------------------------------------------ */
@@ -2629,6 +2637,7 @@ function barrelRainMove(room, playerId, x, y) {
   return { ok: true };
 }
 
+// === SECCIÓN: Socket API ===
 /* ------------------------------------------------------------------ *
  * Socket API
  * ------------------------------------------------------------------ */
@@ -3443,6 +3452,8 @@ if (DEV) {
     res.sendFile(path.join(DIST, 'index.html'));
   });
 }
+
+// === SECCIÓN: Arranque del servidor ===
 
 server.listen(PORT, () => {
   console.log(`▶ Taberna Pixel en http://localhost:${PORT}${DEV ? ' (dev)' : ''}`);

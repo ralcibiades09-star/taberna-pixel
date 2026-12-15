@@ -1,10 +1,13 @@
 import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
+import { sfxRetro } from '../core/sound.js';
 import { escapeHTML, formatCoins, cssUrl } from '../core/utils.js';
 import { drawCharacter, drawPet, drawEmote, EMOTES } from '../game/sprites.js';
 import { BUFF_DEFS, BAR_MENU, THROW_DEFS, JUKEBOX_TRACKS, buffForFood } from '../shared/social.js';
 import { RPG_GEAR, RPG_RARITIES, RPG_ZONES, CHEST_TIERS, playerStats, xpNeeded, RPG_BOSSES, forgeCost, MATERIALS, RPG_MAX_LEVEL, RPG_GEAR_SLOTS, RPG_INVENTORY_SIZE, gearValue } from '../shared/rpg.js';
 import { stepped } from '../core/pixelgrad.js';
+
+// === SECCIÓN: Constantes y configuración UI ===
 
 const PET_BLURB = {
   cat: 'Ronronea cuando le rascas la barbilla.',
@@ -66,23 +69,23 @@ export class UI {
 
   _bindEvents() {
     const { el } = this;
-    el['menu-btn'].addEventListener('click', () => { sfx.click(); this.app.openPauseMenu(); });
+    el['menu-btn'].addEventListener('click', () => { sfxRetro.ui(); this.app.openPauseMenu(); });
     el['bag-btn'].addEventListener('click', () => {
-      sfx.open();
+      sfxRetro.ui();
       if (this.app.scene?.key === 'adventure') this.openEquipment(this.app.scene);
       else this.openInventory(this.app.scene);
     });
-    el['pet-btn'].addEventListener('click', () => { sfx.open(); this.openPetPanel(this.app.scene); });
+    el['pet-btn'].addEventListener('click', () => { sfxRetro.ui(); this.openPetPanel(this.app.scene); });
     el['act-btn'].addEventListener('click', () => {
       if (el['act-btn'].disabled || !this.app._canPlay()) return;
-      sfx.click();
+      sfxRetro.ui();
       this.app.scene?.doAction();
     });
-    el['pet-chip'].addEventListener('click', () => { sfx.open(); this.openPetPanel(this.app.scene); });
-    el['coin-chip'].addEventListener('click', () => { sfx.open(); this.openWallet(); });
-    el['players-btn'].addEventListener('click', () => { sfx.open(); this.openPlayers(this.app.scene); });
+    el['pet-chip'].addEventListener('click', () => { sfxRetro.ui(); this.openPetPanel(this.app.scene); });
+    el['coin-chip'].addEventListener('click', () => { sfxRetro.ui(); this.openWallet(); });
+    el['players-btn'].addEventListener('click', () => { sfxRetro.ui(); this.openPlayers(this.app.scene); });
     el['copy-room'].addEventListener('click', () => this.copyRoomCode());
-    el['room-leave'].addEventListener('click', () => { sfx.click(); this.confirmLeaveRoom(); });
+    el['room-leave'].addEventListener('click', () => { sfxRetro.ui(); this.confirmLeaveRoom(); });
     el['chat-btn'].addEventListener('click', () => { this.toggleChat(true); });
     el['chat-close'].addEventListener('click', () => { this.toggleChat(false); });
     el['chat-form'].addEventListener('submit', (e) => {
@@ -102,16 +105,17 @@ export class UI {
     el['modal-layer'].addEventListener('click', (e) => {
       if (e.target === el['modal-layer']) this.closeModal();
     });
-    el['missions-btn']?.addEventListener('click', () => { sfx.open(); this.openMissions(); });
-    el['missions-link']?.addEventListener('click', () => { sfx.open(); this.openMissions(); });
-    el['friends-btn']?.addEventListener('click', () => { sfx.open(); this.openFriends(); });
-    el['ranking-btn']?.addEventListener('click', () => { sfx.open(); this.openRanking(); });
-    el['profile-card-open']?.addEventListener('click', () => { sfx.open(); this.openProfileCard(this.app.net?.friends?.me || Save.profileSnapshot()); });
-    el['adventure-link']?.addEventListener('click', () => { sfx.join(); this.openAdventureDialog(); });
-    el['public-tavern']?.addEventListener('click', () => { sfx.join(); this.app.publicTavern(); });
+    el['missions-btn']?.addEventListener('click', () => { sfxRetro.ui(); this.openMissions(); });
+    el['missions-link']?.addEventListener('click', () => { sfxRetro.ui(); this.openMissions(); });
+    el['friends-btn']?.addEventListener('click', () => { sfxRetro.ui(); this.openFriends(); });
+    el['ranking-btn']?.addEventListener('click', () => { sfxRetro.ui(); this.openRanking(); });
+    el['profile-card-open']?.addEventListener('click', () => { sfxRetro.ui(); this.openProfileCard(this.app.net?.friends?.me || Save.profileSnapshot()); });
+    el['adventure-link']?.addEventListener('click', () => { sfxRetro.ui(); this.openAdventureDialog(); });
+    el['public-tavern']?.addEventListener('click', () => { sfxRetro.ui(); this.app.publicTavern(); });
     el['sound-btn']?.addEventListener('click', () => {
       const muted = Save.toggleMute();
       this.app.setMuted(muted);
+      sfxRetro.syncMute();
       this.syncSound();
       this.toast(muted ? 'Música y efectos apagados.' : 'Música de taberna encendida.', muted ? 'info' : 'good');
     });
@@ -144,7 +148,7 @@ export class UI {
       if (this.modalOpen || this.chatOpen || !this.app._canPlay?.()) return;
       const index = Number(btn.dataset.hotbar);
       const used = this.app.scene?.useQuickSlot?.(index);
-      if (!used) sfx.click();
+      if (!used) sfxRetro.ui();
     });
     el['rpg-minimap-wrap']?.addEventListener('click', () => this.openWorldMap(this.app.scene));
 
@@ -157,6 +161,10 @@ export class UI {
 
     this.syncSound();
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Enlace de elementos y eventos                                      */
+  /* ------------------------------------------------------------------ */
 
   /* ------------------------------------------------------------------ */
   /* Emotes rápidos                                                     */
@@ -195,6 +203,7 @@ export class UI {
     btn.title = muted ? 'Activar sonido' : 'Silenciar sonido';
     btn.innerHTML = `<span class="sound-icon" aria-hidden="true">${muted ? '♪' : '♫'}</span>`;
     btn.dataset.sound = muted ? 'off' : 'on';
+    sfxRetro.syncMute();
   }
 
   adjustZoom(delta) {
@@ -246,6 +255,8 @@ export class UI {
   /* ------------------------------------------------------------------ */
   /* Pantallas                                                          */
   /* ------------------------------------------------------------------ */
+  // === SECCIÓN: Pantallas y navegación ===
+
   setBootProgress(done, total) {
     const pct = total ? done / total : 0;
     const candles = this.el.boot.querySelectorAll('.candles i');
@@ -306,12 +317,12 @@ export class UI {
     `).join('');
     cgrid.querySelectorAll('[data-char]').forEach((b) => b.addEventListener('click', () => {
       state.char = b.dataset.char;
-      sfx.click();
+      sfxRetro.ui();
       this.renderCreator(editing);
     }));
     pgrid.querySelectorAll('[data-pet]').forEach((b) => b.addEventListener('click', () => {
       state.pet = b.dataset.pet;
-      sfx.click();
+      sfxRetro.ui();
       this.renderCreator(editing);
     }));
 
@@ -331,14 +342,14 @@ export class UI {
       this.el['bio-input']?.addEventListener('input', (e) => { app.creator.bio = e.target.value.slice(0, 90); });
       this.el['title-input']?.addEventListener('input', (e) => { app.creator.title = e.target.value.slice(0, 28); });
       this.el['creator-enter'].addEventListener('click', () => this.submitCreator());
-      this.el['creator-back'].addEventListener('click', () => { sfx.close(); this.app.backFromCreator(); });
+      this.el['creator-back'].addEventListener('click', () => { sfxRetro.ui(); this.app.backFromCreator(); });
       document.querySelectorAll('.choice-tab').forEach((tab) => tab.addEventListener('click', () => {
         document.querySelectorAll('.choice-tab').forEach((t) => {
           t.classList.toggle('active', t === tab);
           t.setAttribute('aria-selected', t === tab);
         });
         document.querySelectorAll('.choice-panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === tab.dataset.tab));
-        sfx.click();
+        sfxRetro.ui();
       }));
     }
     this.startPreview();
@@ -357,7 +368,7 @@ export class UI {
     const title = (this.el['title-input']?.value || '').trim() || 'Habitual de la taberna';
     Save.setProfile({ name, char: state.char, pet: state.pet, bio, title });
     Save.initializeWorld();
-    sfx.join();
+    sfxRetro.ui();
     this.stopPreview();
     app.afterCreator();
     app.net?.registerProfile?.();
@@ -438,13 +449,13 @@ export class UI {
     this.el['profile-sub'].textContent = `${Save.profileId()} · ${Save.data.profile?.title || 'Habitual de la taberna'}`;
     this.refreshStats();
     this.refreshFriendsBadge();
-    this.el['enter-island'].onclick = () => { sfx.join(); app.enterIsland(); };
-    this.el['open-tavern'].onclick = () => { sfx.open(); this.openTavernDialog(); };
-    this.el['public-tavern'].onclick = () => { sfx.join(); app.publicTavern(); };
-    this.el['join-tavern'].onclick = () => { sfx.open(); this.openJoinDialog(); };
-    this.el['profile-edit'].onclick = () => { sfx.open(); app.editProfile(); };
-    this.el['how-to-btn'].onclick = () => { sfx.open(); this.openHowTo(); };
-    this.el['credits-btn'].onclick = () => { sfx.open(); this.openCredits(); };
+    this.el['enter-island'].onclick = () => { sfxRetro.ui(); app.enterIsland(); };
+    this.el['open-tavern'].onclick = () => { sfxRetro.ui(); this.openTavernDialog(); };
+    this.el['public-tavern'].onclick = () => { sfxRetro.ui(); app.publicTavern(); };
+    this.el['join-tavern'].onclick = () => { sfxRetro.ui(); this.openJoinDialog(); };
+    this.el['profile-edit'].onclick = () => { sfxRetro.ui(); app.editProfile(); };
+    this.el['how-to-btn'].onclick = () => { sfxRetro.ui(); this.openHowTo(); };
+    this.el['credits-btn'].onclick = () => { sfxRetro.ui(); this.openCredits(); };
     const claimable = Save.missionsClaimableCount();
     if (this.el['missions-link']) {
       this.el['missions-link'].textContent = claimable > 0 ? `Misiones diarias · ${claimable} lista${claimable === 1 ? '' : 's'}` : 'Misiones diarias';
@@ -458,6 +469,8 @@ export class UI {
   /* ------------------------------------------------------------------ */
   /* HUD                                                                */
   /* ------------------------------------------------------------------ */
+  // === SECCIÓN: HUD general ===
+
   setZone({ kicker, name, sub }) {
     this.el['zone-kicker'].textContent = kicker;
     this.el['zone-name'].textContent = name;
@@ -536,6 +549,8 @@ export class UI {
   /* ------------------------------------------------------------------ */
   /* Buffs de comida                                                    */
   /* ------------------------------------------------------------------ */
+  // === SECCIÓN: Buffs de comida ===
+
   buffDef(id) { return BUFF_DEFS[id] || null; }
 
   buffDuration(id) { return (BUFF_DEFS[id]?.duration || 30) * 1000; }
@@ -561,6 +576,8 @@ export class UI {
   /* ------------------------------------------------------------------ */
   /* HUD de aventura                                                    */
   /* ------------------------------------------------------------------ */
+  // === SECCIÓN: HUD de aventura (RPG) ===
+
   showRpgHud(on) {
     const game = document.getElementById('game');
     game?.classList.toggle('rpg-mode', !!on);
@@ -741,7 +758,7 @@ export class UI {
 
   openWorldMap(scene) {
     if (!scene || scene.key !== 'adventure') return;
-    sfx.open();
+    sfxRetro.ui();
     const legend = RPG_ZONES.map((z) => {
       const boss = RPG_BOSSES[z.bossId];
       return `<article class="world-zone" style="--zone-color:${z.color};--zone-accent:${z.accent}">
@@ -795,8 +812,10 @@ export class UI {
     }
   }
 
+  // === SECCIÓN: Paneles RPG (forja, trofeos, equipo, inventario) ===
+
   openForge(scene) {
-    sfx.open();
+    sfxRetro.ui();
     const rpg = Save.rpg();
     const stats = playerStats(rpg);
     const slotCard = (slot) => {
@@ -832,7 +851,7 @@ export class UI {
       const res = Save.forgeGear(btn.dataset.forge);
       if (!res.ok) this.toast(res.error, 'bad');
       else {
-        sfx.level();
+        sfxRetro.level();
         this.toast(`Equipo reforzado a +${res.level}.`, 'good');
         this.refreshStats();
         this.app.scene && (this.app.scene.stats = Save.rpgStats());
@@ -844,7 +863,7 @@ export class UI {
   }
 
   openTrophyRoom(scene) {
-    sfx.open();
+    sfxRetro.ui();
     const trophies = Save.rpg().trophies || {};
     const cards = Object.values(RPG_BOSSES).map((boss, i) => {
       const unlocked = !!trophies[boss.id];
@@ -884,7 +903,7 @@ export class UI {
   }
 
   openEquipment(scene) {
-    sfx.open();
+    sfxRetro.ui();
     const isAdventure = scene?.key === 'adventure';
     let filter = 'todo';
     let selected = null;
@@ -1070,11 +1089,11 @@ export class UI {
       });
       body.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => {
         filter = b.dataset.filter;
-        sfx.click();
+        sfxRetro.ui();
         render();
       }));
       body.querySelectorAll('[data-pick-kind]').forEach((b) => b.addEventListener('click', () => {
-        sfx.click();
+        sfxRetro.ui();
         selected = {
           kind: b.dataset.pickKind,
           uid: b.dataset.pickUid || null,
@@ -1089,15 +1108,15 @@ export class UI {
         if (action === 'equip') {
           const res = Save.equipGear(b.dataset.uid);
           if (!res.ok) msg = res.error;
-          else { msg = `${res.gear.name} equipado${res.previous ? ` · ${RPG_GEAR[res.previous]?.name || 'pieza anterior'} a la mochila` : ''}.`; sfx.level(); }
+          else { msg = `${res.gear.name} equipado${res.previous ? ` · ${RPG_GEAR[res.previous]?.name || 'pieza anterior'} a la mochila` : ''}.`; sfxRetro.level(); }
         } else if (action === 'unequip') {
           const res = Save.unequipGear(b.dataset.slot);
           if (!res.ok) msg = res.error;
-          else { msg = `${res.gear.name} desequipado y guardado en la mochila.`; sfx.click(); }
+          else { msg = `${res.gear.name} desequipado y guardado en la mochila.`; sfxRetro.ui(); }
         } else if (action === 'sell') {
           const res = Save.sellBagGear(b.dataset.uid);
           if (!res.ok) msg = res.error;
-          else { msg = `${res.gear.name} vendido por ${res.coins} monedas.`; sfx.coin(); selected = null; }
+          else { msg = `${res.gear.name} vendido por ${res.coins} monedas.`; sfxRetro.coin(); selected = null; }
         } else if (action === 'sell-stack') {
           const qty = Number(b.dataset.qty) || 1;
           const kind = b.dataset.kind;
@@ -1108,18 +1127,18 @@ export class UI {
           else if (kind === 'material') res = Save.sellMaterial(b.dataset.id, qty, price);
           else res = Save.sellPotion(qty, price);
           if (!res.ok) msg = res.error;
-          else { msg = `Vendidos ${res.qty} por ${res.coins} monedas.`; sfx.coin(); }
+          else { msg = `Vendidos ${res.qty} por ${res.coins} monedas.`; sfxRetro.coin(); }
           const list = this._rpgInventoryItems();
           const still = list.find((it) => it.kind === kind && it.id === b.dataset.id);
           if (!still) selected = null;
         } else if (action === 'assign') {
           Save.assignHotbar(Number(b.dataset.hotslot), b.dataset.entry);
           msg = `Asignado a la ranura rápida ${Number(b.dataset.hotslot) + 2}.`;
-          sfx.click();
+          sfxRetro.ui();
         } else if (action === 'clear-hotbar') {
           Save.clearHotbarSlot(Number(b.dataset.hotslot));
           msg = 'Ranura rápida vaciada.';
-          sfx.click();
+          sfxRetro.ui();
         }
         this._refreshAdventureEquipment(scene);
         if (msg) this.toast(msg, action.includes('sell') ? 'good' : 'info');
@@ -1189,7 +1208,7 @@ export class UI {
   }
 
   openAdventureExit(scene) {
-    sfx.open();
+    sfxRetro.ui();
     this.openModal({
       kicker: 'Portal de regreso', title: '¿Volver a casa?', narrow: true,
       sub: 'El botín y los trofeos se guardan. Los enemigos volverán a levantarse.',
@@ -1202,8 +1221,10 @@ export class UI {
     });
   }
 
+  // === SECCIÓN: Diálogos de aventura, cofres, misiones, perfil, amigos, ranking ===
+
   openAdventureDialog() {
-    sfx.open();
+    sfxRetro.ui();
     const bosses = RPG_ZONES.map((z) => `<li><b>${escapeHTML(z.name)}</b> · ${escapeHTML(z.kicker)} · ☠ ${escapeHTML(RPG_BOSSES[z.bossId].name)}</li>`).join('');
     this.openModal({
       kicker: 'Mundo de aventura', title: 'Cinco zonas, un mundo enorme', wide: true,
@@ -1248,7 +1269,7 @@ export class UI {
       // Desktop: show center prompt
       el.classList.remove('hidden');
       el.innerHTML = `<span class="prompt-icon" aria-hidden="true">${escapeHTML(icon)}</span><span><b>${escapeHTML(label)}</b>${sub ? ` <span class="prompt-sub">${escapeHTML(sub)}</span>` : ''}</span><span class="key">${escapeHTML(key)}</span>`;
-      el.onclick = () => { sfx.click(); onAct?.(); };
+      el.onclick = () => { sfxRetro.ui(); onAct?.(); };
     } else {
       // Mobile: hide center prompt, show floating button
       el.classList.add('hidden');
@@ -1286,7 +1307,7 @@ export class UI {
     btn.title = label;
     btn.classList.remove('hidden');
     btn.classList.toggle('has-notification', showNotification);
-    btn.onclick = () => { sfx.click(); onAct?.(); };
+    btn.onclick = () => { sfxRetro.ui(); onAct?.(); };
   }
 
   /** Show/hide new message indicator on chat button */
@@ -1395,7 +1416,7 @@ export class UI {
     if (!code || code === '—') return;
     const done = () => {
       this.toast(`Código ${code} copiado. Compártelo con quien quieras.`, 'good');
-      sfx.coin();
+      sfxRetro.coin();
     };
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(code).then(done).catch(() => this._fallbackCopy(code, done));
@@ -1424,6 +1445,8 @@ export class UI {
   /* ------------------------------------------------------------------ */
   /* Toasts                                                             */
   /* ------------------------------------------------------------------ */
+  // === SECCIÓN: Toasts y notificaciones ===
+
   toast(text, type = 'info', duration = 3400) {
     const layer = this.el['toast-layer'];
     if (!layer) return;
@@ -1481,14 +1504,14 @@ export class UI {
       b.innerHTML = a.label;
       b.disabled = !!a.disabled;
       b.addEventListener('click', () => {
-        sfx.click();
+        sfxRetro.ui();
         if (a.onClick) a.onClick({ modal, body, foot, close: () => this.closeModal() });
         if (a.close) this.closeModal();
       });
       foot.appendChild(b);
     }
     if (!actions.length) foot.remove();
-    modal.querySelector('.modal-close').addEventListener('click', () => { sfx.close(); this.closeModal(); });
+    modal.querySelector('.modal-close').addEventListener('click', () => { sfxRetro.ui(); this.closeModal(); });
     if (opts.onClose) this.modalCleanup = opts.onClose;
     setTimeout(() => {
       const focusable = modal.querySelector('input, button, [tabindex]');
@@ -1511,6 +1534,8 @@ export class UI {
   /* ------------------------------------------------------------------ */
   /* Tienda, mochila, mascota, jugadores                                 */
   /* ------------------------------------------------------------------ */
+  // === SECCIÓN: Tienda, inventario, mascota, jugadores ===
+
   openShop(scene) {
     const app = this.app;
     let tab = 'furniture';
@@ -1595,13 +1620,13 @@ export class UI {
           { label: 'Cerrar', kind: 'ghost', close: true },
         ],
       });
-      body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; sfx.click(); render(); }));
+      body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; sfxRetro.ui(); render(); }));
       body.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
         const item = shop.find((s) => s.id === b.dataset.buy);
         if (!item) return;
-        if (!Save.spend(item.price)) { sfx.error(); this.toast('No tienes suficientes monedas.', 'bad'); return; }
+        if (!Save.spend(item.price)) { sfxRetro.notify(); this.toast('No tienes suficientes monedas.', 'bad'); return; }
         Save.addItem(item.id, 1);
-        sfx.coin();
+        sfxRetro.coin();
         this.refreshStats();
         this.toast(`${item.name} añadido a tu mochila.`, 'good');
         render();
@@ -1609,9 +1634,9 @@ export class UI {
       body.querySelectorAll('[data-buy-food]').forEach((b) => b.addEventListener('click', () => {
         const item = food.find((f) => f.id === b.dataset.buyFood);
         if (!item) return;
-        if (!Save.spend(item.price)) { sfx.error(); this.toast('No tienes suficientes monedas.', 'bad'); return; }
+        if (!Save.spend(item.price)) { sfxRetro.notify(); this.toast('No tienes suficientes monedas.', 'bad'); return; }
         Save.addItem(item.id, 1);
-        sfx.coin();
+        sfxRetro.coin();
         this.refreshStats();
         this.toast(`${item.name} guardado en la mochila. +${item.hearts} ♥ al alimentar.`, 'good');
         render();
@@ -1619,8 +1644,8 @@ export class UI {
       body.querySelectorAll('[data-upgrade-buy]').forEach((b) => b.addEventListener('click', () => {
         const id = b.dataset.upgradeBuy;
         const res = Save.buyUpgrade(id);
-        if (!res.ok) { sfx.error(); this.toast(res.error, 'bad'); return; }
-        sfx.level();
+        if (!res.ok) { sfxRetro.notify(); this.toast(res.error, 'bad'); return; }
+        sfxRetro.level();
         this.refreshStats();
         const up = app.assets.manifest.upgrades.find((u) => u.id === id);
         this.toast(`«${up?.name}» sube a nivel ${res.level}.`, 'good');
@@ -1701,7 +1726,7 @@ export class UI {
           { label: 'Cerrar', kind: 'ghost', close: true },
         ],
       });
-      body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; sfx.click(); render(); }));
+      body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; sfxRetro.ui(); render(); }));
       body.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', () => {
         scene?.beginPlacement(b.dataset.place);
         this.closeModal();
@@ -1786,6 +1811,8 @@ export class UI {
     this.openModal({ kicker: 'Bolsillo', title: 'Tus monedas', body, actions: [{ label: 'Cerrar', kind: 'ghost', close: true }] });
   }
 
+  // === SECCIÓN: Misiones, perfil social, amigos, ranking ===
+
   openMissions() {
     const render = () => {
       const missions = Save.missionList();
@@ -1833,8 +1860,8 @@ export class UI {
       body.querySelectorAll('[data-claim]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const res = Save.claimMission(btn.dataset.claim);
-          if (!res.ok) { sfx.error(); this.toast(res.error, 'bad'); return; }
-          sfx.mission();
+          if (!res.ok) { sfxRetro.notify(); this.toast(res.error, 'bad'); return; }
+          sfxRetro.level();
           this.refreshStats();
           this.toast(`¡Misión completada! +${res.reward} monedas.`, 'good');
           render();
@@ -1847,6 +1874,8 @@ export class UI {
   /* ------------------------------------------------------------------ */
   /* Carta de perfil, amigos, ranking, barra y rockola                  */
   /* ------------------------------------------------------------------ */
+  // === SECCIÓN: Carta de perfil, amigos, ranking, barra y rockola ===
+
   openProfileCard(base, opts = {}) {
     const app = this.app;
     if (!base) return;
@@ -1989,7 +2018,7 @@ export class UI {
         { label: '🎁 Dejar regalo diario', kind: 'primary', onClick: async () => {
           const res = await app.net.friendGift(friend.id);
           this.toast(res?.ok ? `Dejaste 20 monedas en la isla de ${friend.name}.` : res?.error || 'No pude dejar el regalo.', res?.ok ? 'good' : 'bad');
-          if (res?.ok) sfx.coin();
+          if (res?.ok) sfxRetro.coin();
         } },
         { label: 'Cerrar', kind: 'ghost', close: true },
       ],
@@ -2241,7 +2270,7 @@ export class UI {
       });
       body.querySelectorAll('[data-track]').forEach((b) => b.addEventListener('click', () => {
         app.net.setJukebox(b.dataset.track);
-        sfx.music();
+        sfxRetro.notify();
         this.closeModal();
       }));
     };
@@ -2347,8 +2376,8 @@ export class UI {
       </div>`,
       actions: [{ label: 'Cerrar', kind: 'ghost', close: true }],
     });
-    document.querySelector('[data-table-duel]')?.addEventListener('click', () => { sfx.click(); this.openTableLobby(scene, 'duel'); });
-    document.querySelector('[data-table-c4]')?.addEventListener('click', () => { sfx.click(); this.openTableLobby(scene, 'connect4'); });
+    document.querySelector('[data-table-duel]')?.addEventListener('click', () => { sfxRetro.ui(); this.openTableLobby(scene, 'duel'); });
+    document.querySelector('[data-table-c4]')?.addEventListener('click', () => { sfxRetro.ui(); this.openTableLobby(scene, 'connect4'); });
   }
 
   openBoardLobby(scene, game) {
@@ -2432,13 +2461,13 @@ export class UI {
           <p class="mg-footer-note">La partida solo empieza cuando el anfitrión pulsa «Iniciar Partida» o cuando todos pulsan «Listo». «Jugar contra Bot» es siempre una opción manual.</p>
         </div>`;
       bodyEl.querySelector('[data-tl-join]')?.addEventListener('click', () => {
-        sfx.join();
+        sfxRetro.ui();
         if (game === 'race') app.joinRaceLobby();
         else if (game === 'duel') app.net.duelQueue();
         else app.joinBoard(game, this._tableBets[game] ?? 0);
       });
       bodyEl.querySelector('[data-tl-ready]')?.addEventListener('click', () => {
-        sfx.click();
+        sfxRetro.ui();
         if (game === 'race') app.net.raceReady(!me?.ready);
         else if (game === 'duel') app.net.duelReady(!me?.ready);
         else app.net.boardReady(!me?.ready);
@@ -2450,7 +2479,7 @@ export class UI {
         else app.net.boardStart(game);
       });
       bodyEl.querySelector('[data-tl-bot]')?.addEventListener('click', () => {
-        sfx.click();
+        sfxRetro.ui();
         if (game === 'race') {
           if (!seated) app.net.raceJoin(false);
           setTimeout(() => app.net.raceBot(), 350);
@@ -2467,14 +2496,14 @@ export class UI {
         this.openGameInviteFriends(game);
       });
       bodyEl.querySelector('[data-tl-leave]')?.addEventListener('click', () => {
-        sfx.click();
+        sfxRetro.ui();
         if (game === 'race') app.net.raceLeave();
         else if (game === 'duel') app.net.duelUnqueue();
         else app.net.boardLeave();
       });
       bodyEl.querySelectorAll('[data-tl-bet]').forEach((b) => b.addEventListener('click', () => {
         this._tableBets[game] = Number(b.dataset.tlBet);
-        sfx.click();
+        sfxRetro.ui();
         render(true);
       }));
     };
@@ -2523,7 +2552,7 @@ export class UI {
       actions: [{ label: 'Cancelar', kind: 'ghost', close: true }],
     });
     document.querySelectorAll('[data-pick-game]').forEach((b) => b.addEventListener('click', async () => {
-      sfx.click();
+      sfxRetro.ui();
       const res = await app.inviteToGame(friend.id, b.dataset.pickGame);
       if (res?.ok) {
         this.closeModal();
@@ -2583,9 +2612,9 @@ export class UI {
           { label: 'Salir de la sala', kind: 'secondary', onClick: () => this.confirmLeaveRoom() },
         ],
       });
-      document.getElementById('tavern-call-pinata')?.addEventListener('click', () => { sfx.click(); app.net.pinataCall(); this.closeModal(); });
-      document.getElementById('tavern-jukebox')?.addEventListener('click', () => { sfx.click(); this.openJukebox(); });
-      document.getElementById('tavern-ranking')?.addEventListener('click', () => { sfx.click(); this.openRanking(); });
+      document.getElementById('tavern-call-pinata')?.addEventListener('click', () => { sfxRetro.ui(); app.net.pinataCall(); this.closeModal(); });
+      document.getElementById('tavern-jukebox')?.addEventListener('click', () => { sfxRetro.ui(); this.openJukebox(); });
+      document.getElementById('tavern-ranking')?.addEventListener('click', () => { sfxRetro.ui(); this.openRanking(); });
       return;
     }
     this.openModal({
@@ -2599,9 +2628,9 @@ export class UI {
       </div>`,
       actions: [{ label: 'Ahora no', kind: 'ghost', close: true }],
     });
-    document.getElementById('public-room')?.addEventListener('click', () => { sfx.join(); this.closeModal(); this.app.publicTavern(); });
-    document.getElementById('create-room')?.addEventListener('click', () => { sfx.click(); this.createRoom(); });
-    document.getElementById('join-code')?.addEventListener('click', () => { sfx.click(); this.openJoinDialog(); });
+    document.getElementById('public-room')?.addEventListener('click', () => { sfxRetro.ui(); this.closeModal(); this.app.publicTavern(); });
+    document.getElementById('create-room')?.addEventListener('click', () => { sfxRetro.ui(); this.createRoom(); });
+    document.getElementById('join-code')?.addEventListener('click', () => { sfxRetro.ui(); this.openJoinDialog(); });
   }
 
   openJoinDialog() {
@@ -2633,15 +2662,15 @@ export class UI {
     const code = input?.value?.trim().toUpperCase();
     if (!code || code.length !== 4) {
       document.getElementById('join-error').textContent = 'El código tiene 4 letras, sin números.';
-      sfx.error();
+      sfxRetro.notify();
       return;
     }
-    sfx.join();
+    sfxRetro.ui();
     this.app.net.joinRoom(code);
   }
 
   createRoom() {
-    sfx.join();
+    sfxRetro.ui();
     this.app.net.createRoom();
   }
 
@@ -2702,7 +2731,7 @@ export class UI {
       </div>`;
     layer.appendChild(div);
     while (layer.children.length > 3) layer.firstElementChild.remove();
-    sfx.invite();
+    sfxRetro.notify();
     const remove = () => div.remove();
     div.querySelector('[data-game-accept]')?.addEventListener('click', async () => {
       remove();
@@ -2739,7 +2768,7 @@ export class UI {
       </div>`;
     layer.appendChild(div);
     if (layer.children.length > 3) layer.firstElementChild.remove();
-    sfx.invite();
+    sfxRetro.notify();
     const remove = () => div.remove();
     div.querySelector('[data-accept]').addEventListener('click', () => {
       this.app.net.respondInvite(id, true);
