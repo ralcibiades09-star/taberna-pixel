@@ -1070,7 +1070,7 @@ export class HomeScene extends BaseScene {
         ctx.fillStyle = "#2b1d26"; ctx.fillRect(520, 34, 240, 32);
         ctx.fillStyle = "#6b422b"; ctx.fillRect(523, 37, 234, 26);
         ctx.fillStyle = "#f2ce6b";
-        ctx.font = "12px "Jersey 10", sans-serif";
+        ctx.font = '12px "Jersey 10", sans-serif';
         ctx.textAlign = "center";
         ctx.fillText("SALA DE TROFEOS", 640, 54);
         ctx.restore();
