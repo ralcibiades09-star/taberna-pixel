@@ -936,7 +936,7 @@ export class BaseScene {
     }
     drawCharacter(ctx, this.assets, def, Math.round(p.x), Math.round(p.y), p.dir, frame, {
       moving: p.moving,
-      bob: p.moving ? 0 : Math.sin(this.time * 2) * 0.4,
+      bob: p.moving ? -Math.abs(Math.sin(p.animT * 14)) * 1.8 : Math.sin(this.time * 2) * 0.4,
       scale,
     });
     this.drawBroom(ctx);

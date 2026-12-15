@@ -107,7 +107,8 @@ export function drawCharacter(ctx, assets, def, x, y, direction = 'down', frame 
   const feet = def.feet ?? fh - 2;
   const bob = opts.bob ?? 0;
   const scale = opts.scale ?? 1;
-  const dx = Math.round(x - (fw * scale) / 2);
+  const stepSway = (opts.moving && (direction === "up" || direction === "down")) ? Math.sin(frame * Math.PI * 0.5) * 0.8 : 0;
+  const dx = Math.round(x - (fw * scale) / 2 + stepSway);
   const dy = Math.round(y - feet * scale + bob);
   pixelShadow(ctx, x, y, (opts.shadowW ?? 18) * scale, opts.shadowAlpha ?? 0.24);
   ctx.save();
