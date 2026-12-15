@@ -105,15 +105,26 @@ export function drawCharacter(ctx, assets, def, x, y, direction = 'down', frame 
   const sw = fw * tex;
   const sh = fh * tex;
   const feet = def.feet ?? fh - 2;
-  const bob = opts.bob ?? 0;
   const scale = opts.scale ?? 1;
-  const stepSway = (opts.moving && (direction === "up" || direction === "down")) ? Math.sin(frame * Math.PI * 0.5) * 0.8 : 0;
+  const isVert = direction === "up" || direction === "down";
+  const stepPhase = opts.moving ? (frame % 4) : 0;
+  // Zancada vertical y balanceo lateral marcado al subir y bajar para que cada paso se note claro
+  const vertStep = (opts.moving && isVert) ? (stepPhase === 1 || stepPhase === 3 ? -2.2 : 0) : 0;
+  const stepSway = (opts.moving && isVert) ? (stepPhase === 1 ? -1.4 : stepPhase === 3 ? 1.4 : 0) : 0;
+  const tilt = (opts.moving && isVert) ? (stepPhase === 1 ? -0.065 : stepPhase === 3 ? 0.065 : 0) : 0;
+  const bob = (opts.bob ?? 0) + vertStep;
   const dx = Math.round(x - (fw * scale) / 2 + stepSway);
   const dy = Math.round(y - feet * scale + bob);
   pixelShadow(ctx, x, y, (opts.shadowW ?? 18) * scale, opts.shadowAlpha ?? 0.24);
   ctx.save();
   if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
-  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, fw * scale, fh * scale);
+  if (tilt !== 0) {
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(tilt);
+    ctx.drawImage(img, sx, sy, sw, sh, Math.round(-(fw * scale) / 2 + stepSway), Math.round(-feet * scale + bob), fw * scale, fh * scale);
+  } else {
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, fw * scale, fh * scale);
+  }
   ctx.restore();
 }
 
