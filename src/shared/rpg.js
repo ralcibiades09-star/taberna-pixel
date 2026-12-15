@@ -373,19 +373,19 @@ export const RPG_BOSSES = {
   bogWitch: {
     id: 'bogWitch', name: 'Bruja del Lodo', zone: 6, hp: 7200, dmg: 105, speed: 26,
     radius: 26, coins: 2000, chestTier: 5, xp: 2400, color: '#2a4a2a', accent: '#6a9a5a',
-    attacks: ['bogBurst', 'summonSwarm', 'willowBind'], enrage: 0.3, renderScale: 2.7,
+    attacks: ['bogBurst', 'summonSwarm', 'willowBind'], enrage: 0.3, renderScale: 2.6,
     lore: 'El sauce llorón es su trono, la ciénaga su reino.',
   },
   magmaLord: {
     id: 'magmaLord', name: 'Señor del Magma', zone: 7, hp: 9600, dmg: 125, speed: 28,
     radius: 28, coins: 2800, chestTier: 5, xp: 3200, color: '#aa2a1a', accent: '#ff6a3a',
-    attacks: ['magmaWave', 'meteorRain', 'lavaSurge'], enrage: 0.28, renderScale: 2.8,
+    attacks: ['magmaWave', 'meteorRain', 'lavaSurge'], enrage: 0.28, renderScale: 2.6,
     lore: 'El volcán late con su corazón de fuego.',
   },
   archon: {
     id: 'archon', name: 'El Arcón Eterno', zone: 8, hp: 12000, dmg: 140, speed: 30,
     radius: 30, coins: 4000, chestTier: 5, xp: 4000, color: '#f8e8c8', accent: '#fff8d8',
-    attacks: ['divineRay', 'starfall', 'holyNova', 'judgment'], enrage: 0.25, final: true, renderScale: 3.0,
+    attacks: ['divineRay', 'starfall', 'holyNova', 'judgment'], enrage: 0.25, final: true, renderScale: 2.6,
     lore: 'La luz más pura juzga a quienes se atreven a ascender.',
   },
 };

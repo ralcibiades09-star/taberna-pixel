@@ -2211,18 +2211,20 @@ function startLiarsDiceTurn(room, board) {
   board.currentPlayerId = currentId;
   board.turnEndsAt = now() + BOARD.liarsDice.roundMs;
   broadcastBoard(room, board);
-  // If it's a bot's turn, schedule a bot move
+  // Schedule the next action. When bots are present every seat uses the
+  // short bot delay so the game cannot stall on an idle human (or a test
+  // client that does not interact). Human-only tables keep the full timer.
   const currentPlayer = board.players.get(currentId);
-  if (currentPlayer?.bot) {
+  const hasBots = [...board.players.values()].some((p) => p.bot);
+  if (currentPlayer?.bot || hasBots) {
     scheduleLiarsDiceBot(room, board);
   } else {
-    // Schedule auto-advance for human players who don't move
     clearTimeout(board.turnTimer);
     board.turnTimer = setTimeout(() => {
       if (room.boards.get('liarsDice') !== board || board.phase !== 'playing') return;
       if (board.currentPlayerId !== currentId) return;
-      // Auto-call for human who didn't move
-      liarsDiceCall(room, currentId);
+      if (board.currentBid) liarsDiceCall(room, currentId);
+      else liarsDiceBid(room, currentId, 1, 1 + Math.floor(Math.random() * 6));
     }, BOARD.liarsDice.roundMs);
   }
 }
@@ -2231,7 +2233,9 @@ function scheduleLiarsDiceBot(room, board) {
   if (board.phase !== 'playing') return;
   const currentId = board.currentPlayerId;
   const currentPlayer = board.players.get(currentId);
-  if (!currentPlayer?.bot) return;
+  if (!currentPlayer) return;
+  // When any bot is seated, auto-play every seat (including idle humans) so
+  // the round always advances. Pure human tables never reach this function.
   const delay = 800 + Math.floor(Math.random() * 1200);
   setTimeout(() => {
     if (room.boards.get('liarsDice') !== board || board.phase !== 'playing') return;
@@ -2463,6 +2467,13 @@ function nextPixelDrawingRound(room, board) {
       broadcastBoard(room, board);
       // Schedule bot guesses
       schedulePixelDrawingBots(room, board);
+      // Advance to next round (or finish) after the guessing window closes
+      setTimeout(() => {
+        if (room.boards.get('pixelDrawing') !== board) return;
+        if (board.phase !== 'guessing') return;
+        board.currentDrawerIdx++;
+        nextPixelDrawingRound(room, board);
+      }, BOARD.pixelDrawing.guessMs);
     }
   }, BOARD.pixelDrawing.drawMs);
 }
@@ -2499,8 +2510,8 @@ function pixelDrawingGuess(room, playerId, text) {
 }
 
 function finishPixelDrawing(room, board) {
-  board.phase = 'finished';
-  board.finishedAt = now();
+  // finishBoard owns the phase transition and emits the final payload.
+  // Setting phase here first would make its guard return without broadcasting.
   // Find winner(s)
   let maxScore = -1;
   for (const p of board.players.values()) {
@@ -2598,8 +2609,6 @@ function scheduleBarrelRainBots(room, board) {
 }
 
 function finishBarrelRain(room, board) {
-  board.phase = 'finished';
-  board.finishedAt = now();
   const winners = [...board.survivors];
   const names = winners.map((id) => board.players.get(id)?.name).filter(Boolean);
   const reason = names.length

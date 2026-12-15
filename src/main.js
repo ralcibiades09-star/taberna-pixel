@@ -152,7 +152,9 @@ class App {
 
   resize() {
     if (this.screen === 'game' && this.scene) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Cap DPR at 1 on mobile: 390×844 at dpr=2 = 1.3M pixels/frame,
+      // which tanks software-rendered Chromium to ~15fps.
+      const dpr = this.isTouch ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       this.scene.resize(window.innerWidth, window.innerHeight, dpr);
     }
   }

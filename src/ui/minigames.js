@@ -44,8 +44,9 @@ export class Minigames {
     this.board.update(state);
     if (state.phase === 'finished') {
       this.rewardBoard(state);
-      // Auto-close the board after a brief delay to show the result
-      setTimeout(() => this.closeBoard(false), 3000);
+      // Keep the result visible until the player explicitly leaves. An
+      // automatic timer can otherwise destroy a newer overlay or the button
+      // the player is about to press.
     }
   }
 
