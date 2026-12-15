@@ -19,7 +19,7 @@ export const RPG_RARITIES = {
 export const RPG_ZONES = [
   {
     id: "pradera", zone: 1, name: "Lago y Pradera Verde", short: "Pradera",
-    kicker: "Zona 1 · Nv. 1–2 · Tranquila", level:, color: "#6f9a4e", accent: "#a8c46b",
+    kicker: "Zona 1 · Nv. 1–2 · Tranquila", level: [1, 2], color: "#6f9a4e", accent: "#a8c46b",
     rect: { x: 0, y: 640, w: 960, h: 512 },
     spawn: { x: 180, y: 1060 }, bossSpawn: { x: 780, y: 740 }, bossId: "golem",
     enemies: ["slime", "mushroom", "tinyZombie"],
@@ -32,7 +32,7 @@ export const RPG_ZONES = [
   },
   {
     id: "bosque", zone: 2, name: "Bosque Otoñal", short: "Bosque",
-    kicker: "Zona 2 · Nv. 3–4 · Normal", level:, color: "#a06a36", accent: "#e2a45a",
+    kicker: "Zona 2 · Nv. 3–4 · Normal", level: [3, 4], color: "#a06a36", accent: "#e2a45a",
     rect: { x: 0, y: 0, w: 960, h: 640 },
     spawn: { x: 260, y: 560 }, bossSpawn: { x: 500, y: 180 }, bossId: "nightborne",
     enemies: ["bombGoblin", "orc", "pumpkin"],
@@ -44,7 +44,7 @@ export const RPG_ZONES = [
   },
   {
     id: "ruinas", zone: 3, name: "Mazmorra de las Ruinas", short: "Ruinas",
-    kicker: "Zona 3 · Nv. 5–6 · Difícil", level:, color: "#5b5b68", accent: "#9d7eb5",
+    kicker: "Zona 3 · Nv. 5–6 · Difícil", level: [5, 6], color: "#5b5b68", accent: "#9d7eb5",
     rect: { x: 960, y: 0, w: 640, h: 1152 },
     spawn: { x: 1120, y: 1020 }, bossSpawn: { x: 1280, y: 240 }, bossId: "necromancer",
     enemies: ["skeleton", "flyingEye", "doc"],
@@ -57,7 +57,7 @@ export const RPG_ZONES = [
   },
   {
     id: "tundra", zone: 4, name: "Tundra Helada", short: "Tundra",
-    kicker: "Zona 4 · Nv. 7–8 · Muy difícil", level:, color: "#8fc4d8", accent: "#d6f2ff",
+    kicker: "Zona 4 · Nv. 7–8 · Muy difícil", level: [7, 8], color: "#8fc4d8", accent: "#d6f2ff",
     rect: { x: 1600, y: 0, w: 960, h: 700 },
     spawn: { x: 1740, y: 580 }, bossSpawn: { x: 2240, y: 220 }, bossId: "frost",
     enemies: ["iceBeast", "fallenKnight"],
@@ -69,7 +69,7 @@ export const RPG_ZONES = [
   },
   {
     id: "abismo", zone: 5, name: "Abismo del Segador", short: "Abismo",
-    kicker: "Zona 5 · Nv. 9–10 · Final", level:, color: "#4a2c5e", accent: "#d06ce0",
+    kicker: "Zona 5 · Nv. 9–10 · Final", level: [9, 10], color: "#4a2c5e", accent: "#d06ce0",
     rect: { x: 1600, y: 700, w: 960, h: 708 },
     spawn: { x: 1740, y: 840 }, bossSpawn: { x: 2260, y: 1180 }, bossId: "bringer",
     enemies: ["specter", "fallenKnight"],
