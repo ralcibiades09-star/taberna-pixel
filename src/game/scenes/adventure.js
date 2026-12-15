@@ -945,14 +945,44 @@ export class AdventureScene extends BaseScene {
     if (this.dead || this.skillCd > 0) return false;
     this.stats = Save.rpgStats();
     const p = this.player;
-    const effect = this.stats.weapon?.effect || 'burst';
-    const cooldown = effect === 'stun' ? 8 : effect === 'slow' ? 7 : 6;
+    const cls = this.stats.rpgClass || "knight";
+    const effect = cls === "mage" ? "burn" : cls === "archer" ? "wind" : (this.stats.weapon?.effect || "stun");
+    const cooldown = cls === "archer" ? 3.5 : cls === "mage" ? 4.5 : 5.0;
     this.skillCd = cooldown;
-    this.fx.push({ kind: 'ring', x: p.x, y: p.y - 6, t: 0, ttl: 0.6, r: 62, color: effect === 'burn' ? '#ff8a3c' : effect === 'slow' || effect === 'wind' ? '#8fe8ff' : effect === 'stun' ? '#f2ce6b' : '#d68cff' });
-    this.particles.confetti(p.x, p.y - 18, 18);
-    this.particles.sparkle(p.x, p.y - 10, '#f2ce6b', 12);
+    const aim = this.findAimTarget(210);
+    const v = aim ? { x: (aim.x - p.x) / (dist(p.x, p.y, aim.x, aim.y) || 1), y: (aim.y - p.y) / (dist(p.x, p.y, aim.x, aim.y) || 1) } : (DIR_VEC[p.dir] || DIR_VEC.down);
+    const baseAng = Math.atan2(v.y, v.x);
+
+    if (cls === "archer") {
+      // Disparo triple de flechas rápidas a distancia
+      for (const spread of [-0.22, 0, 0.22]) {
+        const a = baseAng + spread;
+        this.projectiles.push({
+          from: "player", ownerId: this.ownId, x: p.x + Math.cos(a) * 14, y: p.y - 8 + Math.sin(a) * 14,
+          vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, r: 5,
+          dmg: Math.max(4, Math.round(this.stats.atk * 1.15 * (this.stats.skillMult || 1))),
+          color: "#a8e86b", t: 0, ttl: 0.9,
+        });
+      }
+      this.particles.sparkle(p.x, p.y - 10, "#a8e86b", 10);
+    } else if (cls === "mage") {
+      // Orbe Arcano explosivo de largo alcance
+      this.projectiles.push({
+        from: "player", ownerId: this.ownId, x: p.x + Math.cos(baseAng) * 16, y: p.y - 10 + Math.sin(baseAng) * 16,
+        vx: Math.cos(baseAng) * 195, vy: Math.sin(baseAng) * 195, r: 9,
+        dmg: Math.max(6, Math.round(this.stats.atk * 1.65 * (this.stats.skillMult || 1))),
+        color: "#c77dff", t: 0, ttl: 1.1,
+      });
+      this.fx.push({ kind: "ring", x: p.x, y: p.y - 6, t: 0, ttl: 0.45, r: 42, color: "#c77dff" });
+      this.particles.sparkle(p.x, p.y - 10, "#c77dff", 14);
+    } else {
+      // Tajo Giratorio del Caballero en área
+      this.fx.push({ kind: "ring", x: p.x, y: p.y - 6, t: 0, ttl: 0.6, r: 74, color: "#f2ce6b" });
+      this.particles.confetti(p.x, p.y - 18, 16);
+      this.particles.sparkle(p.x, p.y - 10, "#f2ce6b", 12);
+    }
     sfx.level?.();
-    const data = { type: 'skill', x: p.x, y: p.y, effect, stats: this.stats, radius: 78 };
+    const data = { type: "skill", x: p.x, y: p.y, effect, stats: this.stats, radius: cls === "knight" ? 84 : 45 };
     if (this.isHost) this.resolveSkill(data, this.ownId);
     else this.sendAction(data);
     return true;

@@ -2889,3 +2889,6 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
   .action-dock { max-width: 62vw; gap: 4px; }
   .action-btn { padding: 6px 8px; font-size: 12px; }
 }
+
+/* boss-bar offset */
+.boss-bar { top: 58px !important; z-index: 12; }
