@@ -5,7 +5,7 @@ import { clamp, dist, lerp, rand, seeded, hashInt } from '../../core/utils.js';
 import { TILE_UNITS, RPG_TEX_SCALE as TEX_SCALE } from '../../shared/constants.js';
 import {
   RPG_WORLD, RPG_ZONES, ZONE_BY_ID, zoneAt, RPG_ENEMIES, RPG_BOSSES,
-  RPG_GEAR, CHEST_TIERS, playerStats, chestRewards, enemyDrop,
+  RPG_GEAR, CHEST_TIERS, RPG_CLASSES, RPG_COMPANIONS, RPG_TALENTS, talentPointsAvailable, playerStats, chestRewards, enemyDrop,
   bossChestTier, materialName, RPG_RARITIES,
 } from '../../shared/rpg.js';
 import { drawCharacter, drawGlow, nameTag, pixelShadow, animFrame, crisp, drawPet } from '../sprites.js';
@@ -104,6 +104,7 @@ export class AdventureScene extends BaseScene {
     this._tintCache = new Map();
     this._projectileImages = {};
     this.stats = Save.rpgStats();
+    this.companionState = { x: spawn.x + 18, y: spawn.y + 8, dir: 'down', moving: false, animT: 0, cd: 0 };
     this.hp = this.stats.maxHp;
     this.buildWorld();
     this.spawnAll();
@@ -387,6 +388,8 @@ export class AdventureScene extends BaseScene {
   }
 
   addChest({ id, x, y, tier, world = false, respawn = 0, bossId = null }) {
+    const z = zoneAt(x, y);
+    tier = world && z ? Math.max(tier || 1, z.zone || 1) : (tier || 1);
     const chest = {
       id, x, y, tier, opened: false, openT: 0, openAt: 0,
       world, bossId, respawn, spawnAt: Date.now(),
@@ -818,6 +821,7 @@ export class AdventureScene extends BaseScene {
       else if (/^[1-5]$/.test(k)) { e.preventDefault(); if (!e.repeat) this.useQuickSlot(Number(k) - 1); }
       else if (k === 'm') { e.preventDefault(); this.app.ui.openWorldMap(this); }
       else if (k === 'i' || k === 'b') { e.preventDefault(); this.app.ui.openEquipment(this); }
+      else if (k === 't') { e.preventDefault(); this.app.ui.openTalentTree(this); }
     };
     window.addEventListener('keydown', this._keyHandler);
   }
@@ -1418,11 +1422,46 @@ export class AdventureScene extends BaseScene {
   nearestPlayer(x, y) {
     let best = { x: this.player.x, y: this.player.y, id: this.ownId, local: true };
     let bd = dist(x, y, this.player.x, this.player.y);
+    const cdef = RPG_COMPANIONS[this.stats?.companion || Save.rpg().companion || "none"];
+    if (cdef && cdef.id !== "none" && this.companionState) {
+      const c = this.companionState;
+      list.push({ y: c.y, draw: (ctx) => {
+        const ch = this.assets.character(cdef.char || "soldier");
+        if (ch) drawCharacter(ctx, this.assets, ch, Math.round(c.x), Math.round(c.y), c.dir, animFrame(c.animT, 8), { moving: c.moving, scale: 1.25 });
+        nameTag(ctx, cdef.name, c.x, c.y - 38, "#9ef0ff", this.bubbleBounds());
+      }});
+    }
     for (const r of this.remotes.values()) {
       const d = dist(x, y, r.x, r.y);
       if (d < bd) { bd = d; best = { x: r.x, y: r.y, id: r.id, local: false }; }
     }
     return { ...best, dist: bd };
+  }
+
+  updateCompanion(dt) {
+    const compId = this.stats?.companion || Save.rpg().companion || "none";
+    const cdef = RPG_COMPANIONS[compId];
+    if (!cdef || compId === "none" || !this.companionState) return;
+    const c = this.companionState; c.animT += dt; c.cd = Math.max(0, c.cd - dt);
+    const tx = this.player.x + (this.player.dir === "left" ? 20 : -20), ty = this.player.y + 10;
+    const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy);
+    if (d > 260) { c.x = tx; c.y = ty; }
+    else if (d > 10) {
+      const sp = Math.min(140, this.baseSpeed * 1.35) * dt;
+      c.x += (dx / d) * sp; c.y += (dy / d) * sp; c.moving = true;
+      c.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+    } else { c.moving = false; c.dir = this.player.dir; }
+    if (c.cd <= 0 && !this.dead) {
+      let best = null, bestD = cdef.range;
+      for (const e of this.enemies.values()) { if (!e.dead && dist(c.x, c.y, e.x, e.y) < bestD) { bestD = dist(c.x, c.y, e.x, e.y); best = e; } }
+      if (best) {
+        c.cd = cdef.cd;
+        const dmg = Math.max(2, Math.round((this.stats?.atk || 10) * cdef.dmgMult));
+        this.damageEnemy(best, dmg, this.ownId, { crit: false, stats: this.stats, ax: (best.x - c.x) / (bestD || 1), ay: (best.y - c.y) / (bestD || 1), knock: 40 });
+        this.fx.push({ kind: "line", x: c.x, y: c.y - 10, x2: best.x, y2: best.y - 10, t: 0, ttl: 0.22, color: "#9ef0ff" });
+        if (compId === "acolyte") this.healPlayer(2, false);
+      }
+    }
   }
 
   updateEnemies(dt) {
@@ -1474,8 +1513,9 @@ export class AdventureScene extends BaseScene {
       const d = target.dist;
       const aggro = e.aggro;
       let moving = false;
+      const homeDist = dist(e.x, e.y, e.homeX, e.homeY);
       if (!stunned) {
-        if (d < aggro) {
+        if (d < Math.min(aggro, 175) && homeDist < 210) {
           if (d > e.range) {
             const sp = e.speed * (slowed ? 0.55 : 1);
             const dx = (target.x - e.x) / d;
@@ -1879,6 +1919,7 @@ export class AdventureScene extends BaseScene {
       this.refreshInteraction();
       this.tickCombat(dt);
       this.updateEnemies(dt);
+      this.updateCompanion(dt);
       this.updateBosses(dt);
       this.updateProjectiles(dt);
       this.updateChests(dt);
@@ -1920,7 +1961,7 @@ export class AdventureScene extends BaseScene {
       if (this.time >= e.pendingHit.at) {
         const ph = e.pendingHit;
         e.pendingHit = null;
-        if (dist(e.x, e.y, this.player.x, this.player.y) < e.range + 18) {
+        if (dist(e.x, e.y, this.player.x, this.player.y) <= e.range + 6) {
           this.damagePlayerFromEnemy(ph.amount, e.id);
         }
       }

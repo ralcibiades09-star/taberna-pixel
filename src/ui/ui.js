@@ -896,6 +896,28 @@ export class UI {
     });
   }
 
+  openTalentTree(scene) {
+    sfxRetro.ui();
+    const render = () => {
+      const rpg = Save.rpg(), pts = talentPointsAvailable(rpg), curC = rpg.rpgClass || "knight", curA = rpg.companion || "none", tal = rpg.talents || {};
+      let h = `<p style="margin:0 0 6px;font-weight:800;">1. Clase de Combate:</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin-bottom:10px;">`;
+      for (const c of Object.values(RPG_CLASSES)) h += `<button type="button" data-pcls="${c.id}" style="text-align:left;padding:7px;border:2px solid ${curC===c.id?"var(--gold-deep)":"var(--ink)"};background:${curC===c.id?"#fff1c7":"var(--paper-2)"};"><strong>${c.icon} ${escapeHTML(c.name)} ${curC===c.id?"✓":""}</strong><br><small>${escapeHTML(c.desc)}</small></button>`;
+      h += `</div><p style="margin:0 0 6px;font-weight:800;">2. Árbol de Niveles (Puntos: ${pts}):</p><div class="shop-grid" style="margin-bottom:10px;">`;
+      for (const t of RPG_TALENTS) {
+        const rk = Number(tal[t.id]) || 0, unl = (rpg.level || 1) >= t.reqLevel, can = unl && pts > 0 && rk < t.max;
+        h += `<div class="shop-item"><div class="shop-copy"><strong>${t.icon} ${escapeHTML(t.name)} (Nv.${rk}/${t.max})</strong><p>${escapeHTML(t.desc)} ${!unl?`<em>[Nv.${t.reqLevel}]</em>`:""}</p></div><button class="btn ${can?"btn-primary":"btn-ghost"}" type="button" data-utal="${t.id}" data-max="${t.max}" ${can?"":"disabled"}>${rk>=t.max?"MAX":"+1"}</button></div>`;
+      }
+      h += `</div><p style="margin:0 0 6px;font-weight:800;">3. Compañero que te sigue:</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;">`;
+      for (const cp of Object.values(RPG_COMPANIONS)) h += `<button type="button" data-pcmp="${cp.id}" style="text-align:left;padding:7px;border:2px solid ${curA===cp.id?"var(--gold-deep)":"var(--ink)"};background:${curA===cp.id?"#e3f6ff":"var(--paper-2)"};"><strong>${cp.icon} ${escapeHTML(cp.name)} ${curA===cp.id?"✓":""}</strong><br><small>${escapeHTML(cp.desc)}</small></button>`;
+      h += `</div>`;
+      const { body } = this.openModal({ kicker: `Nivel ${rpg.level||1}/60 · RPG`, title: "Árbol de Niveles, Clases y Aliados", wide: true, body: h, actions: [{ label: "Inventario / Equipo", kind: "secondary", onClick: () => this.openEquipment(scene) }, { label: "Cerrar", kind: "ghost", close: true }] });
+      body.querySelectorAll("[data-pcls]").forEach(b => b.addEventListener("click", () => { Save.setRpgClass(b.dataset.pcls); if (scene) { scene.stats = Save.rpgStats(); this.syncRpgHud?.(scene); } sfxRetro.ui(); render(); }));
+      body.querySelectorAll("[data-utal]").forEach(b => b.addEventListener("click", () => { if (Save.upgradeTalent(b.dataset.utal, Number(b.dataset.max))) { if (scene) { scene.stats = Save.rpgStats(); scene.hp = Math.min(scene.stats.maxHp, scene.hp + 35); this.syncRpgHud?.(scene); } sfx.level?.(); render(); } }));
+      body.querySelectorAll("[data-pcmp]").forEach(b => b.addEventListener("click", () => { Save.setRpgCompanion(b.dataset.pcmp); if (scene) scene.stats = Save.rpgStats(); sfxRetro.ui(); render(); }));
+    };
+    render();
+  }
+
   openEquipment(scene) {
     sfxRetro.ui();
     const isAdventure = scene?.key === 'adventure';
@@ -1575,6 +1597,7 @@ export class UI {
         wide: true,
         body: html,
         actions: [
+          { label: "🌳 Árbol y Clases", kind: "primary", onClick: () => this.openTalentTree(scene) },
           { label: "Otra charla", kind: "secondary", onClick: () => { quote = quotes[(quotes.indexOf(quote) + 1) % quotes.length]; sfxRetro.ui(); render(); } },
           { label: "Cerrar", kind: "ghost", close: true },
         ],

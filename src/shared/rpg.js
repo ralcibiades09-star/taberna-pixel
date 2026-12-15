@@ -4,7 +4,7 @@
  * validar límites y sincronizar la sala cooperativa.
  */
 
-export const RPG_MAX_LEVEL = 20;
+export const RPG_MAX_LEVEL = 60;
 export const RPG_WORLD = { w: 2560, h: 1408 };
 export const ADVENTURE_BOUNDS = { minX: 30, maxX: 2530, minY: 30, maxY: 1378 };
 
@@ -491,6 +491,33 @@ export function xpNeeded(level) {
   return Math.round(55 * Math.pow(level, 1.52));
 }
 
+
+export const RPG_CLASSES = {
+  knight: { id: "knight", name: "Caballero", icon: "⚔️", desc: "Guerrero resistente (+15% PV, +15% Defensa).", hpMult: 1.15, atkMult: 1.0, defMult: 1.15, speedBonus: 0, critBonus: 0.03 },
+  archer: { id: "archer", name: "Arquero", icon: "🏹", desc: "Tirador ágil (+14% Velocidad, +12% Crítico).", hpMult: 1.0, atkMult: 1.08, defMult: 0.95, speedBonus: 0.14, critBonus: 0.12 },
+  mage: { id: "mage", name: "Mago Arcano", icon: "🔮", desc: "Maestro elemental (+24% Ataque mágico).", hpMult: 0.95, atkMult: 1.24, defMult: 0.9, speedBonus: 0.05, critBonus: 0.08 },
+};
+export const RPG_COMPANIONS = {
+  none: { id: "none", name: "Solo con mascota", icon: "🐾", desc: "Exploras únicamente con tu mascota." },
+  squire: { id: "squire", name: "Escudero Leo", icon: "🛡️", char: "soldier", dmgMult: 0.45, range: 45, cd: 1.4, desc: "Ataca cuerpo a cuerpo a enemigos cercanos." },
+  ranger: { id: "ranger", name: "Arquera Lyra", icon: "🏹", char: "menta", dmgMult: 0.4, range: 135, cd: 1.6, desc: "Dispara flechas a distancia." },
+  acolyte: { id: "acolyte", name: "Mago Orión", icon: "✨", char: "noche", dmgMult: 0.5, range: 125, cd: 1.8, desc: "Lanza rayos y te cura al vencer." },
+};
+export const RPG_TALENTS = [
+  { id: "might", name: "Fuerza Bruta", icon: "⚔️", max: 10, reqLevel: 1, desc: "+6% de ataque por rango." },
+  { id: "vitality", name: "Corazón de Hierro", icon: "❤️", max: 10, reqLevel: 1, desc: "+35 PV máximos por rango." },
+  { id: "agility", name: "Paso Veloz", icon: "👟", max: 8, reqLevel: 2, desc: "+4% velocidad por rango." },
+  { id: "precision", name: "Ojo Crítico", icon: "🎯", max: 8, reqLevel: 3, desc: "+3.5% crítico por rango." },
+  { id: "fortune", name: "Cazatesoros", icon: "💰", max: 8, reqLevel: 4, desc: "+12% monedas en cofres por rango." },
+  { id: "arcana", name: "Maestría Habilidad", icon: "🔮", max: 6, reqLevel: 5, desc: "+12% daño de habilidad (F) por rango." },
+];
+export function talentPointsAvailable(rpg) {
+  const r = rpg || DEFAULT_RPG;
+  const lvl = Math.max(1, Number(r.level) || 1);
+  const spent = Object.values(r.talents || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  return Math.max(0, lvl - spent);
+}
+
 export function playerStats(rpg) {
   const r = rpg || DEFAULT_RPG;
   const level = Math.max(1, Math.min(RPG_MAX_LEVEL, Number(r.level) || 1));
@@ -525,10 +552,20 @@ export function playerStats(rpg) {
     maxHp += ring.hp || 0;
     crit += ring.crit || 0;
   }
+  const cls = RPG_CLASSES[r.rpgClass] || RPG_CLASSES.knight;
+  const tal = r.talents || {};
+  maxHp = maxHp * cls.hpMult + (tal.vitality || 0) * 35;
+  atk = atk * cls.atkMult * (1 + (tal.might || 0) * 0.06);
+  def = def * cls.defMult;
+  speed += cls.speedBonus + (tal.agility || 0) * 0.04;
+  crit += cls.critBonus + (tal.precision || 0) * 0.035;
+  dashCd *= Math.max(0.45, 1 - (tal.agility || 0) * 0.03);
   return {
     level, maxHp: Math.round(maxHp), atk: Math.round(atk * 10) / 10,
-    def: Math.round(def * 10) / 10, crit: Math.min(0.5, crit),
+    def: Math.round(def * 10) / 10, crit: Math.min(0.65, crit),
     speed: Math.round(speed * 100) / 100, lifesteal, reflect, dashCd,
+    goldMult: 1 + (tal.fortune || 0) * 0.12, skillMult: 1 + (tal.arcana || 0) * 0.12,
+    rpgClass: cls.id, companion: r.companion || "none",
     weapon, armor, helmet, boots, ring,
   };
 }
