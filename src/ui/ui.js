@@ -124,7 +124,12 @@ export class UI {
       const muted = Save.toggleMute();
       this.app.setMuted(muted);
       sfxRetro.syncMute();
-      this.syncSound();
+      document.getElementById("rpg-tree-btn")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      sfxRetro.ui();
+      this.openTalentTree(this.app.scene);
+    });
+    this.syncSound();
     });
 
     // Enlace directo garantizado para Zoom y Pantalla Completa
@@ -910,7 +915,7 @@ export class UI {
       h += `</div><p style="margin:0 0 6px;font-weight:800;">3. Compañero que te sigue:</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;">`;
       for (const cp of Object.values(RPG_COMPANIONS)) h += `<button type="button" data-pcmp="${cp.id}" style="text-align:left;padding:7px;border:2px solid ${curA===cp.id?"var(--gold-deep)":"var(--ink)"};background:${curA===cp.id?"#e3f6ff":"var(--paper-2)"};"><strong>${cp.icon} ${escapeHTML(cp.name)} ${curA===cp.id?"✓":""}</strong><br><small>${escapeHTML(cp.desc)}</small></button>`;
       h += `</div>`;
-      const { body } = this.openModal({ kicker: `Nivel ${rpg.level||1}/60 · RPG`, title: "Árbol de Niveles, Clases y Aliados", wide: true, body: h, actions: [{ label: "Inventario / Equipo", kind: "secondary", onClick: () => this.openEquipment(scene) }, { label: "Cerrar", kind: "ghost", close: true }] });
+      const { body } = this.openModal({ kicker: `Nivel ${rpg.level||1}/60 · RPG`, title: "Árbol de Niveles, Clases y Aliados", wide: true, body: h, actions: [{ label: "Inventario / Equipo", kind: "secondary", action: () => this.openEquipment(scene) }, { label: "Cerrar", kind: "ghost", close: true }] });
       body.querySelectorAll("[data-pcls]").forEach(b => b.addEventListener("click", () => { Save.setRpgClass(b.dataset.pcls); if (scene) { scene.stats = Save.rpgStats(); this.syncRpgHud?.(scene); } sfxRetro.ui(); render(); }));
       body.querySelectorAll("[data-utal]").forEach(b => b.addEventListener("click", () => { if (Save.upgradeTalent(b.dataset.utal, Number(b.dataset.max))) { if (scene) { scene.stats = Save.rpgStats(); scene.hp = Math.min(scene.stats.maxHp, scene.hp + 35); this.syncRpgHud?.(scene); } sfx.level?.(); render(); } }));
       body.querySelectorAll("[data-pcmp]").forEach(b => b.addEventListener("click", () => { Save.setRpgCompanion(b.dataset.pcmp); if (scene) scene.stats = Save.rpgStats(); sfxRetro.ui(); render(); }));
@@ -1100,7 +1105,8 @@ export class UI {
         </section>`,
         actions: [
           ...(isAdventure ? [{ label: 'Abrir mapa', kind: 'secondary', close: true, onClick: () => this.openWorldMap(scene) }] : []),
-          { label: 'Cerrar', kind: 'ghost', close: true },
+          { label: '🌳 Árbol y Clases', kind: 'secondary', action: () => this.openTalentTree(scene) },
+        { label: 'Cerrar', kind: 'ghost', close: true },
         ],
       });
       body.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => {
@@ -1591,14 +1597,14 @@ export class UI {
       }
       html += `</div>`;
       const { body } = this.openModal({
-        kicker: "Caverna de las Ruinas · NPC",
+        kicker: "Taberna · NPC",
         title: "Tienda Mágica de Lumina",
         sub: `Tienes ${formatCoins(coins)} monedas · Pociones: ${Save.rpg().potions || 0}`,
         wide: true,
         body: html,
         actions: [
-          { label: "🌳 Árbol y Clases", kind: "primary", onClick: () => this.openTalentTree(scene) },
-          { label: "Otra charla", kind: "secondary", onClick: () => { quote = quotes[(quotes.indexOf(quote) + 1) % quotes.length]; sfxRetro.ui(); render(); } },
+          { label: "🌳 Árbol y Clases", kind: "primary", action: () => this.openTalentTree(scene) },
+          { label: "Otra charla", kind: "secondary", action: () => { quote = quotes[(quotes.indexOf(quote) + 1) % quotes.length]; sfxRetro.ui(); render(); } },
           { label: "Cerrar", kind: "ghost", close: true },
         ],
       });
