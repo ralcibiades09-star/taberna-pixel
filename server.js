@@ -1655,7 +1655,7 @@ function joinBoard(room, playerId, game, bet) {
     return { error: current.kind === 'race' ? 'Termina la carrera antes de sentarte en otra mesa.' : current.kind === 'duel' ? 'Termina el duelo antes de sentarte en otra mesa.' : 'Ya estás sentado en otra mesa.' };
   }
   let board = boardOf(room, game);
-  if (!board || (board.phase === 'finished' && board.players.size === 0)) {
+  if (!board || board.phase === 'finished') {
     board = createBoard(room, game, playerId, bet);
   }
   if (board.phase !== 'lobby') return { error: 'La partida ya está en marcha.' };
@@ -1807,6 +1807,18 @@ function restartBoard(room, playerId, game = null) {
   board.draw = null;
   board.lastMove = null;
   board.queue = null;
+  board.choices = new Map();
+  board.clues = new Map();
+  board.votes = new Map();
+  board.currentBid = null;
+  board.lastAction = null;
+  board.lastResult = null;
+  board.outcome = null;
+  board.results = {};
+  board.dealer = [];
+  board.dealerRevealed = false;
+  board.drawing = [];
+  board.guesses = new Map();
   // Resetear estado de jugadores manteniéndolos en la mesa
   for (const [id, p] of board.players) {
     p.ready = false;
@@ -2287,7 +2299,7 @@ function scheduleLiarsDiceBot(room, board) {
   // When any bot is seated, auto-play every seat (including idle humans) so
   // the round always advances. Pure human tables never reach this function.
   const delay = 800 + Math.floor(Math.random() * 1200);
-  setTimeout(() => {
+  addBoardTimer(board, () => {
     if (room.boards.get('liarsDice') !== board || board.phase !== 'playing') return;
     if (board.currentPlayerId !== currentId) return;
     // Bot makes a decision: bid or call
@@ -2480,7 +2492,7 @@ function schedulePixelDrawingBots(room, board) {
 function nextPixelDrawingRound(room, board) {
   if (board.phase !== 'drawing' && board.phase !== 'guessing') return;
   const alive = board.playOrder.filter((id) => board.players.get(id));
-  if (alive.length < 3 || board.currentRound >= alive.length) {
+  if (alive.length < 2 || board.currentRound >= alive.length) {
     finishPixelDrawing(room, board);
     return;
   }

@@ -438,7 +438,7 @@ class SaveStore {
 
   claimChest() {
     if (!this.chestReady()) return 0;
-    const r = this.chestReward();
+    const r = Math.round(this.chestReward() * this.buffCoinMult());
     this.data.chestReadyAt = Date.now() + 90000;
     this.data.coins += r;
     this.missionProgress('chest');
@@ -510,7 +510,7 @@ class SaveStore {
   }
 
   plant(slot, kind = 'wheat') {
-    if (slot >= this.plotCount()) return { ok: false };
+    if (slot < 0 || slot >= this.plotCount()) return { ok: false };
     if (this.data.plots[slot]) return { ok: false };
     this.data.plots[slot] = { kind, plantedAt: Date.now() };
     this.persist();
