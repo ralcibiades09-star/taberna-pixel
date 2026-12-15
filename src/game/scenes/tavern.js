@@ -65,12 +65,11 @@ export class TavernScene extends BaseScene {
     g.fillStyle = 'rgba(129,139,131,0.18)';
     g.fillRect(16, 64, W - 32, 120);
 
-    // Decoración de suelo - centrada y simétrica
-    this.mapDecor.push({ sprite: 'props/dancefloor.png', x: 320, y: 220, sortY: -9999, shadow: false });
-    this.mapDecor.push({ sprite: 'props/rug-red.png', x: 180, y: 290, sortY: -9998 });
-    this.mapDecor.push({ sprite: 'props/rug-green.png', x: 460, y: 290, sortY: -9997 });
+    // Alfombra central cálida (rosetón de taberna)
+    this.mapDecor.push({ sprite: 'props/rug-red.png', x: 320, y: 246, sortY: -9999, shadow: false });
+    this.mapDecor.push({ sprite: 'props/rug-green.png', x: 320, y: 306, sortY: -9998 });
 
-    // Barra - AL LADO IZQUIERDO (x: 80-180), vertical
+    // ================== BARRA OESTE (tabernero) ==================
     this.objects.push({ sprite: 'props/bar.png', x: 108, y: 164, sortY: 164, shadowW: 90, shadowAlpha: 0.18, scale: 0.85 });
     this.solids.push({ x: 48, y: 110, w: 120, h: 108 });
     this.candleSpots.push({ x: 64, y: 100 }, { x: 108, y: 100 }, { x: 152, y: 100 });
@@ -80,120 +79,69 @@ export class TavernScene extends BaseScene {
       this.solids.push({ x: 164, y: y - 6, w: 16, h: 8 });
     }
 
-    // Chimenea y alfombra - CENTRO IZQUIERDA
-    this.objects.push({ sprite: 'props/fireplace.png', x: 120, y: 280, sortY: 280, shadowW: 44 });
-    this.solids.push({ x: 90, y: 262, w: 60, h: 18 });
-    this.objects.push({ sprite: 'objects/furniture/furn-plant-tall.png', x: 56, y: 330, sortY: 330, shadowW: 9 });
-    this.solids.push({ x: 50, y: 324, w: 12, h: 6 });
-    this.firePos = { x: 120, y: 252 };
+    // ================== CHIMENEA DE PIEDRA (Norte Centro) ==================
+    // Colocada entre el tablón de ranking y misiones o despejada en el centro-norte
+    // En la pared norte: Chimenea central en x: 230 y tablones a los lados
+    this.objects.push({ sprite: 'props/fireplace.png', x: 230, y: 104, sortY: 104, shadowW: 46 });
+    this.solids.push({ x: 202, y: 88, w: 56, h: 20 });
+    this.firePos = { x: 230, y: 82 };
 
-    // MESAS ORGANIZADAS - zona derecha (barra izquierda) y centro
-    // Fila superior: 2 mesas de juego
-    this.addTable(320, 160, false);    // Mesa 1 - Dados del Mentiroso
-    this.addTable(480, 160, false);    // Mesa 2 - Dibuja y Adivina
-    // Fila central: mesa de cartas + 2 mesas regulares
-    this.addTable(280, 250, true);     // Mesa de cartas (centro)
-    this.addTable(440, 250, false);    // Mesa regular
-    this.addTable(560, 250, false);    // Mesa regular
-    // Fila inferior: 2 mesas regulares + Blackjack
-    this.addTable(200, 330, false);    // Mesa regular
-    this.addTable(440, 330, false);    // Mesa regular
-    this.addTable(560, 330, false);    // Blackjack
+    // ================== MESAS DE JUEGO MULTIJUGADOR ==================
+    // Distribución amplia, espaciosa y simétrica en centro y este
+    // Fila 1 (Norte-Centro/Este):
+    this.addTable(360, 156, false);    // Mesa Dados del Mentiroso
+    this.addTable(500, 156, false);    // Mesa Dibuja y Adivina
+    // Fila 2 (Centro):
+    this.addTable(280, 250, true);     // Mesa de cartas / Duelo / C4 (x=280, y=250: test de colisión E2E)
+    this.addTable(420, 248, false);    // Mesa regular / Impostor
+    this.addTable(550, 248, false);    // Mesa Piedra, Papel o Tijera
+    // Fila 3 (Sur):
+    this.addTable(220, 326, false);    // Mesa regular descanso
+    this.addTable(420, 326, false);    // Mesa regular descanso
+    this.addTable(550, 326, false);    // Mesa Blackjack
 
-    // Cartelitos de minijuegos nuevos (pixel art signage)
-    this.objects.push({
-      draw: (ctx) => {
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        ctx.fillStyle = '#2b1d26';
-        ctx.fillRect(302, 138, 36, 22);
-        ctx.fillStyle = '#6b422b';
-        ctx.fillRect(304, 140, 32, 18);
-        ctx.fillStyle = '#8a5b3b';
-        ctx.fillRect(305, 141, 30, 16);
-        ctx.fillStyle = '#f2ce6b';
-        ctx.font = '7px "Jersey 10", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('DADOS', 320, 151);
-        ctx.fillText('MENTIROSO', 320, 159);
-        ctx.restore();
-      },
-      x: 320, y: 136, sortY: 136, shadowW: 10,
-    });
-    this.solids.push({ x: 312, y: 132, w: 16, h: 8 });
+    // Cartel de la carrera de mascotas (cerca de la pared este)
+    this.objects.push({ sprite: 'props/race-board.png', x: 230, y: 160, sortY: 160, shadowW: 24 });
+    this.solids.push({ x: 220, y: 154, w: 20, h: 8 });
 
-    this.objects.push({
-      draw: (ctx) => {
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        ctx.fillStyle = '#2b1d26';
-        ctx.fillRect(462, 138, 36, 22);
-        ctx.fillStyle = '#6b422b';
-        ctx.fillRect(464, 140, 32, 18);
-        ctx.fillStyle = '#8a5b3b';
-        ctx.fillRect(465, 141, 30, 16);
-        ctx.fillStyle = '#f2ce6b';
-        ctx.font = '7px "Jersey 10", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('DIBUJA', 480, 151);
-        ctx.fillText('Y ADIVINA', 480, 159);
-        ctx.restore();
-      },
-      x: 480, y: 136, sortY: 136, shadowW: 10,
-    });
-    this.solids.push({ x: 472, y: 132, w: 16, h: 8 });
-
-    // Cartel de la carrera (cerca de la chimenea)
-    this.objects.push({ sprite: 'props/race-board.png', x: 240, y: 280, sortY: 280, shadowW: 26 });
-    this.solids.push({ x: 230, y: 274, w: 20, h: 8 });
-    // Cajas y barriles decorativos
-    for (const [sprite, x, y, sw] of [
-      ['props/barrel.png', 30, 130, 12],
-      ['props/barrel.png', 30, 160, 12],
-      ['props/crate.png', 30, 190, 12],
-      ['props/crate.png', 610, 130, 12],
-      ['props/barrel.png', 610, 160, 12],
-      ['props/barrel.png', 610, 190, 12],
-    ]) {
-      this.objects.push({ sprite, x, y, sortY: y, shadowW: sw });
-      this.solids.push({ x: x - 7, y: y - 7, w: 14, h: 8 });
-    }
-    // Plantas en esquinas
-    for (const [x, y] of [[36, 366], [604, 340], [36, 74], [604, 74]]) {
-      this.objects.push({ sprite: 'objects/furniture/furn-plant-leaf.png', x, y, sortY: y, shadowW: 10 });
-      if (y > 300) this.solids.push({ x: x - 6, y: y - 6, w: 12, h: 6 });
-    }
-
-    // Decoración nueva: caldero, pociones, cristales, libreros, alfombras y antorchas.
-    const newDecor = [
-      ['props/new/cauldron-big.png', 220, 180, 14, true],
-      ['props/new/potion-shelf.png', 580, 100, 10, true],
-      ['props/new/bookshelf-tall.png', 540, 100, 10, true],
-      ['props/new/crystal-blue.png', 200, 220, 6, false],
-      ['props/new/crystal-purple.png', 240, 220, 6, false],
-      ['props/new/crystal-green.png', 220, 250, 6, false],
-      ['props/new/torch-stand.png', 280, 180, 8, true],
-      ['props/new/torch-stand.png', 580, 220, 8, true],
-      ['props/new/lantern-stand.png', 620, 300, 8, true],
-      ['props/new/large-plant.png', 46, 314, 6, false],
-      ['props/new/table-map.png', 320, 100, 16, true],
-      ['props/new/rug-purple.png', 380, 220, 18, false],
-      ['props/new/rug-blue.png', 520, 170, 18, false],
+    // Barriles de roble cálido y cajas de víveres medievales
+    const barrelsAndCrates = [
+      ['props/barrel.png', 32, 130, 14],
+      ['props/barrel.png', 32, 160, 14],
+      ['props/barrel.png', 32, 190, 14],
+      ['props/barrel.png', 32, 220, 14],
+      ['props/crate.png', 32, 250, 14],
+      ['props/barrel.png', 612, 120, 14],
+      ['props/barrel.png', 612, 150, 14],
+      ['props/crate.png', 612, 180, 14],
     ];
-    for (const [sprite, x, y, sw, solid] of newDecor) {
-      this.objects.push({ sprite, x, y, sortY: y, shadowW: sw, shadowAlpha: 0.18 });
-      if (solid) this.solids.push({ x: x - 7, y: y - 6, w: 14, h: 6 });
-      if (/torch|lantern|cauldron|crystal/.test(sprite)) {
-        this.glowSpots.push({
-          x, y: y - (/torch-stand/.test(sprite) ? 20 : /lantern/.test(sprite) ? 16 : 8),
-          r: /cauldron/.test(sprite) ? 34 : /crystal/.test(sprite) ? 18 : 24,
-          alpha: /cauldron/.test(sprite) ? 0.22 : 0.16,
-        });
-      }
+    for (const [sprite, x, y, sw] of barrelsAndCrates) {
+      this.objects.push({ sprite, x, y, sortY: y, shadowW: sw });
+      this.solids.push({ x: x - 8, y: y - 8, w: 16, h: 10 });
     }
-    // árboles decorativos en las esquinas del fondo
-    this.objects.push({ sprite: 'props/new/tree-birch.png', x: 62, y: 98, sortY: 98, shadowW: 18 });
-    this.objects.push({ sprite: 'props/new/bush-0.png', x: 620, y: 360, sortY: 360, shadowW: 12 });
+
+    // Antorchas y candelabros de pie medievales con luz dorada
+    const tavernLighting = [
+      ['props/new/torch-stand.png', 190, 104, 10, true],
+      ['props/new/torch-stand.png', 270, 104, 10, true],
+      ['props/new/lantern-stand.png', 610, 260, 10, true],
+      ['props/new/torch-stand.png', 40, 290, 10, true],
+    ];
+    for (const [sprite, x, y, sw, solid] of tavernLighting) {
+      this.objects.push({ sprite, x, y, sortY: y, shadowW: sw, shadowAlpha: 0.18 });
+      if (solid) this.solids.push({ x: x - 6, y: y - 6, w: 12, h: 6 });
+      this.glowSpots.push({
+        x, y: y - 18,
+        r: 28,
+        alpha: 0.22,
+      });
+    }
+
+    // Plantas ornamentales de taberna en esquinas
+    for (const [x, y] of [[36, 362], [604, 362]]) {
+      this.objects.push({ sprite: 'objects/furniture/furn-plant-leaf.png', x, y, sortY: y, shadowW: 10 });
+      this.solids.push({ x: x - 6, y: y - 6, w: 12, h: 6 });
+    }
 
     // Tablón del ranking global (interactivo) - PARED NORTE CENTRO
     this.rankingPos = { x: 320, y: 96 };
@@ -291,16 +239,27 @@ export class TavernScene extends BaseScene {
     // NPC tabernero - detrás de la barra
     this.bartender = { x: 108, y: 90, char: 'oro', name: 'Rufián' };
     this.tables = [
-      { x: 320, y: 160, kind: 'dice' },
-      { x: 480, y: 160, kind: 'draw' },
+      { x: 360, y: 156, kind: 'dice' },
+      { x: 500, y: 156, kind: 'draw' },
       { x: 280, y: 250, kind: 'cards' },
-      { x: 440, y: 250, kind: 'table' },
-      { x: 560, y: 250, kind: 'table' },
-      { x: 200, y: 330, kind: 'table' },
-      { x: 440, y: 330, kind: 'table' },
-      { x: 560, y: 330, kind: 'blackjack' },
+      { x: 420, y: 248, kind: 'table' },
+      { x: 550, y: 248, kind: 'table' },
+      { x: 220, y: 326, kind: 'table' },
+      { x: 420, y: 326, kind: 'table' },
+      { x: 550, y: 326, kind: 'blackjack' },
     ];
 
+    // Candelabros colgantes simétricos (luz dorada)
+    this.chandeliers = [{ x: 240, y: 58 }, { x: 400, y: 58 }, { x: 560, y: 58 }];
+    // Velas de mesa y barra (luz dorada parpadeante)
+    this.candleSpots.push(
+      { x: 360, y: 132 }, { x: 500, y: 132 },
+      { x: 280, y: 224 }, { x: 420, y: 224 }, { x: 550, y: 224 },
+      { x: 220, y: 302 }, { x: 420, y: 302 }, { x: 550, y: 302 },
+      { x: 64, y: 100 }, { x: 108, y: 100 }, { x: 152, y: 100 }
+    );
+
+    // Halos cálidos: chimenea, candelabros, velas
     this.glowSpots.push(
       { x: this.firePos.x, y: this.firePos.y + 2, r: 58, alpha: 0.24 },
       { x: 240, y: 84, r: 42, alpha: 0.18 },
@@ -343,32 +302,32 @@ export class TavernScene extends BaseScene {
         action: () => this.hitPinataLocal(),
       },
       {
-        id: 'table-cards', x: 280, y: 244, radius: 38, priority: 4, icon: '⚔',
+        id: 'table-cards', x: 280, y: 242, radius: 38, priority: 4, icon: '⚔',
         label: 'Mesa de cartas', sub: 'Duelo de reflejos · Conecta 4 Rápido · apuestas opcionales.',
         action: () => this.app.ui.openTableMenu(this),
       },
       {
-        id: 'impostor', x: 440, y: 244, radius: 36, priority: 3, icon: '?',
+        id: 'impostor', x: 420, y: 242, radius: 36, priority: 3, icon: '?',
         label: 'El Impostor de la Taberna', sub: '3 a 12 jugadores · pistas, secretos y calabozo.',
         action: () => this.app.ui.openBoardLobby(this, 'impostor'),
       },
       {
-        id: 'rps', x: 560, y: 244, radius: 36, priority: 3, icon: '✦',
+        id: 'rps', x: 550, y: 242, radius: 36, priority: 3, icon: '✦',
         label: 'Piedra, Papel, Tijera o Hechizo', sub: '2 jugadores · mejor de 3 con cartas y apuesta.',
         action: () => this.app.ui.openBoardLobby(this, 'rps'),
       },
       {
-        id: 'blackjack', x: 560, y: 324, radius: 36, priority: 3, icon: '♥',
+        id: 'blackjack', x: 550, y: 320, radius: 36, priority: 3, icon: '♥',
         label: 'Blackjack del Tabernero', sub: '1 a 6 jugadores contra Rufián · apuesta monedas.',
         action: () => this.app.ui.openBoardLobby(this, 'blackjack'),
       },
       {
-        id: 'race', x: 240, y: 272, radius: 40, priority: 4, icon: '➜',
+        id: 'race', x: 230, y: 152, radius: 40, priority: 4, icon: '➜',
         label: 'Apuntarse a la carrera de mascotas', sub: '2 a 8 jugadores · gana quien más rápido toque.',
         action: () => this.app.ui.openRaceLobby(this),
       },
       {
-        id: 'fire', x: 120, y: 280, radius: 38, priority: 2, icon: '♨',
+        id: 'fire', x: 230, y: 100, radius: 38, priority: 2, icon: '♨',
         label: 'Calentarse junto a la chimenea', sub: 'El fuego crepita y la madera huele a bosque.',
         action: () => this.warmUp(),
       },
@@ -616,7 +575,7 @@ export class TavernScene extends BaseScene {
     this.smokeTimer += dt;
     if (this.smokeTimer > 0.7) {
       this.smokeTimer = 0;
-      this.particles.smoke(124, 198, 1);
+      this.particles.smoke(this.firePos.x + 4, this.firePos.y + 116, 1);
     }
     // mantener orden de la lista de jugadores
     if (this._uiTimer == null) this._uiTimer = 0;
@@ -873,59 +832,26 @@ export class TavernScene extends BaseScene {
   }
 
   drawForeground(ctx) {
-    // letreros flotantes de los minijuegos
-    ctx.save();
-    ctx.font = '8px "Jersey 10", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(284, 116, 74, 13);
-    ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('MESA DE DUELO', 321, 125);
-    ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(444, 116, 78, 13);
-    ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('CARRERA', 483, 125);
-    ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(404, 206, 78, 12);
-    ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('IMPOSTOR', 443, 215);
-    ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(524, 206, 74, 12);
-    ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('CARTAS', 561, 215);
-    ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(164, 286, 74, 12);
-    ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('BLACKJACK', 201, 295);
-    ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(286, 42, 52, 11);
-    ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('RANKING', 312, 50);
-    ctx.fillStyle = 'rgba(23,18,30,0.86)';
-    ctx.fillRect(406, 42, 52, 11);
-    ctx.fillStyle = '#f2ce6b';
-    ctx.fillText('MISIONES', 432, 50);
-    ctx.restore();
-    // fuego
+    // Fuego de la chimenea
     const fire = this.assets.img(`props/fire-${Math.floor(this.time * 9) % 6}.png`);
     if (fire) {
       ctx.drawImage(fire, this.firePos.x - 14, this.firePos.y - 10, 28, 26);
       this.warmGlow(ctx, this.firePos.x, this.firePos.y + 2, 54, 0.033);
     }
-    // chimeneas de luz y velas
+    // Candelabros colgantes + luz dorada
     for (const c of this.chandeliers) {
       drawSprite(ctx, this.assets.img('props/chandelier.png'), c.x, c.y, { scale: 1 });
       this.warmGlow(ctx, c.x, c.y + 26, 64, 0.024);
     }
+    // Velas de mesa y barra + luz dorada parpadeante
     for (const c of this.candleSpots) {
       this.warmGlow(ctx, c.x, c.y, 22, 0.03);
     }
-    // halos dinámicos de antorchas, calderos y cristales
+    // Halos dinámicos de antorchas y chimenea
     for (const g of this.glowSpots) {
       drawGlow(ctx, g.x, g.y, g.r, g.color || '255,196,100', g.alpha ?? 0.16, this.time);
     }
-    // pista de baile
-    this.warmGlow(ctx, 320, 260, 74, 0.012);
+    // Brillo ambiente sutil cálido
     ctx.save();
     ctx.globalAlpha = 0.018;
     ctx.fillStyle = '#ffb65c';
