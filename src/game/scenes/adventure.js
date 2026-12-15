@@ -150,7 +150,6 @@ export class AdventureScene extends BaseScene {
     this.buildBossArenas();
     this.buildChestSpots();
     this.buildShrines();
-    this.buildFairyNpc();
     this.buildZoneSigns();
     this.buildReturnPortal();
   }
@@ -397,61 +396,6 @@ export class AdventureScene extends BaseScene {
     };
     this.chests.push(chest);
     return chest;
-  }
-
-  buildFairyNpc() {
-    this.fairyNpc = {
-      x: 1170, y: 980, dir: "down", animT: 0,
-      quotes: [
-        "¡Hola viajero! Esta caverna guarda tesoros antiguos… y esqueletos muy malhumorados.",
-        "¿Sabías que si esquivas justo antes de un golpe, cancelas tu ataque con estilo?",
-        "Traigo polvos mágicos, pociones y cristales que encontré brillando en las profundidades.",
-        "Si ves un Nigromante con capa morada, ¡no le aceptes una taza de té!",
-        "¡Tus monedas brillan casi tanto como mis alas! ¿Quieres ver qué llevo en mi bolsa?"
-      ]
-    };
-    this.solids.push({ x: 1162, y: 974, w: 16, h: 8 });
-    this.objects.push({
-      x: 1170, y: 980, sortY: 980,
-      draw: (ctx) => {
-        const f = this.fairyNpc;
-        f.animT += 0.016;
-        const dx = this.player.x - f.x;
-        const dy = this.player.y - f.y;
-        if (Math.hypot(dx, dy) < 110) {
-          f.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
-        }
-        const img = this.assets.img("rpg/fairy-npc.png");
-        const rowMap = { down: 0, up: 1, left: 2, right: 3 };
-        const row = rowMap[f.dir] ?? 0;
-        const col = Math.floor(f.animT * 5) % 4;
-        const bob = Math.sin(f.animT * 4) * 2.5;
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        // Aura mágica en el suelo
-        ctx.globalAlpha = 0.25 + 0.1 * Math.sin(f.animT * 5);
-        ctx.fillStyle = "#8ce8ff";
-        ctx.beginPath(); ctx.ellipse(f.x, f.y + 2, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1;
-        if (img) {
-          ctx.drawImage(img, col * 32, row * 32, 32, 32, Math.round(f.x - 16), Math.round(f.y - 30 + bob), 32, 32);
-        }
-        // Etiqueta flotante
-        ctx.font = '6px "Jersey 10", sans-serif';
-        ctx.textAlign = "center";
-        ctx.fillStyle = "rgba(20, 14, 28, 0.85)";
-        ctx.fillRect(f.x - 28, f.y - 42 + bob, 56, 9);
-        ctx.fillStyle = "#9ef0ff";
-        ctx.fillText("Hada Lumina", f.x, f.y - 35 + bob);
-        ctx.restore();
-      }
-    });
-    this.baseInteractables.push({
-      id: "fairy-npc", x: 1170, y: 980, radius: 42, priority: 6, icon: "✦",
-      label: "Hablar con Hada Lumina",
-      sub: "Charla y tienda mágica de aventura",
-      action: () => this.app.ui.openFairyShop(this),
-    });
   }
 
   buildShrines() {

@@ -315,6 +315,12 @@ export class TavernScene extends BaseScene {
         action: () => this.app.ui.openBarMenu(this),
       },
       {
+        id: 'fairy-tavern', get x() { return this._s?.fairyNpc?.x ?? 205; }, get y() { return this._s?.fairyNpc?.y ?? 215; },
+        _s: this, radius: 38, priority: 5, icon: '✦',
+        label: 'Hada Lumina', sub: 'Charlar y comprar objetos mágicos para el RPG.',
+        action: () => this.app.ui.openFairyShop(this),
+      },
+      {
         id: 'ranking', x: 320, y: 112, radius: 38, priority: 3, icon: '★',
         label: 'Tablón del Ranking Global', sub: 'Top 10 de la taberna · toca para verlo.',
         action: () => this.app.ui.openRanking(),
