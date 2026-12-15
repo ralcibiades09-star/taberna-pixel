@@ -595,7 +595,7 @@
       "rows": 4,
       "feet": 30,
       "texScale": 1,
-      "scale": 1,
+      "scale": 0.72,
       "rowsMap": {
         "down": 0,
         "left": 1,

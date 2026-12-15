@@ -120,7 +120,7 @@ export function drawPet(ctx, assets, def, x, y, direction = 'down', frame = 0, o
   const img = assets.img(def.sheet);
   if (!img) return;
   const row = def.rowsMap?.[direction] ?? 0;
-  const col = opts.moving ? (frame % 4) : (4 + (frame % 4));
+  const col = (def.id === "bunny-white") ? (frame % 4) : (opts.moving ? (frame % 4) : (4 + (frame % 4)));
   const tex = def.texScale ?? TEX_SCALE;
   const fw = def.frameW;
   const fh = def.frameH;
