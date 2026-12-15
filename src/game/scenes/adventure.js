@@ -379,10 +379,7 @@ export class AdventureScene extends BaseScene {
       ['bosque', 1, 180, 120], ['bosque', 2, 620, 520],
       ['ruinas', 2, 900, 250], ['ruinas', 3, 1220, 780],
       ['tundra', 3, 1800, 550], ['tundra', 3, 1450, 120],
-      ['abismo', 3, 1800, 1080], ['abismo', 4, 1450, 760],
-      ['cienaga', 1, 100, 350], ['cienaga', 2, 350, 150],
-      ['volcan', 1, 100, 1150], ['volcan', 2, 350, 1250],
-      ['celestial', 1, 2300, 350], ['celestial', 2, 2150, 150],
+      ['abismo', 3, 1800, 1080], ['abismo', 4, 1450, 760], ['celestial', 2, 2150, 150],
     ];
     for (const [zone, tier, x, y, isCamp] of spots) {
       this.addChest({ id: `chest-${zone}-${tier}-${x}`, x, y, tier, world: true, respawn: isCamp ? 60 : 180 });
@@ -423,25 +420,25 @@ export class AdventureScene extends BaseScene {
       this.solids.push({ x: x - 10, y: y - 7, w: 20, h: 7 });
     }
     // Santuario de curación en el Campamento Seguro
-    this.shrines.push({ id: 'shrine-pradera-camp', x: 180, y: 1060, zone: 'pradera', readyAt: 0 });
+    this.shrines.push({ id: 'shrine-pradera-camp', x: 205, y: 1018, zone: 'pradera', readyAt: 0 });
     this.objects.push({
-      x: 180, y: 1060, sortY: 1060,
+      x: 205, y: 1018, sortY: 1018,
       draw: (ctx) => {
         const fire = this.assets.img(`props/fire-${Math.floor(this.time * 8) % 6}.png`);
         ctx.save();
         ctx.globalAlpha = 0.2 + 0.06 * Math.sin(this.time * 6 + 180);
         ctx.fillStyle = '#66e88a';
-        ctx.beginPath(); ctx.arc(Math.round(180), Math.round(1048), 30, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(Math.round(205), Math.round(1006), 30, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#2b462b';
-        ctx.fillRect(Math.round(171), Math.round(1052), 18, 7);
+        ctx.fillRect(Math.round(196), Math.round(1010), 18, 7);
         ctx.fillStyle = '#3a6b3a';
-        ctx.fillRect(Math.round(173), Math.round(1053), 14, 4);
-        if (fire) ctx.drawImage(fire, Math.round(170), Math.round(1038), 20, 18);
+        ctx.fillRect(Math.round(198), Math.round(1011), 14, 4);
+        if (fire) ctx.drawImage(fire, Math.round(195), Math.round(996), 20, 18);
         ctx.restore();
       },
     });
-    this.solids.push({ x: 170, y: 1053, w: 20, h: 7 });
+    this.solids.push({ x: 195, y: 1011, w: 20, h: 7 });
   }
 
   buildZoneSigns() {
