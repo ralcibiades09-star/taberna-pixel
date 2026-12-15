@@ -2163,25 +2163,41 @@ export class AdventureScene extends BaseScene {
     const scale = baseScale * (isElite ? 1.5 : 1.0);
     const dw = (meta.frameW / TEX_SCALE) * scale;
     const dh = (meta.frameH / TEX_SCALE) * scale;
-    const dx = Math.round(e.x - dw / 2);
-    const dy = Math.round(e.y - dh + 3);
     const alpha = e.dead ? Math.max(0, 1 - e.deathT / 1.8) : 1;
-    // Wider shadow for elite enemies
-    pixelShadow(ctx, e.x, e.y + 1, Math.max(8, dw * (isElite ? 0.6 : 0.5)), isElite ? 0.3 : 0.24);
+    const phase = this.time * (e.moving ? 11 : 4.2) + (e.seed || 0);
+    // Squash & stretch + rebote de paso + inclinación orgánica
+    let sxScale = 1, syScale = 1, hopY = 0, tilt = 0, shakeX = 0;
+    if (!e.dead) {
+      if (e.hitFlash > 0) {
+        shakeX = Math.sin(this.time * 55) * 2.2;
+        sxScale = 1.12; syScale = 0.88;
+      } else if (e.attackT > 0) {
+        const lunge = Math.sin(Math.min(1, e.attackT * 4) * Math.PI);
+        sxScale = 1 + lunge * 0.16; syScale = 1 - lunge * 0.1;
+        tilt = lunge * 0.14;
+      } else if (e.moving) {
+        const stride = Math.abs(Math.sin(phase));
+        hopY = -stride * 2.8;
+        sxScale = 1 + (0.5 - stride) * 0.1;
+        syScale = 1 - (0.5 - stride) * 0.1;
+        tilt = Math.sin(phase) * 0.075 + 0.04;
+      } else {
+        const breath = Math.sin(phase);
+        sxScale = 1 + breath * 0.045;
+        syScale = 1 - breath * 0.045;
+      }
+    }
+    pixelShadow(ctx, e.x, e.y + 1, Math.max(8, dw * (isElite ? 0.6 : 0.5) * sxScale), isElite ? 0.3 : 0.24);
     ctx.save();
     ctx.globalAlpha = alpha;
-    // destello blanco escalonado (sin degradado): 2 pasos al recibir un golpe
     const flash = e.dead ? 0 : e.hitFlash > 0.13 ? 0.95 : e.hitFlash > 0.07 ? 0.5 : 0;
     const white = flash ? whiteSheet(img) : null;
-    if (e.dir === 'left') {
-      ctx.translate(Math.round(e.x), 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh);
-      if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh); }
-    } else {
-      ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh);
-      if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh); }
-    }
+    const flipX = e.dir === 'left' ? -1 : 1;
+    ctx.translate(Math.round(e.x + shakeX), Math.round(e.y + 3 + hopY));
+    ctx.scale(flipX * sxScale, syScale);
+    if (tilt) ctx.rotate(tilt);
+    ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh);
+    if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh); }
     ctx.restore();
     if (e.dead) return;
     // Elite visual indicator (glowing outline)
@@ -2275,25 +2291,42 @@ export class AdventureScene extends BaseScene {
     const scale = def.renderScale || 1;
     const dw = (meta.frameW / TEX_SCALE) * scale;
     const dh = (meta.frameH / TEX_SCALE) * scale;
-    const dx = Math.round(b.x - dw / 2);
-    const dy = Math.round(b.y - dh + 4);
     const alpha = b.dead ? Math.max(0, 1 - b.deathT / 3) : 1;
-    // Wider shadow for epic boss presence
-    pixelShadow(ctx, b.x, b.y + 2, dw * 0.65, 0.35);
+    const isMoving = b.state === 'idle' && b.moving;
+    const phase = this.time * (isMoving ? 7.5 : 3.2) + (b.seed || 0);
+    let sxScale = 1, syScale = 1, hopY = 0, tilt = 0, shakeX = 0;
+    if (!b.dead) {
+      if (b.hitFlash > 0) {
+        shakeX = Math.sin(this.time * 50) * 2.5;
+        sxScale = 1.08; syScale = 0.92;
+      } else if (b.state === 'telegraph') {
+        const charge = Math.sin(this.time * 18);
+        sxScale = 1.1 + charge * 0.05; syScale = 0.9 - charge * 0.05;
+        tilt = -0.08;
+      } else if (isMoving) {
+        const stomp = Math.abs(Math.sin(phase));
+        hopY = -stomp * 3.5;
+        sxScale = 1 + (0.5 - stomp) * 0.08;
+        syScale = 1 - (0.5 - stomp) * 0.08;
+        tilt = Math.sin(phase) * 0.055;
+      } else {
+        const breath = Math.sin(phase);
+        sxScale = 1 + breath * 0.04;
+        syScale = 1 - breath * 0.04;
+      }
+    }
+    pixelShadow(ctx, b.x, b.y + 2, dw * 0.65 * sxScale, 0.35);
     if (b.enraged && !b.dead) drawGlow(ctx, b.x, b.y - dh * 0.5, dw * 0.65, '224,90,239', 0.22, this.time);
     ctx.save();
     ctx.globalAlpha = alpha;
     const flash = b.dead ? 0 : b.hitFlash > 0.12 ? 0.75 : b.hitFlash > 0.06 ? 0.35 : 0;
     const white = flash ? whiteSheet(img) : null;
-    if (b.dir === 'left') {
-      ctx.translate(Math.round(b.x), 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh);
-      if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), dy, dw, dh); }
-    } else {
-      ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh);
-      if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, dx, dy, dw, dh); }
-    }
+    const flipX = b.dir === 'left' ? -1 : 1;
+    ctx.translate(Math.round(b.x + shakeX), Math.round(b.y + 4 + hopY));
+    ctx.scale(flipX * sxScale, syScale);
+    if (tilt) ctx.rotate(tilt);
+    ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh);
+    if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh); }
     ctx.restore();
     if (b.dead) return;
     // Epic boss bar with wider shadow and more presence
