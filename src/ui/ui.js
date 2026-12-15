@@ -124,7 +124,28 @@ export class UI {
       const muted = Save.toggleMute();
       this.app.setMuted(muted);
       sfxRetro.syncMute();
-      this.syncSound();
+  
+    // Enlace directo garantizado para Zoom y Pantalla Completa
+    const zIn = document.getElementById("zoom-in-btn");
+    const zOut = document.getElementById("zoom-out-btn");
+    const zLvl = document.getElementById("zoom-level");
+    const fsBtn = document.getElementById("fullscreen-btn");
+    if (zLvl) this.el["zoom-level"] = zLvl;
+    if (fsBtn) this.el["fullscreen-btn"] = fsBtn;
+    if (zIn && !zIn.dataset.wired) {
+      zIn.dataset.wired = "1";
+      zIn.addEventListener("click", (e) => { e.stopPropagation(); sfxRetro.ui(); this.adjustZoom(0.25); });
+    }
+    if (zOut && !zOut.dataset.wired) {
+      zOut.dataset.wired = "1";
+      zOut.addEventListener("click", (e) => { e.stopPropagation(); sfxRetro.ui(); this.adjustZoom(-0.25); });
+    }
+    if (fsBtn && !fsBtn.dataset.wired) {
+      fsBtn.dataset.wired = "1";
+      fsBtn.addEventListener("click", (e) => { e.stopPropagation(); sfxRetro.ui(); this.toggleFullscreen(); });
+    }
+
+    this.syncSound();
       this.toast(muted ? 'Música y efectos apagados.' : 'Música de taberna encendida.', muted ? 'info' : 'good');
     });
     
@@ -218,7 +239,7 @@ export class UI {
     const scene = this.app.scene;
     if (!scene || !scene.view) return;
     const base = scene.baseZoom || scene.view.zoom || 1.5;
-    const next = Math.max(1.0, Math.min(3.5, Math.round((scene.view.zoom + delta) * 4) / 4));
+    const next = Math.max(0.75, Math.min(3.5, Math.round((scene.view.zoom + delta) * 4) / 4));
     scene.userZoom = next;
     scene.view.zoom = next;
     scene.view.w = scene.view.cssW / next;

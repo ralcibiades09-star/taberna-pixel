@@ -49,6 +49,7 @@ export class TavernScene extends BaseScene {
   }
 
   buildTavern() {
+    this.buildFairyNpc();
     const tw = Math.ceil(W / T);
     const th = Math.ceil(H / T);
     this.walkable = new Uint8Array(tw * th);
