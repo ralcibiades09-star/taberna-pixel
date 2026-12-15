@@ -42,8 +42,8 @@ export class HomeScene extends BaseScene {
     super(app, { key: 'island', w: IW, h: IH, speed: 68, spawn: { x: 368, y: 284 }, zoom: 2.5 });
     this.area = 'island';
     this.showPlayerName = false;
-    this.zoomDesktop = 2.5;
-    this.mobileZoom = 2;
+    this.zoomDesktop = 1.75;
+    this.mobileZoom = 1.5;
     this.critters = [];
     this.chickens = [];
     this.fireflies = [];
@@ -94,8 +94,8 @@ export class HomeScene extends BaseScene {
       this.player.x = spawn?.x ?? 368;
       this.player.y = spawn?.y ?? 284;
       this.player.dir = 'up';
-      this.zoomDesktop = 2.5;
-      this.mobileZoom = 2;
+      this.zoomDesktop = 1.75;
+      this.mobileZoom = 1.5;
       this.app.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.app.profileName()}` });
     } else {
       this.w = 800;
@@ -105,8 +105,8 @@ export class HomeScene extends BaseScene {
       this.player.x = spawn?.x ?? 480;
       this.player.y = spawn?.y ?? 520;
       this.player.dir = 'up';
-      this.zoomDesktop = 2.5;
-      this.mobileZoom = 2.4;
+      this.zoomDesktop = 1.75;
+      this.mobileZoom = 1.75;
       this.app.ui.setZone({ kicker: 'Mi Mundito · Cabaña', name: 'Tu cabaña', sub: 'Forja, trofeos y un rincón junto al fuego' });
     }
     this.pet.x = this.player.x - 20;
@@ -359,9 +359,9 @@ export class HomeScene extends BaseScene {
       deco(`objects/biome/${flowers[Math.floor(rnd() * flowers.length)]}.png`, x, y, 1, 0.95);
     }
     const bushes = [[100, 260], [250, 300], [610, 190], [596, 388], [300, 430], [120, 352], [560, 396], [460, 130], [820, 250], [980, 180], [1120, 360], [1280, 520], [1360, 300], [780, 720], [1020, 880], [1220, 720], [1360, 900], [620, 980], [500, 820], [880, 1040]];
-    for (const [x, y] of bushes) deco(`objects/biome/${rnd() > 0.45 ? 'bush' : 'berry-bush'}.png`, x, y);
+    for (const [x, y] of bushes) if (this.pointOnLand(x, y)) deco(`objects/biome/${rnd() > 0.45 ? 'bush' : 'berry-bush'}.png`, x, y);
     const rocks = [[86, 300], [210, 430], [620, 240], [622, 342], [286, 360], [900, 380], [1180, 260], [1330, 620], [760, 840], [1130, 1000], [640, 700]];
-    for (const [x, y] of rocks) deco(`objects/biome/${rnd() > 0.5 ? 'rock-moss' : 'stone-pile'}.png`, x, y);
+    for (const [x, y] of rocks) if (this.pointOnLand(x, y)) deco(`objects/biome/${rnd() > 0.5 ? 'rock-moss' : 'stone-pile'}.png`, x, y);
     // nenúfares en el agua
     for (const [x, y] of [[80, 120], [620, 90], [60, 490], [680, 470], [310, 80], [500, 510]]) {
       deco(`objects/biome/${rnd() > 0.5 ? 'lilypad' : 'lilypad-small'}.png`, x, y, 1, 0.95);
@@ -421,6 +421,7 @@ export class HomeScene extends BaseScene {
   }
 
   addTree(x, y, kind = 'tree-large', scale = 1) {
+    if (!this.pointOnLand(x, y) || !this.pointOnLand(x - 12, y) || !this.pointOnLand(x + 12, y)) return;
     const solid = { x: x - 7, y: y - 7, w: 14, h: 8 };
     this.solids.push(solid);
     this.objects.push({
@@ -486,23 +487,13 @@ export class HomeScene extends BaseScene {
     this.objects.push({ sprite: 'props/signpost.png', x: 420, y: 446, sortY: 446, shadowW: 12 });
     this.solids.push({ x: 414, y: 438, w: 12, h: 6 });
 
-    // Rincón mágico con los nuevos muebles del pack de interiores.
-    const magic = [
-      ['props/new/lantern-stand.png', 314, 258, 8, true],
-      ['props/new/lantern-stand.png', 434, 272, 8, true],
-      ['props/new/cauldron-big.png', 452, 236, 14, false],  // Moved up
-      ['props/new/crystal-blue.png', 474, 252, 6, false],   // Moved up
-      ['props/new/crystal-purple.png', 498, 258, 6, false], // Spread right
-      ['props/new/crystal-green.png', 450, 262, 6, false],  // Added green crystal
-      ['props/new/large-plant.png', 342, 268, 6, false],
-      ['props/new/tree-birch.png', 690, 360, 12, true],
-    ];
-    for (const [sprite, x, y, sw, solid] of magic) {
-      this.objects.push({ sprite, x, y, sortY: y, shadowW: sw, shadowAlpha: 0.18 });
-      if (solid) this.solids.push({ x: x - 6, y: y - 5, w: 12, h: 5 });
-      if (/lantern|cauldron|crystal/.test(sprite)) this.glowSpots.push({ x, y: y - 14, r: /cauldron/.test(sprite) ? 30 : 22, alpha: /cauldron/.test(sprite) ? 0.22 : 0.16 });
-    }
-    this.glowSpots.push({ x: 368, y: 170, r: 44, alpha: 0.12, color: '255,190,105' });
+    // Iluminación limpia junto a la cabaña
+    this.objects.push({ sprite: "props/new/lantern-stand.png", x: 318, y: 232, sortY: 232, shadowW: 8, shadowAlpha: 0.18 });
+    this.solids.push({ x: 312, y: 227, w: 12, h: 5 });
+    this.objects.push({ sprite: "props/new/lantern-stand.png", x: 418, y: 232, sortY: 232, shadowW: 8, shadowAlpha: 0.18 });
+    this.solids.push({ x: 412, y: 227, w: 12, h: 5 });
+    this.glowSpots.push({ x: 318, y: 218, r: 22, alpha: 0.16 }, { x: 418, y: 218, r: 22, alpha: 0.16 });
+    this.glowSpots.push({ x: 368, y: 170, r: 44, alpha: 0.12, color: "255,190,105" });
 
     // vallas del huerto
     this.buildGardenFence();
@@ -1050,70 +1041,38 @@ export class HomeScene extends BaseScene {
       }
     };
     
-    // ┌─────────────────────────────────────────────────────────────┐
-    // │  ZONA OESTE (izquierda): Dormitorio + Cofres                │
-    // └─────────────────────────────────────────────────────────────┘
-    // Cama - esquina superior izquierda
-    add('objects/furniture/furn-bed-gold.png', 100, 160, { shadowW: 26, fw: 24, fh: 14, scale: 2 });
-    add('objects/furniture/furn-cabinet.png', 160, 110, { shadowW: 24, fw: 22, fh: 10, scale: 2 });
-    add('objects/furniture/furn-plant-tall.png', 60, 108, { shadowW: 18, fw: 14, fh: 7, scale: 2 });
-    add('objects/furniture/furn-clock-round.png', 200, 70, { solid: false, scale: 2 });
-    
-    // Cofres - junto a la cama
-    add('objects/chest-closed.png', 180, 220, { shadowW: 24, fw: 22, fh: 10, scale: 2 });
-    add('objects/chest-closed.png', 230, 220, { shadowW: 24, fw: 22, fh: 10, scale: 2 });
-    add('objects/chest-closed.png', 155, 280, { shadowW: 24, fw: 22, fh: 10, scale: 2 });
-    
-    // Cuenco de mascota
-    add('props/pet-bowl.png', 80, 260, { solid: false, scale: 2 });
-    add('objects/biome/log-pile.png', 50, 200, { solid: false, scale: 1 });
-    
-    // ┌─────────────────────────────────────────────────────────────┐
-    // │  ZONA CENTRO: Chimenea + Mesa de reunión                    │
-    // └─────────────────────────────────────────────────────────────┘
-    add('props/fireplace.png', 300, 200, { shadowW: 48, fw: 40, fh: 12 });
-    add('props/barrel.png', 240, 200, { solid: false, scale: 2 });
-    add('objects/furniture/furn-plant-leaf.png', 340, 240, { solid: false, scale: 2 });
-    
-    // Mesa central con sillas
-    add('props/table.png', 300, 300, { shadowW: 34, fw: 30, fh: 12 });
-    add('objects/furniture/furn-chair-a.png', 260, 315, { shadowW: 16, fw: 14, fh: 7, scale: 2 });
-    add('objects/furniture/furn-chair-b.png', 340, 315, { shadowW: 16, fw: 14, fh: 7, scale: 2 });
-    add('props/new/lantern-stand.png', 250, 250, { solid: false, scale: 2 });
-    add('props/new/lantern-stand.png', 350, 250, { solid: false, scale: 2 });
-    
-    // ┌─────────────────────────────────────────────────────────────┐
-    // │  ZONA ESTE (derecha): Forja + Sala de Trofeos               │
-    // └─────────────────────────────────────────────────────────────┘
-    
-    // Sala de Trofeos - pared superior derecha (compacta) - 8 jefes
+    // === ZONA OESTE: Dormitorio acogedor ===
+    add("objects/furniture/furn-bed-gold.png", 96, 150, { shadowW: 26, fw: 24, fh: 14, scale: 2 });
+    add("objects/furniture/furn-cabinet.png", 160, 108, { shadowW: 24, fw: 22, fh: 10, scale: 2 });
+    add("objects/furniture/furn-plant-tall.png", 52, 108, { shadowW: 18, fw: 14, fh: 7, scale: 2 });
+    add("objects/furniture/furn-clock-round.png", 204, 68, { solid: false, scale: 2 });
+    add("objects/chest-closed.png", 160, 165, { shadowW: 24, fw: 22, fh: 10, scale: 2 });
+    add("props/pet-bowl.png", 96, 215, { solid: false, scale: 2 });
+
+    // === ZONA CENTRO: Chimenea y mesa de comedor ===
+    add("props/fireplace.png", 360, 120, { shadowW: 48, fw: 40, fh: 12 });
+    add("props/table.png", 360, 260, { shadowW: 34, fw: 30, fh: 12 });
+    add("objects/furniture/furn-chair-a.png", 320, 272, { shadowW: 16, fw: 14, fh: 7, scale: 2 });
+    add("objects/furniture/furn-chair-b.png", 400, 272, { shadowW: 16, fw: 14, fh: 7, scale: 2 });
+
+    // === ZONA ESTE: Sala de Trofeos y Forja ===
     this.trophySpots = [
-      { x: 520, y: 100, boss: 'golem' },
-      { x: 570, y: 100, boss: 'nightborne' },
-      { x: 620, y: 100, boss: 'necromancer' },
-      { x: 670, y: 100, boss: 'frost' },
-      { x: 720, y: 100, boss: 'bringer' },
-      { x: 520, y: 140, boss: 'bogWitch' },
-      { x: 570, y: 140, boss: 'magmaLord' },
-      { x: 620, y: 140, boss: 'archon' },
+      { x: 540, y: 115, boss: "golem" },
+      { x: 590, y: 115, boss: "nightborne" },
+      { x: 640, y: 115, boss: "necromancer" },
+      { x: 690, y: 115, boss: "frost" },
+      { x: 740, y: 115, boss: "bringer" },
     ];
     this.objects.push({
-      x: 620, y: 60, sortY: 60,
+      x: 640, y: 65, sortY: 65,
       draw: (ctx) => {
         ctx.save();
-        ctx.fillStyle = '#2b1d26';
-        ctx.fillRect(500, 30, 260, 36);
-        ctx.fillStyle = '#6b422b';
-        ctx.fillRect(504, 34, 252, 28);
-        ctx.fillStyle = '#8a5b3b';
-        ctx.fillRect(508, 38, 244, 20);
-        ctx.fillStyle = '#f2ce6b';
-        ctx.font = '14px "Jersey 10", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('SALA DE TROFEOS', 620, 53);
-        ctx.fillStyle = '#c5b98f';
-        ctx.font = '7px "Karla", sans-serif';
-        ctx.fillText('Cinco jefes · Cinco estatuas', 620, 62);
+        ctx.fillStyle = "#2b1d26"; ctx.fillRect(520, 34, 240, 32);
+        ctx.fillStyle = "#6b422b"; ctx.fillRect(523, 37, 234, 26);
+        ctx.fillStyle = "#f2ce6b";
+        ctx.font = "12px "Jersey 10", sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SALA DE TROFEOS", 640, 54);
         ctx.restore();
       },
     });
@@ -1121,24 +1080,15 @@ export class HomeScene extends BaseScene {
       this.objects.push({ x: spot.x, y: spot.y, sortY: spot.y, draw: (ctx) => this.drawTrophyPedestal(ctx, spot) });
       this.solids.push({ x: spot.x - 10, y: spot.y - 5, w: 20, h: 6 });
     }
-    
-    // Forja / yunque - zona inferior derecha
-    this.cabinForge = { x: 600, y: 400 };
+
+    this.cabinForge = { x: 650, y: 380 };
     this.objects.push({
-      x: 600, y: 400, sortY: 400,
-      draw: (ctx) => this.drawForge(ctx, 600, 400),
+      x: 650, y: 380, sortY: 380,
+      draw: (ctx) => this.drawForge(ctx, 650, 380),
     });
-    this.solids.push({ x: 558, y: 378, w: 86, h: 24 });
-    add('props/barrel.png', 530, 430, { solid: false, scale: 2 });
-    add('objects/furniture/furn-plant-leaf.png', 680, 430, { solid: false, scale: 2 });
-    add('props/new/bookshelf-tall.png', 740, 280, { shadowW: 18, fw: 20, fh: 9 });
-    add('props/new/table-map.png', 660, 350, { shadowW: 20, fw: 22, fh: 8 });
-    
-    // Librero y plantas decorativas
-    add('objects/furniture/furn-plant-tall.png', 750, 160, { solid: false, scale: 2 });
-    add('props/new/crystal-blue.png', 700, 180, { solid: false, scale: 1.5 });
-    add('props/new/crystal-purple.png', 730, 180, { solid: false, scale: 1.5 });
-    add('props/new/crystal-green.png', 760, 180, { solid: false, scale: 1.5 });
+    this.solids.push({ x: 608, y: 358, w: 86, h: 24 });
+    add("props/new/bookshelf-tall.png", 748, 250, { shadowW: 18, fw: 20, fh: 9 });
+    add("objects/furniture/furn-plant-leaf.png", 748, 430, { solid: false, scale: 2 });
 
     // Puerta de salida - centro abajo
     this.objects.push({
@@ -1164,7 +1114,7 @@ export class HomeScene extends BaseScene {
     this.solids.push({ x: 0, y: 48, w: 6, h: 480 });
     this.solids.push({ x: this.w - 6, y: 48, w: 6, h: 480 });
 
-    this.firePos = { x: 300, y: 178 };
+    this.firePos = { x: 360, y: 98 };
     this.glowSpots = [
       { x: 300, y: 178, r: 54, alpha: 0.24 },
       { x: 100, y: 140, r: 24, alpha: 0.1 },
@@ -1189,7 +1139,7 @@ export class HomeScene extends BaseScene {
         action: () => this.exitCabin(),
       },
       {
-        id: 'fire', x: 300, y: 198, radius: 38, priority: 2, icon: '♨',
+        id: 'fire', x: 360, y: 132, radius: 38, priority: 2, icon: '♨',
         label: 'Calentarse junto al fuego', sub: 'La lumbre crepita y huele a pino.',
         action: () => this.warmByFire(),
       },
@@ -1199,17 +1149,17 @@ export class HomeScene extends BaseScene {
         action: () => this.restInBed(),
       },
       {
-        id: 'cabin-chest', x: 180, y: 216, radius: 24, priority: 2, icon: '◈',
+        id: 'cabin-chest', x: 160, y: 175, radius: 24, priority: 2, icon: '◈',
         label: 'Mirar los cofres', sub: 'Tus tesoros y provisiones.',
         action: () => this.app.ui.toast('Tus cofres guardan los recuerdos de cada aventura.', 'info'),
       },
       {
-        id: 'forge', x: 600, y: 408, radius: 56, priority: 16, icon: '⚒',
+        id: 'forge', x: 650, y: 390, radius: 56, priority: 16, icon: '⚒',
         label: 'Usar la forja y el yunque', sub: 'Refuerza tu arma y tu armadura de +1 a +5.',
         action: () => this.app.ui.openForge(this),
       },
       {
-        id: 'trophies', x: 620, y: 130, radius: 110, priority: 15, icon: '★',
+        id: 'trophies', x: 640, y: 125, radius: 110, priority: 15, icon: '★',
         label: 'Visitar la Sala de Trofeos', sub: 'Estatuas de los jefes que has derrotado.',
         action: () => this.app.ui.openTrophyRoom(this),
       },

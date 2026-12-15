@@ -1,0 +1,139 @@
+index.html-221-                <span>Nv. <b id="pet-level">1</b></span>
+index.html-222-                <span class="mini-xp"><i id="pet-xp-fill"></i></span>
+index.html-223-              </span>
+index.html-224-            </button>
+index.html-225-            <button id="players-btn" class="icon-btn hidden" type="button" aria-label="Ver jugadores">
+index.html-226-              <span class="people-icon" aria-hidden="true"><i></i><i></i></span>
+index.html-227-              <span id="players-count" class="badge-count">1</span>
+index.html-228-            </button>
+index.html-229-            <button id="missions-btn" class="icon-btn missions-btn" type="button" aria-label="Misiones diarias">
+index.html-230-              <span class="quest-icon" aria-hidden="true">▤</span>
+index.html-231-              <span id="missions-count" class="badge-count hidden">0</span>
+index.html-232-            </button>
+index.html-233-            <button id="sound-btn" class="icon-btn sound-btn" type="button" aria-label="Silenciar sonido" data-sound="on">
+index.html-234-              <span class="sound-icon" aria-hidden="true">♫</span>
+index.html-235-            </button>
+index.html:236:            <div class="zoom-controls" aria-label="Control de zoom">
+index.html:237:              <button id="zoom-out-btn" class="icon-btn zoom-btn" type="button" aria-label="Alejar cámara" title="Alejar (–)">
+index.html-238-                <span aria-hidden="true">−</span>
+index.html-239-              </button>
+index.html:240:              <span id="zoom-level" class="zoom-level" aria-live="polite">100%</span>
+index.html:241:              <button id="zoom-in-btn" class="icon-btn zoom-btn" type="button" aria-label="Acercar cámara" title="Acercar (+)">
+index.html-242-                <span aria-hidden="true">+</span>
+index.html-243-              </button>
+index.html-244-            </div>
+index.html:245:            <button id="fullscreen-btn" class="icon-btn" type="button" aria-label="Pantalla completa" data-fullscreen="false" title="Pantalla completa">
+index.html:246:              <span class="fullscreen-icon" aria-hidden="true">⛶</span>
+index.html-247-            </button>
+index.html-248-            <button id="menu-btn" class="icon-btn" type="button" aria-label="Menú">
+index.html-249-              <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
+index.html-250-            </button>
+index.html-251-          </div>
+index.html-252-        </header>
+index.html-253-
+index.html-254-        <div id="room-banner" class="room-banner hidden"></div>
+index.html-255-        <div id="chat-log" class="chat-log hidden" aria-live="polite"></div>
+index.html-256-
+index.html-257-        <div class="hud-bottom">
+index.html-258-          <div id="joystick" class="joystick hidden" aria-label="Joystick virtual">
+index.html-259-            <div class="joystick-ring"><div id="joystick-knob" class="joystick-knob"></div></div>
+index.html-260-          </div>
+index.html-261-          <div id="key-hint" class="key-hint">
+--
+src/ui/ui.js-141-    rpg('rpg-equip', () => this.openEquipment(this.app.scene));
+src/ui/ui.js-142-    rpg('rpg-map', () => this.openWorldMap(this.app.scene));
+src/ui/ui.js-143-    this.el['rpg-hotbar']?.addEventListener('pointerdown', (e) => {
+src/ui/ui.js-144-      const btn = e.target.closest?.('[data-hotbar]');
+src/ui/ui.js-145-      if (!btn) return;
+src/ui/ui.js-146-      e.preventDefault();
+src/ui/ui.js-147-      e.stopPropagation();
+src/ui/ui.js-148-      if (this.modalOpen || this.chatOpen || !this.app._canPlay?.()) return;
+src/ui/ui.js-149-      const index = Number(btn.dataset.hotbar);
+src/ui/ui.js-150-      const used = this.app.scene?.useQuickSlot?.(index);
+src/ui/ui.js-151-      if (!used) sfxRetro.ui();
+src/ui/ui.js-152-    });
+src/ui/ui.js-153-    el['rpg-minimap-wrap']?.addEventListener('click', () => this.openWorldMap(this.app.scene));
+src/ui/ui.js-154-
+src/ui/ui.js-155-    // Zoom controls
+src/ui/ui.js:156:    this.el['zoom-in-btn']?.addEventListener('click', () => this.adjustZoom(0.5));
+src/ui/ui.js:157:    this.el['zoom-out-btn']?.addEventListener('click', () => this.adjustZoom(-0.5));
+src/ui/ui.js-158-
+src/ui/ui.js-159-    // Fullscreen toggle
+src/ui/ui.js:160:    this.el['fullscreen-btn']?.addEventListener('click', () => this.toggleFullscreen());
+src/ui/ui.js-161-
+src/ui/ui.js-162-    this.syncSound();
+src/ui/ui.js-163-  }
+src/ui/ui.js-164-
+src/ui/ui.js-165-  /* ------------------------------------------------------------------ */
+src/ui/ui.js-166-  /* Enlace de elementos y eventos                                      */
+src/ui/ui.js-167-  /* ------------------------------------------------------------------ */
+src/ui/ui.js-168-
+src/ui/ui.js-169-  /* ------------------------------------------------------------------ */
+src/ui/ui.js-170-  /* Emotes rápidos                                                     */
+src/ui/ui.js-171-  /* ------------------------------------------------------------------ */
+src/ui/ui.js-172-  buildEmoteBar() {
+src/ui/ui.js-173-    const bar = this.el['emote-bar'];
+src/ui/ui.js-174-    if (!bar || bar.dataset.built) return;
+src/ui/ui.js-175-    bar.dataset.built = '1';
+--
+src/ui/ui.js-197-  syncSound() {
+src/ui/ui.js-198-    const btn = this.el['sound-btn'];
+src/ui/ui.js-199-    if (!btn) return;
+src/ui/ui.js-200-    const muted = !!Save.data.muted;
+src/ui/ui.js-201-    btn.classList.toggle('muted', muted);
+src/ui/ui.js-202-    btn.setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar sonido');
+src/ui/ui.js-203-    btn.title = muted ? 'Activar sonido' : 'Silenciar sonido';
+src/ui/ui.js-204-    btn.innerHTML = `<span class="sound-icon" aria-hidden="true">${muted ? '♪' : '♫'}</span>`;
+src/ui/ui.js-205-    btn.dataset.sound = muted ? 'off' : 'on';
+src/ui/ui.js-206-    sfxRetro.syncMute();
+src/ui/ui.js-207-  }
+src/ui/ui.js-208-
+src/ui/ui.js-209-  adjustZoom(delta) {
+src/ui/ui.js-210-    const scene = this.app.scene;
+src/ui/ui.js-211-    if (!scene || !scene.view) return;
+src/ui/ui.js:212:    const current = scene.view.zoom;
+src/ui/ui.js:213:    const newZoom = Math.max(1.5, Math.min(current + delta, scene.zoomDesktop || 4));
+src/ui/ui.js:214:    // Update the scene's view zoom and trigger resize
+src/ui/ui.js:215:    scene.view.zoom = newZoom;
+src/ui/ui.js-216-    scene.view.w = scene.view.cssW / newZoom;
+src/ui/ui.js-217-    scene.view.h = scene.view.cssH / newZoom;
+src/ui/ui.js-218-    scene.snapCamera();
+src/ui/ui.js-219-    this.updateZoomDisplay(newZoom);
+src/ui/ui.js-220-  }
+src/ui/ui.js-221-
+src/ui/ui.js:222:  updateZoomDisplay(zoom) {
+src/ui/ui.js:223:    const el = this.el['zoom-level'];
+src/ui/ui.js-224-    if (el) {
+src/ui/ui.js:225:      const pct = Math.round(zoom * 100);
+src/ui/ui.js-226-      el.textContent = `${pct}%`;
+src/ui/ui.js-227-    }
+src/ui/ui.js-228-  }
+src/ui/ui.js-229-
+src/ui/ui.js-230-  toggleFullscreen() {
+src/ui/ui.js:231:    const btn = this.el['fullscreen-btn'];
+src/ui/ui.js-232-    const canvas = this.app.canvas;
+src/ui/ui.js:233:    if (!document.fullscreenElement) {
+src/ui/ui.js-234-      canvas.requestFullscreen().catch(() => {});
+src/ui/ui.js:235:      btn.dataset.fullscreen = 'true';
+src/ui/ui.js-236-      btn.title = 'Salir de pantalla completa';
+src/ui/ui.js:237:      btn.querySelector('.fullscreen-icon').textContent = '⛶';
+src/ui/ui.js-238-    } else {
+src/ui/ui.js-239-      document.exitFullscreen().catch(() => {});
+src/ui/ui.js:240:      btn.dataset.fullscreen = 'false';
+src/ui/ui.js-241-      btn.title = 'Pantalla completa';
+src/ui/ui.js:242:      btn.querySelector('.fullscreen-icon').textContent = '⛶';
+src/ui/ui.js-243-    }
+src/ui/ui.js-244-  }
+src/ui/ui.js-245-
+src/ui/ui.js-246-  setCycle(label, icon = '☀') {
+src/ui/ui.js-247-    const chip = this.el['cycle-chip'];
+src/ui/ui.js-248-    if (!chip) return;
+src/ui/ui.js-249-    const text = `${icon} ${label}`;
+src/ui/ui.js-250-    if (chip.textContent === text) return;
+src/ui/ui.js-251-    chip.textContent = text;
+src/ui/ui.js-252-    chip.dataset.phase = label.toLowerCase();
+src/ui/ui.js-253-  }
+src/ui/ui.js-254-
+src/ui/ui.js-255-  /* ------------------------------------------------------------------ */
+src/ui/ui.js-256-  /* Pantallas                                                          */
+src/ui/ui.js-257-  /* ------------------------------------------------------------------ */

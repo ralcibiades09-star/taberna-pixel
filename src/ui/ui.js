@@ -153,8 +153,8 @@ export class UI {
     el['rpg-minimap-wrap']?.addEventListener('click', () => this.openWorldMap(this.app.scene));
 
     // Zoom controls
-    this.el['zoom-in-btn']?.addEventListener('click', () => this.adjustZoom(0.5));
-    this.el['zoom-out-btn']?.addEventListener('click', () => this.adjustZoom(-0.5));
+    this.el['zoom-in-btn']?.addEventListener('click', () => this.adjustZoom(0.25));
+    this.el['zoom-out-btn']?.addEventListener('click', () => this.adjustZoom(-0.25));
 
     // Fullscreen toggle
     this.el['fullscreen-btn']?.addEventListener('click', () => this.toggleFullscreen());
@@ -209,37 +209,36 @@ export class UI {
   adjustZoom(delta) {
     const scene = this.app.scene;
     if (!scene || !scene.view) return;
-    const current = scene.view.zoom;
-    const newZoom = Math.max(1.5, Math.min(current + delta, scene.zoomDesktop || 4));
-    // Update the scene's view zoom and trigger resize
-    scene.view.zoom = newZoom;
-    scene.view.w = scene.view.cssW / newZoom;
-    scene.view.h = scene.view.cssH / newZoom;
+    const base = scene.baseZoom || scene.view.zoom || 1.5;
+    const next = Math.max(1.0, Math.min(3.5, Math.round((scene.view.zoom + delta) * 4) / 4));
+    scene.userZoom = next;
+    scene.view.zoom = next;
+    scene.view.w = scene.view.cssW / next;
+    scene.view.h = scene.view.cssH / next;
     scene.snapCamera();
-    this.updateZoomDisplay(newZoom);
+    this.updateZoomDisplay(next, base);
   }
 
-  updateZoomDisplay(zoom) {
-    const el = this.el['zoom-level'];
+  updateZoomDisplay(zoom, base) {
+    const el = this.el["zoom-level"];
     if (el) {
-      const pct = Math.round(zoom * 100);
-      el.textContent = `${pct}%`;
+      const ref = base || this.app.scene?.baseZoom || 1.5;
+      const pct = Math.round((zoom / ref) * 100);
+      el.textContent = pct + "%";
     }
   }
 
   toggleFullscreen() {
-    const btn = this.el['fullscreen-btn'];
-    const canvas = this.app.canvas;
-    if (!document.fullscreenElement) {
-      canvas.requestFullscreen().catch(() => {});
-      btn.dataset.fullscreen = 'true';
-      btn.title = 'Salir de pantalla completa';
-      btn.querySelector('.fullscreen-icon').textContent = '⛶';
+    const btn = this.el["fullscreen-btn"];
+    const root = document.documentElement;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) req.call(root).catch(() => {});
+      if (btn) { btn.dataset.fullscreen = "true"; btn.title = "Salir de pantalla completa"; }
     } else {
-      document.exitFullscreen().catch(() => {});
-      btn.dataset.fullscreen = 'false';
-      btn.title = 'Pantalla completa';
-      btn.querySelector('.fullscreen-icon').textContent = '⛶';
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document).catch(() => {});
+      if (btn) { btn.dataset.fullscreen = "false"; btn.title = "Pantalla completa"; }
     }
   }
 

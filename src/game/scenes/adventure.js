@@ -52,12 +52,12 @@ export class AdventureScene extends BaseScene {
     const spawn = opts.spawn || { x: 180, y: 1060 };
     super(app, {
       key: 'adventure', w: WORLD_W, h: WORLD_H, speed: 88,
-      spawn, zoom: opts.zoom ?? 3.5,
+      spawn, zoom: opts.zoom ?? 2.0,
     });
     this.showPlayerName = true;
     this.cameraBias = 0.62;
-    this.zoomDesktop = 3.5;
-    this.mobileZoom = 2.4;
+    this.zoomDesktop = 2.0;
+    this.mobileZoom = 1.75;
     this.room = opts.room || (app.net?.room?.mode === 'adventure' ? app.net.room : null);
     this.ownId = app.net?.youId || 'solo';
     this.hostId = this.room?.hostId || this.ownId;

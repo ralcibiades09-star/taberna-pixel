@@ -54,16 +54,13 @@ export class BaseScene {
   get assets() { return this.app.assets; }
 
   resize(cssW, cssH, dpr) {
-    // Zoom según el ALTO de pantalla: así un celular en horizontal ve más mundo
-    const isTouch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-    const targetViewH = isTouch ? 210 : 225; // píxeles de juego visibles en vertical
-    let zoom = Math.round((cssH / targetViewH) * 2) / 2; // pasos de 0.5 para mantener nitidez
-    if (isTouch && this.mobileZoom) {
-      zoom = Math.min(zoom, this.mobileZoom);
-    } else {
-      zoom = Math.min(zoom, this.zoomDesktop);
-    }
-    zoom = Math.max(1.5, zoom);
+    const isTouch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+    const targetViewH = isTouch ? 270 : 320;
+    let autoZoom = Math.round((cssH / targetViewH) * 4) / 4;
+    autoZoom = Math.min(autoZoom, isTouch && this.mobileZoom ? this.mobileZoom : (this.zoomDesktop || 2));
+    autoZoom = Math.max(1.25, autoZoom);
+    this.baseZoom = autoZoom;
+    const zoom = this.userZoom || autoZoom;
     this.view.cssW = cssW;
     this.view.cssH = cssH;
     this.view.dpr = dpr;
@@ -73,6 +70,7 @@ export class BaseScene {
     this.canvas.width = Math.max(1, Math.round(cssW * dpr));
     this.canvas.height = Math.max(1, Math.round(cssH * dpr));
     this.ctx.imageSmoothingEnabled = false;
+    this.app.ui?.updateZoomDisplay?.(zoom, this.baseZoom);
     this.buildGround?.();
     this.snapCamera();
   }
