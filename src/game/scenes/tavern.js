@@ -1025,6 +1025,98 @@ export class TavernScene extends BaseScene {
     }
   }
 
+  buildFairyNpc() {
+    this.fairyInteractable = {
+      id: "fairy-tavern", x: 320, y: 205, radius: 42, priority: 5, icon: "✦",
+      label: "Hada Lumina", sub: "Charlar y comprar objetos mágicos para el RPG.",
+      action: () => this.app.ui.openFairyShop(this),
+    };
+    this.fairyNpc = {
+      x: 320, y: 205, dir: "down", animT: 0, talkT: 4, bubble: "¡Bienvenidos a la taberna!",
+      waypoints: [
+        { x: 320, y: 205 },
+        { x: 205, y: 215 },
+        { x: 205, y: 300 },
+        { x: 345, y: 300 },
+        { x: 475, y: 300 },
+        { x: 475, y: 205 },
+      ],
+      wpIdx: 1,
+      quotes: [
+        "¡Hola aventurero! Traigo pociones y polvos mágicos para tus viajes RPG.",
+        "¿Van a echar una partida en las mesas? ¡Yo apuesto por el más valiente!",
+        "Si vas a la Mazmorra de las Ruinas, ¡lleva pociones en tu barra rápida!",
+        "Mis alas brillan más cuando alguien gana en los Dados del Mentiroso.",
+        "¡Psst! Vendo Bendiciones de Hada y Cristales para mejorar tu espada."
+      ]
+    };
+    this.objects.push({
+      x: 320, y: 205, sortY: 205,
+      draw: (ctx) => {
+        const f = this.fairyNpc;
+        const dt = 0.016;
+        f.animT += dt;
+        f.talkT -= dt;
+        if (f.talkT <= 0) {
+          f.talkT = 7 + Math.random() * 5;
+          f.bubble = f.quotes[Math.floor(Math.random() * f.quotes.length)];
+        }
+        const target = f.waypoints[f.wpIdx];
+        const dx = target.x - f.x;
+        const dy = target.y - f.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 4) {
+          f.wpIdx = (f.wpIdx + 1) % f.waypoints.length;
+        } else {
+          const sp = 22 * dt;
+          f.x += (dx / d) * sp;
+          f.y += (dy / d) * sp;
+          f.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+        }
+        if (this.fairyInteractable) {
+          this.fairyInteractable.x = f.x;
+          this.fairyInteractable.y = f.y;
+        }
+        const pdx = this.player.x - f.x;
+        const pdy = this.player.y - f.y;
+        if (Math.hypot(pdx, pdy) < 55) {
+          f.dir = Math.abs(pdx) > Math.abs(pdy) ? (pdx > 0 ? "right" : "left") : (pdy > 0 ? "down" : "up");
+        }
+        const img = this.assets.img("rpg/fairy-npc.png");
+        const rowMap = { down: 0, up: 1, left: 2, right: 3 };
+        const row = rowMap[f.dir] ?? 0;
+        const col = Math.floor(f.animT * 5) % 4;
+        const bob = Math.sin(f.animT * 4) * 2;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.24 + 0.08 * Math.sin(f.animT * 5);
+        ctx.fillStyle = "#8ce8ff";
+        ctx.beginPath(); ctx.ellipse(Math.round(f.x), Math.round(f.y + 2), 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        if (img) {
+          ctx.drawImage(img, col * 32, row * 32, 32, 32, Math.round(f.x - 14), Math.round(f.y - 28 + bob), 28, 28);
+        }
+        ctx.font = '6px "Jersey 10", sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(20, 14, 28, 0.85)";
+        ctx.fillRect(Math.round(f.x - 24), Math.round(f.y - 38 + bob), 48, 8);
+        ctx.fillStyle = "#9ef0ff";
+        ctx.fillText("Hada Lumina", Math.round(f.x), Math.round(f.y - 32 + bob));
+        if (f.talkT > 3.5 && f.bubble) {
+          const msg = f.bubble.length > 34 ? f.bubble.slice(0, 33) + "…" : f.bubble;
+          const bw = Math.max(44, Math.ceil(ctx.measureText(msg).width) + 8);
+          ctx.fillStyle = "rgba(243, 233, 198, 0.94)";
+          ctx.fillRect(Math.round(f.x - bw / 2), Math.round(f.y - 50 + bob), bw, 10);
+          ctx.strokeStyle = "#2b2033";
+          ctx.strokeRect(Math.round(f.x - bw / 2) + 0.5, Math.round(f.y - 50 + bob) + 0.5, bw - 1, 9);
+          ctx.fillStyle = "#2b2033";
+          ctx.fillText(msg, Math.round(f.x), Math.round(f.y - 43 + bob));
+        }
+        ctx.restore();
+      }
+    });
+  }
+
   destroy() {
     this.remotes.clear();
   }
