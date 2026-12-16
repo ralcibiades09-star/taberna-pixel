@@ -2892,3 +2892,49 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
 
 /* boss-bar offset */
 .boss-bar { top: 58px !important; z-index: 12; }
+
+/* mobile-rpg-clean-grid */
+.mg-shell.mg-expanded .board-center,
+.mg-shell.mg-expanded .mg-center {
+  width: min(98vw, 1180px) !important;
+  max-width: 98vw !important;
+  max-height: 90vh !important;
+}
+.rpg-boss-bar { top: 64px !important; z-index: 15; }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .rpg-boss-bar { top: 54px !important; width: min(340px, 56vw) !important; left: 50% !important; transform: translateX(-50%) !important; }
+  .rpg-hotbar {
+    left: 118px !important; right: auto !important; bottom: 8px !important;
+    transform: none !important; gap: 3px !important; padding: 3px !important;
+  }
+  .rpg-hotbar-slot { width: 34px !important; height: 34px !important; }
+  .rpg-actions {
+    position: fixed !important;
+    right: 8px !important; bottom: 8px !important;
+    width: auto !important; height: auto !important;
+    max-width: 240px !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(50px, 1fr)) !important;
+    gap: 5px !important;
+    z-index: 30;
+  }
+  .rpg-action {
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 46px !important;
+    min-width: 0 !important;
+    border-radius: 6px !important;
+    padding: 3px 2px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px !important;
+  }
+  .rpg-action .rpg-key { display: none !important; }
+  .rpg-action .rpg-act-icon { font-size: 16px !important; line-height: 1 !important; }
+  .rpg-action .rpg-act-label { display: block !important; font-size: 10px !important; line-height: 1 !important; white-space: nowrap; }
+  #rpg-attack { grid-column: span 2; background: linear-gradient(#6b3b2c, #3b2026) !important; border-color: #f2ce6b !important; }
+}

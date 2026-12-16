@@ -129,6 +129,11 @@ export class UI {
       sfxRetro.ui();
       this.openTalentTree(this.app.scene);
     });
+    document.getElementById("rpg-tree")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      sfxRetro.ui();
+      this.openTalentTree(this.app.scene);
+    });
     this.syncSound();
     });
 

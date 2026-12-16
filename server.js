@@ -2532,7 +2532,7 @@ function nextPixelDrawingRound(room, board) {
       // Advance to next round (or finish) after the guessing window closes
       setTimeout(() => {
         if (room.boards.get('pixelDrawing') !== board) return;
-        if (board.phase !== 'guessing') return;
+        if (board.phase !== 'guessing' && board.phase !== 'drawing') return;
         board.currentDrawerIdx++;
         nextPixelDrawingRound(room, board);
       }, BOARD.pixelDrawing.guessMs);

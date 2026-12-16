@@ -947,7 +947,7 @@ class BoardOverlay {
             <h2 class="mg-title" data-board-title>Mesa de juegos</h2>
             <p class="mg-room">Sala ${escapeHTML(this.app.net.roomCode || '—')} · apuestas opcionales</p>
           </div>
-          <button class="mg-close" type="button" data-close>Salir de la mesa</button>
+          <div style="display:flex;gap:8px;"><button class="mg-close" type="button" data-mg-fs style="background:#2b2033;border-color:#f2ce6b;color:#f2ce6b;">⛶ Pantalla Grande</button><button class="mg-close" type="button" data-close>Salir de la mesa</button></div>
         </header>
         <div class="mg-main">
           <div class="mg-center board-center" data-center></div>
@@ -959,6 +959,11 @@ class BoardOverlay {
     this.center = layer.querySelector('[data-center]');
     this.titleEl = layer.querySelector('[data-board-title]');
     layer.querySelector('[data-close]').addEventListener('click', () => this.manager.closeBoard(true));
+    layer.querySelector('[data-mg-fs]')?.addEventListener('click', () => {
+      layer.querySelector('.mg-shell')?.classList.toggle('mg-expanded');
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (!document.fullscreenElement && req) req.call(document.documentElement).catch(() => {});
+    });
   }
 
   resize() {
@@ -1042,6 +1047,7 @@ class BoardOverlay {
       <p class="mg-kicker">${escapeHTML(state.name)} · sala ${escapeHTML(this.app.net.roomCode || '—')} · ${state.players.length}/${state.max} asientos</p>
       <div class="mg-big" style="font-size:clamp(34px,6vw,58px)">Sala de mesa compartida</div>
       <p class="mg-sub">${this.lobbyHint(state)}</p>
+      <p style="background:rgba(20,14,28,0.85);border:1px solid #f2ce6b;padding:6px 10px;color:#f3e9c6;font-size:13px;margin:6px 0;">📜 <b>Cómo jugar:</b> ${this.lobbyHint(state)}</p>
       <div class="board-players">${rows}</div>
       <div class="mg-actions">
         <button class="btn ${me?.ready ? 'btn-secondary' : 'btn-primary'}" type="button" data-ready>${me?.ready ? 'Cancelar listo' : 'Estoy Listo'}</button>
@@ -1369,7 +1375,8 @@ class BoardOverlay {
   renderPixelDrawing(state, me) {
     const finished = state.phase === 'finished';
     const isDrawer = state.currentDrawerId === this.app.net.youId;
-    const isGuessing = state.phase === 'guessing';
+    const isGuessing = state.phase === 'guessing' || state.phase === 'drawing';
+    const secretWord = state.word || state.secret?.word || 'Castillo';
     const canvasSize = Math.min(this.cw * 0.8, 400);
 
     if (finished) {
@@ -1395,7 +1402,7 @@ class BoardOverlay {
 
     this.center.innerHTML = `
       <div class="pd-head">
-        <div class="pd-word">Ronda ${state.round || 1} · Palabra: ${isDrawer ? escapeHTML(state.word || '—') : isGuessing ? '¿Qué es?' : 'Dibuja…'}</div>
+        <div class="pd-word" style="font-size:18px;color:#f2ce6b;">Ronda ${state.round || 1} · ${isDrawer ? `✏️ DIBUJA: ${escapeHTML(secretWord.toUpperCase())}` : `🔍 ADIVINA (${secretWord.length} letras)`}</div>
         <div class="pd-turn"><span>Dibujante:</span><b>${escapeHTML(state.players.find((p) => p.id === state.currentDrawerId)?.name || '…')}</b></div>
         <div class="pd-timer"><i data-pd-clock>${Math.max(0, Math.ceil((state.phaseEndsAt - Date.now()) / 1000))} s</i></div>
       </div>
