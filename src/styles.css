@@ -2311,7 +2311,7 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
 /* ------------------------------------------------------------------ *
  * Modo aventura RPG
  * ------------------------------------------------------------------ */
-.rpg-hud { position: fixed; inset: 0; pointer-events: none; z-index: 28; }
+.rpg-hud { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
 .rpg-hud.hidden { display: none; }
 #game.rpg-mode .action-dock { display: none; }
 #game.rpg-mode .key-hint { display: none; }
@@ -2940,5 +2940,6 @@ kbd { border: 1px solid #6b4318; background: #1a0d07; color: #f7e6ba; box-shadow
 }
 
 /* rpg-touch-priority */
-.rpg-actions, .rpg-hotbar, .rpg-minimap-wrap { pointer-events: auto !important; z-index: 60 !important; touch-action: manipulation !important; }
-.rpg-action { pointer-events: auto !important; touch-action: manipulation !important; cursor: pointer !important; }
+.rpg-hud { z-index: 60 !important; }
+.rpg-actions, .rpg-hotbar, .rpg-minimap-wrap { pointer-events: auto !important; z-index: 61 !important; touch-action: manipulation !important; }
+.rpg-action { pointer-events: auto !important; touch-action: manipulation !important; cursor: pointer !important; z-index: 62 !important; }

@@ -124,43 +124,37 @@ export class UI {
       const muted = Save.toggleMute();
       this.app.setMuted(muted);
       sfxRetro.syncMute();
-      document.getElementById("rpg-tree-btn")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      sfxRetro.ui();
-      this.openTalentTree(this.app.scene);
-    });
-    bindRpgBtn("rpg-tree", (sc) => this.openTalentTree(sc));
-    document.getElementById("rpg-tree")?.addEventListener("__noop", (e) => {
-      e.stopPropagation();
-      sfxRetro.ui();
-      this.openTalentTree(this.app.scene);
+      this.syncSound();
     });
 
-    // Enlace táctil instantáneo (0ms) para todos los botones del RPG en móvil y PC
+    // Enlace táctil instantáneo para todos los botones del RPG (móvil y PC).
+    // Se enlazan al construir la UI (no dependen del botón de sonido) y usan
+    // pointerdown para responder al primer toque sin doble disparo por el
+    // click retardado del navegador. stopPropagation evita que el joystick o
+    // el canvas reciban el evento.
     const bindRpgBtn = (id, fn) => {
       const btn = document.getElementById(id);
       if (!btn || btn.dataset.rpgWired) return;
       btn.dataset.rpgWired = "1";
+      let last = 0;
       const run = (e) => {
-        e.preventDefault();
         e.stopPropagation();
+        const now = performance.now();
+        if (now - last < 150) return;
+        last = now;
         const sc = this.app?.scene;
         if (!sc || sc.key !== "adventure") return;
         fn(sc);
       };
-      btn.addEventListener("touchstart", run, { passive: false });
-      btn.addEventListener("pointerdown", run);
-      btn.addEventListener("click", run);
+      btn.addEventListener("pointerdown", run, { passive: false });
     };
+    bindRpgBtn("rpg-tree", (sc) => this.openTalentTree(sc));
     bindRpgBtn("rpg-attack", (sc) => sc.attack?.());
     bindRpgBtn("rpg-dash", (sc) => sc.dash?.());
     bindRpgBtn("rpg-skill", (sc) => sc.useSkill?.());
     bindRpgBtn("rpg-heal", (sc) => sc.quickHeal?.());
     bindRpgBtn("rpg-equip", (sc) => this.openEquipment(sc));
     bindRpgBtn("rpg-map", (sc) => this.openWorldMap(sc));
-
-    this.syncSound();
-    });
 
     // Enlace directo garantizado para Zoom y Pantalla Completa
     const zIn = document.getElementById("zoom-in-btn");
