@@ -129,7 +129,8 @@ export class UI {
       sfxRetro.ui();
       this.openTalentTree(this.app.scene);
     });
-    document.getElementById("rpg-tree")?.addEventListener("click", (e) => {
+    bindRpgBtn("rpg-tree", (sc) => this.openTalentTree(sc));
+    document.getElementById("rpg-tree")?.addEventListener("__noop", (e) => {
       e.stopPropagation();
       sfxRetro.ui();
       this.openTalentTree(this.app.scene);
@@ -147,6 +148,7 @@ export class UI {
         if (!sc || sc.key !== "adventure") return;
         fn(sc);
       };
+      btn.addEventListener("touchstart", run, { passive: false });
       btn.addEventListener("pointerdown", run);
       btn.addEventListener("click", run);
     };

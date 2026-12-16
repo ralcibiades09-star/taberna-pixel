@@ -1795,6 +1795,7 @@ function restartBoard(room, playerId, game = null) {
   // Reiniciar la mesa manteniendo a los mismos jugadores sentados
   clearBoardTimers(board);
   board.id = uid();
+  board.id = uid();
   board.phase = 'lobby';
   board.finishedAt = null;
   board.reason = null;
@@ -3264,6 +3265,7 @@ io.on('connection', (socket) => {
     const race = room.race;
     if (race.state !== 'finished') return;
     // Reiniciar carrera manteniendo a los mismos jugadores
+    race.id = uid();
     race.state = 'lobby';
     race.winner = null;
     race.startAt = 0;
@@ -3305,6 +3307,7 @@ io.on('connection', (socket) => {
     const duel = room.duel;
     if (!duel.finished) return;
     // Reiniciar duelo manteniendo a los mismos jugadores
+    duel.id = uid();
     duel.phase = 'lobby';
     duel.finished = false;
     duel.winner = null;

@@ -88,25 +88,22 @@ export class TavernScene extends BaseScene {
     this.solids.push({ x: 202, y: 88, w: 56, h: 20 });
     this.firePos = { x: 230, y: 82 };
 
-    // ================== MESAS DE JUEGO MULTIJUGADOR ==================
-    // Distribución amplia, espaciosa y simétrica en centro y este
-    // Fila 1 (Norte-Centro/Este):
-    this.addTable(215, 156, false, "CARA O CRUZ");
-    this.addTable(360, 156, false, "DADOS MENTIROSO");    // Mesa Dados del Mentiroso
-    this.addTable(500, 156, false, "DIBUJA Y ADIVINA");    // Mesa Dibuja y Adivina
-    // Fila 2 (Centro):
-    this.addTable(280, 250, true, "DUELO / CONECTA 4");     // Mesa de cartas / Duelo / C4 (x=280, y=250: test de colisión E2E)
-    this.addTable(420, 248, false, "EL IMPOSTOR");    // Mesa regular / Impostor
-    this.addTable(550, 248, false, "PIEDRA PAPEL TIJERA");    // Mesa Piedra, Papel o Tijera
-    // Fila 3 (Sur):
-    this.addTable(220, 326, false);    // Mesa regular descanso
-    this.addTable(420, 326, false);    // Mesa regular descanso
-    this.addTable(215, 315, false, "MAYOR O MENOR");
-    this.addTable(550, 326, false, "BLACKJACK");    // Mesa Blackjack
+    // ================== MESAS DE JUEGO MULTIJUGADOR (2 FILAS ORDENADAS) ==================
+    // Fila Norte (4 mesas bien espaciadas)
+    this.addTable(235, 165, false, "CARA O CRUZ");
+    this.addTable(345, 165, false, "DADOS MENTIROSO");
+    this.addTable(455, 165, false, "DIBUJA Y ADIVINA");
+    this.addTable(565, 165, false, "MAYOR O MENOR");
 
-    // Cartel de la carrera de mascotas (cerca de la pared este)
-    this.objects.push({ sprite: 'props/race-board.png', x: 230, y: 160, sortY: 160, shadowW: 24 });
-    this.solids.push({ x: 220, y: 154, w: 20, h: 8 });
+    // Fila Sur (4 mesas bien espaciadas con pasillo central amplio)
+    this.addTable(235, 290, true, "DUELO / CONECTA 4");
+    this.addTable(345, 290, false, "EL IMPOSTOR");
+    this.addTable(455, 290, false, "PIEDRA PAPEL TIJERA");
+    this.addTable(565, 290, false, "BLACKJACK");
+
+    // Cartel de carrera de mascotas en muro este despejado
+    this.objects.push({ sprite: 'props/race-board.png', x: 595, y: 108, sortY: 108, shadowW: 24 });
+    this.solids.push({ x: 585, y: 102, w: 20, h: 8 });
 
     // Barriles de roble cálido y cajas de víveres medievales
     const barrelsAndCrates = [
@@ -341,22 +338,22 @@ export class TavernScene extends BaseScene {
         action: () => this.hitPinataLocal(),
       },
       {
-        id: 'coin-flip', x: 215, y: 150, radius: 36, priority: 3, icon: '🪙',
+        id: 'coin-flip', x: 235, y: 165, radius: 36, priority: 3, icon: '🪙',
         label: 'Cara o Cruz', sub: 'Lanza la moneda real y duplica tus monedas.',
         action: () => this.app.ui.openCoinFlipGame(),
       },
       {
-        id: 'high-low', x: 215, y: 310, radius: 36, priority: 3, icon: '🎲',
+        id: 'high-low', x: 565, y: 165, radius: 36, priority: 3, icon: '🎲',
         label: 'Mayor o Menor', sub: 'Adivina si los dados suman Mayor, Menor o Siete (x4).',
         action: () => this.app.ui.openHighLowGame(),
       },
       {
-        id: 'liars-dice', x: 360, y: 150, radius: 36, priority: 3, icon: '⚄',
+        id: 'liars-dice', x: 345, y: 165, radius: 36, priority: 3, icon: '⚄',
         label: 'Dados del Mentiroso', sub: '2 a 6 jugadores · farolea y descubre al mentiroso.',
         action: () => this.app.ui.openBoardLobby(this, 'liarsDice'),
       },
       {
-        id: 'pixel-drawing', x: 500, y: 150, radius: 36, priority: 3, icon: '✎',
+        id: 'pixel-drawing', x: 455, y: 165, radius: 36, priority: 3, icon: '✎',
         label: 'Dibuja y Adivina', sub: '2 a 8 jugadores · dibuja en píxeles y adivina la palabra.',
         action: () => this.app.ui.openBoardLobby(this, 'pixelDrawing'),
       },

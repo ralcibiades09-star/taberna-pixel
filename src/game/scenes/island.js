@@ -98,12 +98,12 @@ export class HomeScene extends BaseScene {
       this.mobileZoom = 1.5;
       this.app.ui.setZone({ kicker: 'Zona 1', name: 'Mi Mundito', sub: `Isla de ${this.app.profileName()}` });
     } else {
-      this.w = 800;
-      this.h = 560;
+      this.w = 640;
+      this.h = 440;
       this.waterFrames = null;
       this.buildCabin();
-      this.player.x = spawn?.x ?? 480;
-      this.player.y = spawn?.y ?? 520;
+      this.player.x = spawn?.x ?? 320;
+      this.player.y = spawn?.y ?? 400;
       this.player.dir = 'up';
       this.zoomDesktop = 1.75;
       this.mobileZoom = 1.75;
@@ -350,7 +350,7 @@ export class HomeScene extends BaseScene {
       deco(`objects/biome/${rnd() > 0.5 ? 'lilypad' : 'lilypad-small'}.png`, x, y, 1, 0.95);
     }
     // tablones flotantes del muelle
-    this.mapDecor.push({ sprite: 'objects/bridge.png', x: 368, y: 520, scale: 1, sortY: 518 });
+    this.mapDecor.push({ sprite: 'objects/bridge.png', x: 368, y: 400, scale: 1, sortY: 518 });
     // caminito de piedras hacia la tienda
     for (let i = 0; i < 4; i++) deco('objects/biome/pebble.png', 252 + i * 30, 258 + (i % 2) * 8, 1, 0.9);
 
@@ -439,9 +439,9 @@ export class HomeScene extends BaseScene {
     this.objects.push({ sprite: 'props/new/lantern-stand.png', x: 810, y: 580, sortY: 580, shadowW: 8 });
     this.objects.push({ sprite: 'props/new/lantern-stand.png', x: 990, y: 580, sortY: 580, shadowW: 8 });
     this.glowSpots.push({ x: 810, y: 566, r: 22, alpha: 0.16 }, { x: 990, y: 566, r: 22, alpha: 0.16 });
-    this.adventurePortal = { x: 900, y: 520 };
+    this.adventurePortal = { x: 900, y: 400 };
     this.objects.push({
-      x: 900, y: 520, sortY: 520,
+      x: 900, y: 400, sortY: 520,
       draw: (ctx) => this.drawAdventurePortal(ctx, 900, 520),
     });
 
@@ -643,7 +643,7 @@ export class HomeScene extends BaseScene {
         action: () => this.app.ui.openTavernDialog(),
       },
       {
-        id: 'adventure-portal', x: 900, y: 520, radius: 42, priority: 18, icon: '⚔',
+        id: 'adventure-portal', x: 900, y: 400, radius: 42, priority: 18, icon: '⚔',
         label: 'Partir a la aventura', sub: '5 zonas, 5 jefes, cofres y equipo legendario.',
         action: () => this.app.ui.openAdventureDialog(),
       },
@@ -985,13 +985,13 @@ export class HomeScene extends BaseScene {
   /* ------------------------------------------------------------------ */
   buildCabin() {
     // Reducir tamaño interior: 800x560 (era 960x640)
-    this.w = 800;
-    this.h = 560;
-    const tw = 50, th = 35;
+    this.w = 640;
+      this.h = 440;
+    const tw = 40, th = 28;
     this.walkable = new Uint8Array(tw * th);
     for (let ty = 0; ty < th; ty++) {
       for (let tx = 0; tx < tw; tx++) {
-        if (tx === 0 || tx === tw - 1 || ty < 3 || ty > 32) continue;
+        if (tx === 0 || tx === tw - 1 || ty < 3 || ty > 25) continue;
         this.walkable[ty * tw + tx] = 1;
       }
     }
@@ -1001,13 +1001,13 @@ export class HomeScene extends BaseScene {
     drawBeams(g, this.w, 46);
     // pared inferior y zócalos
     g.fillStyle = '#2b1d26';
-    g.fillRect(0, 528, this.w, 32);
+    g.fillRect(0, 408, this.w, 32);
     g.fillStyle = '#3a2832';
-    g.fillRect(0, 528, this.w, 8);
+    g.fillRect(0, 408, this.w, 8);
     g.fillStyle = '#5c3b31';
-    g.fillRect(0, 530, this.w, 2);
+    g.fillRect(0, 410, this.w, 2);
     g.fillStyle = '#4a2d22';
-    for (let x = 0; x < this.w; x += 40) g.fillRect(x, 538, 2, 22);
+    for (let x = 0; x < this.w; x += 40) g.fillRect(x, 418, 2, 22);
     
     // Alfombra central unificada
     this.mapDecor.push({ sprite: 'props/new/rug-purple.png', x: 400, y: 260, sortY: -9999, scale: 2.5 });
@@ -1037,22 +1037,18 @@ export class HomeScene extends BaseScene {
 
     // === ZONA ESTE: Sala de Trofeos y Forja ===
     this.trophySpots = [
-      { x: 540, y: 115, boss: "golem" },
-      { x: 590, y: 115, boss: "nightborne" },
-      { x: 640, y: 115, boss: "necromancer" },
-      { x: 690, y: 115, boss: "frost" },
-      { x: 740, y: 115, boss: "bringer" },
+      { x: 410, y: 115, boss: "golem" }, { x: 450, y: 115, boss: "nightborne" }, { x: 490, y: 115, boss: "necromancer" }, { x: 530, y: 115, boss: "frost" }, { x: 570, y: 115, boss: "bringer" },
     ];
     this.objects.push({
       x: 640, y: 65, sortY: 65,
       draw: (ctx) => {
         ctx.save();
-        ctx.fillStyle = "#2b1d26"; ctx.fillRect(520, 34, 240, 32);
-        ctx.fillStyle = "#6b422b"; ctx.fillRect(523, 37, 234, 26);
+        ctx.fillStyle = "#2b1d26"; ctx.fillRect(390, 34, 200, 32);
+        ctx.fillStyle = "#6b422b"; ctx.fillRect(393, 37, 194, 26);
         ctx.fillStyle = "#f2ce6b";
         ctx.font = '12px "Jersey 10", sans-serif';
         ctx.textAlign = "center";
-        ctx.fillText("SALA DE TROFEOS", 640, 54);
+        ctx.fillText("SALA DE TROFEOS", 490, 54);
         ctx.restore();
       },
     });
@@ -1064,11 +1060,11 @@ export class HomeScene extends BaseScene {
     this.cabinForge = { x: 650, y: 380 };
     this.objects.push({
       x: 650, y: 380, sortY: 380,
-      draw: (ctx) => this.drawForge(ctx, 650, 380),
+      draw: (ctx) => this.drawForge(ctx, 510, 310),
     });
-    this.solids.push({ x: 608, y: 358, w: 86, h: 24 });
-    add("props/new/bookshelf-tall.png", 748, 250, { shadowW: 18, fw: 20, fh: 9 });
-    add("objects/furniture/furn-plant-leaf.png", 748, 430, { solid: false, scale: 2 });
+    this.solids.push({ x: 468, y: 288, w: 86, h: 24 });
+    add("props/new/bookshelf-tall.png", 592, 200, { shadowW: 18, fw: 20, fh: 9 });
+    add("objects/furniture/furn-plant-leaf.png", 592, 360, { solid: false, scale: 2 });
 
     // Puerta de salida - centro abajo
     this.objects.push({
@@ -1134,12 +1130,12 @@ export class HomeScene extends BaseScene {
         action: () => this.app.ui.toast('Tus cofres guardan los recuerdos de cada aventura.', 'info'),
       },
       {
-        id: 'forge', x: 650, y: 390, radius: 56, priority: 16, icon: '⚒',
+        id: 'forge', x: 510, y: 320, radius: 56, priority: 16, icon: '⚒',
         label: 'Usar la forja y el yunque', sub: 'Refuerza tu arma y tu armadura de +1 a +5.',
         action: () => this.app.ui.openForge(this),
       },
       {
-        id: 'trophies', x: 640, y: 125, radius: 110, priority: 15, icon: '★',
+        id: 'trophies', x: 490, y: 125, radius: 110, priority: 15, icon: '★',
         label: 'Visitar la Sala de Trofeos', sub: 'Estatuas de los jefes que has derrotado.',
         action: () => this.app.ui.openTrophyRoom(this),
       },
@@ -1255,7 +1251,7 @@ export class HomeScene extends BaseScene {
     if (this.transitionLock > Date.now()) return;
     this.transitionLock = Date.now() + 900;
     this.app.ui.fadeTo(() => {
-      this.enterArea('cabin', { x: 480, y: 520 });
+      this.enterArea('cabin', { x: 480, y: 400 });
       this.area = 'cabin';
     });
   }
