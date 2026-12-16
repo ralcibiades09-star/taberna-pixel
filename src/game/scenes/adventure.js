@@ -2012,7 +2012,7 @@ export class AdventureScene extends BaseScene {
       const k = Math.min(1, dt * 10);
       const nx = lerp(r.x, r.tx, k);
       const ny = lerp(r.y, r.ty, k);
-      r.moving = Math.hypot(nx - r.x, ny - r.y) > 0.25 || r.moving;
+      r.moving = Math.hypot(nx - r.x, ny - r.y) > 0.25;
       r.x = nx; r.y = ny;
       r.animT += dt;
       const side = r.dir === 'left' ? 18 : r.dir === 'right' ? -18 : (r.petX < r.x ? -16 : 16);
@@ -2835,5 +2835,13 @@ export class AdventureScene extends BaseScene {
     if (this._keyHandler) window.removeEventListener('keydown', this._keyHandler);
     this.app.ui.showRpgHud?.(false);
     this.app.ui.closeWorldMap?.();
+    this.remotes?.clear?.();
+    this.enemies?.clear?.();
+    this.bosses?.clear?.();
+    this.projectiles = [];
+    this.chests = [];
+    this.fx = [];
+    this.bossBar = null;
+    this.aimTargetId = null;
   }
 }

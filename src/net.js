@@ -245,20 +245,23 @@ export class Net {
     this.pendingRoom = null;
     this.room = null;
     this.spawn = null;
+    this.youId = null;
+    this.roomCode = null;
+    this.hasMoved = false;
   }
 
   sendMove(x, y, dir, moving) {
-    if (!this.joined) return;
+    if (!this.joined || !this.socket?.connected) return;
     this.socket.emit('room:move', { x, y, dir, moving });
   }
 
   sendChat(text) {
-    if (!this.joined) return;
+    if (!this.joined || !this.socket?.connected) return;
     this.socket.emit('room:chat', { text });
   }
 
   sendEmote(emote) {
-    if (!this.joined) return;
+    if (!this.joined || !this.socket?.connected) return;
     this.socket.emit('room:emote', { emote });
   }
 

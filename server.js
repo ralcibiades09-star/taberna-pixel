@@ -157,7 +157,7 @@ function upsertProfile(raw, socket = null) {
     profiles.set(id, p);
   }
   p.name = sanitizeText(input.name, 18) || p.name;
-  p.bio = sanitizeText(input.bio, 90);
+  p.bio = sanitizeText(input.bio, 90) || p.bio;
   p.title = sanitizeText(input.title, 28) || p.title;
   p.char = sanitizeText(input.char, 24) || p.char;
   p.pet = sanitizeText(input.pet, 24) || p.pet;
@@ -828,6 +828,7 @@ function clearRoomTimers(room) {
   clearTimeout(room.pinataTimer);
   clearTimeout(room.raceQueueTimer);
   clearTimeout(room.duelQueueTimer);
+  if (room.race) clearTimeout(room.race.autoStartTimer);
   if (room.pinata?.timer) clearTimeout(room.pinata.timer);
 }
 
@@ -1795,7 +1796,6 @@ function restartBoard(room, playerId, game = null) {
   // Reiniciar la mesa manteniendo a los mismos jugadores sentados
   clearBoardTimers(board);
   board.id = uid();
-  board.id = uid();
   board.phase = 'lobby';
   board.finishedAt = null;
   board.reason = null;
@@ -2399,7 +2399,7 @@ function liarsDiceCall(room, playerId) {
     if (p.alive) p.dice = Array.from({ length: 5 - p.lostDice }, () => Math.floor(Math.random() * 6) + 1);
   }
   broadcastBoard(room, board);
-  setTimeout(() => {
+  addBoardTimer(board, () => {
     if (room.boards.get('liarsDice') === board && board.phase === 'playing') {
       startLiarsDiceTurn(room, board);
     }
@@ -2443,10 +2443,10 @@ function schedulePixelDrawingBots(room, board) {
   
   if (board.phase === 'drawing' && drawer?.bot) {
     // Bot draws simple strokes
-    setTimeout(() => {
+    addBoardTimer(board, () => {
       if (room.boards.get('pixelDrawing') !== board || board.phase !== 'drawing') return;
       if (board.currentDrawerId !== drawerId) return;
-      
+
       // Generate simple drawing strokes
       const canvasSize = 400;
       const strokes = 3 + Math.floor(Math.random() * 3);
@@ -2468,7 +2468,7 @@ function schedulePixelDrawingBots(room, board) {
       }
     }, 1000 + Math.random() * 2000);
   }
-  
+
   if (board.phase === 'guessing') {
     // Bots guess randomly
     const alive = board.playOrder.filter((id) => board.players.get(id));
@@ -2476,10 +2476,10 @@ function schedulePixelDrawingBots(room, board) {
       if (id === board.currentDrawerId) continue;
       const player = board.players.get(id);
       if (player?.bot && !board.guesses.has(id)) {
-        setTimeout(() => {
+        addBoardTimer(board, () => {
           if (room.boards.get('pixelDrawing') !== board || board.phase !== 'guessing') return;
           if (board.guesses.has(id)) return;
-          
+
           // Bot guesses: 30% chance to guess correctly, otherwise random word
           const words = ['gato', 'perro', 'casa', 'árbol', 'sol', 'luna', 'estrella', 'nube', 'coche', 'barco'];
           const guess = Math.random() < 0.3 ? board.word : words[Math.floor(Math.random() * words.length)];
@@ -2523,7 +2523,7 @@ function nextPixelDrawingRound(room, board) {
   broadcastBoard(room, board);
   // Schedule bot actions for this round
   schedulePixelDrawingBots(room, board);
-  setTimeout(() => {
+  addBoardTimer(board, () => {
     if (room.boards.get('pixelDrawing') === board && board.phase === 'drawing') {
       board.phase = 'guessing';
       board.roundEndsAt = now() + BOARD.pixelDrawing.guessMs;
@@ -2531,7 +2531,7 @@ function nextPixelDrawingRound(room, board) {
       // Schedule bot guesses
       schedulePixelDrawingBots(room, board);
       // Advance to next round (or finish) after the guessing window closes
-      setTimeout(() => {
+      addBoardTimer(board, () => {
         if (room.boards.get('pixelDrawing') !== board) return;
         if (board.phase !== 'guessing' && board.phase !== 'drawing') return;
         board.currentDrawerIdx++;
@@ -2641,12 +2641,13 @@ function runBarrelRainLoop(room, board) {
     return;
   }
   broadcastBoard(room, board);
-  setTimeout(() => runBarrelRainLoop(room, board), 100);
+  board._loopTimer = setTimeout(() => runBarrelRainLoop(room, board), 100);
+  board.timers.push(board._loopTimer);
 }
 
 function scheduleBarrelRainBots(room, board) {
   if (board.phase !== 'playing') return;
-  
+
   // Bots move randomly to avoid barrels
   for (const id of board.survivors) {
     const player = board.players.get(id);
@@ -2655,16 +2656,16 @@ function scheduleBarrelRainBots(room, board) {
       const move = () => {
         if (room.boards.get('barrelRain') !== board || board.phase !== 'playing') return;
         if (!board.survivors.has(id)) return;
-        
+
         // Random movement
         const canvasWidth = 640;
         const canvasHeight = 384;
         const x = Math.random() * canvasWidth;
         const y = Math.random() * canvasHeight;
         barrelRainMove(room, id, x, y);
-        
+
         // Schedule next move
-        setTimeout(move, 500 + Math.random() * 1000);
+        addBoardTimer(board, move, 500 + Math.random() * 1000);
       };
       move();
     }

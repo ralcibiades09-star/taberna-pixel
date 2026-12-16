@@ -1,5 +1,6 @@
 import { Save } from '../core/save.js';
 import { sfx } from '../core/audio.js';
+import { sfxRetro } from '../core/sound.js';
 import { escapeHTML, cssUrl, clamp, lerp } from '../core/utils.js';
 import { drawCharacter, drawPet, drawSprite, animFrame } from '../game/sprites.js';
 import { stepped } from '../core/pixelgrad.js';
@@ -23,6 +24,17 @@ export class Minigames {
     this.dismissedRaces = new Set();
     this.dismissedDuels = new Set();
     this.dismissedBoards = new Set();
+  }
+
+  /** Limpia los Sets de IDs para evitar memory leaks en sesiones largas. */
+  pruneOldIds() {
+    for (const set of [this.rewardedRaces, this.rewardedDuels, this.rewardedBoards, this.dismissedRaces, this.dismissedDuels, this.dismissedBoards]) {
+      if (set.size > 200) {
+        const arr = [...set];
+        set.clear();
+        for (const id of arr.slice(-100)) set.add(id);
+      }
+    }
   }
 
   get isOpen() {
@@ -600,6 +612,7 @@ class RaceOverlay {
     this.app.overlayOpen = false;
     this.app.ui.setMinigameOpen(false);
     if (this.app.scene) this.app.scene.paused = false;
+    this.manager?.pruneOldIds?.();
   }
 }
 
@@ -895,6 +908,7 @@ class DuelOverlay {
     this.app.overlayOpen = false;
     this.app.ui.setMinigameOpen(false);
     if (this.app.scene) this.app.scene.paused = false;
+    this.manager?.pruneOldIds?.();
   }
 }
 
@@ -924,10 +938,16 @@ class BoardOverlay {
     this.motes = Array.from({ length: 22 }, (_, i) => ({
       x: (i * 83) % 640, y: (i * 47) % 360, p: i * 0.7, s: 1 + (i % 2),
     }));
+    this._keyHandler = (e) => {
+      if (!this.open) return;
+      if (e.key === 'Escape') { e.preventDefault(); this.manager.closeBoard(true); }
+    };
+    window.addEventListener('keydown', this._keyHandler);
     this.build();
     this.resize();
     this.onResize = () => this.resize();
     window.addEventListener('resize', this.onResize);
+    this._canvasListeners = [];
     this.loop(performance.now());
   }
 
@@ -1011,6 +1031,7 @@ class BoardOverlay {
   renderCenter() {
     const state = this.state;
     if (!state) return;
+    this._clearCanvasListeners();
     const myId = this.app.net.youId;
     const me = state.players?.find((p) => p.id === myId);
     const isHost = state.hostId === myId;
@@ -1499,13 +1520,13 @@ class BoardOverlay {
           this.app.net.pixelDrawingStroke(currentStroke.points, currentStroke.color, currentStroke.size);
         }
       };
-      canvas.addEventListener('mousedown', startStroke);
-      canvas.addEventListener('mousemove', moveStroke);
-      canvas.addEventListener('mouseup', endStroke);
-      canvas.addEventListener('mouseleave', endStroke);
-      canvas.addEventListener('touchstart', startStroke, { passive: false });
-      canvas.addEventListener('touchmove', moveStroke, { passive: false });
-      canvas.addEventListener('touchend', endStroke);
+      this._addCanvasListener(canvas, 'mousedown', startStroke);
+      this._addCanvasListener(canvas, 'mousemove', moveStroke);
+      this._addCanvasListener(canvas, 'mouseup', endStroke);
+      this._addCanvasListener(canvas, 'mouseleave', endStroke);
+      this._addCanvasListener(canvas, 'touchstart', startStroke, { passive: false });
+      this._addCanvasListener(canvas, 'touchmove', moveStroke, { passive: false });
+      this._addCanvasListener(canvas, 'touchend', endStroke);
 
       this.center.querySelectorAll('.pd-color').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1609,8 +1630,8 @@ class BoardOverlay {
       const y = clientY - rect.top;
       sendPos(x, y);
     };
-    canvas.addEventListener('mousemove', onMove);
-    canvas.addEventListener('touchmove', onMove, { passive: true });
+    this._addCanvasListener(canvas, 'mousemove', onMove);
+    this._addCanvasListener(canvas, 'touchmove', onMove, { passive: true });
 
     // Animation loop for barrels
     const animate = () => {
@@ -1791,13 +1812,28 @@ class BoardOverlay {
     ctx.fillRect(0, 0, w, h);
   }
 
+  _addCanvasListener(canvas, type, fn, opts) {
+    canvas.addEventListener(type, fn, opts);
+    this._canvasListeners.push({ canvas, type, fn, opts });
+  }
+
+  _clearCanvasListeners() {
+    for (const { canvas, type, fn, opts } of this._canvasListeners) {
+      canvas.removeEventListener(type, fn, opts);
+    }
+    this._canvasListeners = [];
+  }
+
   destroy() {
     this.open = false;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = null;
+    this._clearCanvasListeners();
+    window.removeEventListener('keydown', this._keyHandler);
     window.removeEventListener('resize', this.onResize);
     this.app.overlayOpen = false;
     this.app.ui.setMinigameOpen(false);
     if (this.app.scene) this.app.scene.paused = false;
+    this.manager?.pruneOldIds?.();
   }
 }
