@@ -55,7 +55,7 @@ export const DUEL = {
 
 export const BOARD = {
   connect4: { min: 2, max: 2, turnMs: 20000, base: 30, name: 'Conecta 4 Rápido' },
-  rps: { min: 2, max: 2, roundMs: 15000, base: 25, name: 'Piedra, Papel, Tijera o Hechizo' },
+  rps: { min: 2, max: 2, roundMs: 15000, base: 25, name: 'Piedra, Papel o Tijera' },
   blackjack: { min: 1, max: 6, base: 25, name: 'Blackjack del Tabernero' },
   impostor: { min: 3, max: 12, clueMs: 30000, voteMs: 25000, base: 30, name: 'El Impostor de la Taberna' },
   liarsDice: { min: 2, max: 6, roundMs: 30000, base: 35, name: 'Dados del Mentiroso' },

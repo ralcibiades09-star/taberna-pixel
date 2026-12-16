@@ -1934,7 +1934,7 @@ function checkC4Win(cells, row, col, seat) {
 }
 
 /* ---- Piedra, papel, tijera o hechizo ----------------------------- */
-const RPS_BEATS = { rock: ['scissors'], scissors: ['paper'], paper: ['rock', 'spell'], spell: ['rock', 'scissors'] };
+const RPS_BEATS = { rock: ['scissors'], scissors: ['paper'], paper: ['rock'] };
 
 function rpsWinner(a, b) {
   if (a === b) return 0;
@@ -1963,7 +1963,7 @@ function scheduleRpsRound(room, board) {
   board.phaseTimer = setTimeout(() => {
     if (room.boards.get('rps') !== board || board.phase !== 'choosing') return;
     for (const id of board.players.keys()) {
-      if (!board.choices.has(id)) board.choices.set(id, ['rock', 'paper', 'scissors', 'spell'][Math.floor(Math.random() * 4)]);
+      if (!board.choices.has(id)) board.choices.set(id, ['rock', 'paper', 'scissors'][Math.floor(Math.random() * 4)]);
     }
     resolveRps(room, board);
   }, BOARD.rps.roundMs);
@@ -1973,12 +1973,12 @@ function rpsChoose(room, playerId, choice) {
   const board = boardOf(room, 'rps');
   console.log('[rpsChoose] playerId:', playerId, 'choice:', choice, 'phase:', board?.phase, 'choices size:', board?.choices?.size, 'players size:', board?.players?.size);
   if (!board || board.game !== 'rps' || board.phase !== 'choosing') return { error: 'La ronda no está abierta.' };
-  if (!['rock', 'paper', 'scissors', 'spell'].includes(choice)) return { error: 'Carta inválida.' };
+  if (!['rock', 'paper', 'scissors'].includes(choice)) return { error: 'Carta inválida.' };
   if (!board.players.has(playerId)) return { error: 'No estás en la mesa.' };
   board.choices.set(playerId, choice);
   // Los bots eligen en cuanto el humano mueve ficha.
   for (const p of board.players.values()) {
-    if (p.bot && !board.choices.has(p.id)) board.choices.set(p.id, pickOne(['rock', 'paper', 'scissors', 'spell']));
+    if (p.bot && !board.choices.has(p.id)) board.choices.set(p.id, pickOne(['rock', 'paper', 'scissors']));
   }
   if (board.choices.size >= board.players.size) resolveRps(room, board);
   else broadcastBoard(room, board);

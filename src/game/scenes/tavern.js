@@ -91,6 +91,7 @@ export class TavernScene extends BaseScene {
     // ================== MESAS DE JUEGO MULTIJUGADOR ==================
     // Distribución amplia, espaciosa y simétrica en centro y este
     // Fila 1 (Norte-Centro/Este):
+    this.addTable(215, 156, false, "CARA O CRUZ");
     this.addTable(360, 156, false, "DADOS MENTIROSO");    // Mesa Dados del Mentiroso
     this.addTable(500, 156, false, "DIBUJA Y ADIVINA");    // Mesa Dibuja y Adivina
     // Fila 2 (Centro):
@@ -100,6 +101,7 @@ export class TavernScene extends BaseScene {
     // Fila 3 (Sur):
     this.addTable(220, 326, false);    // Mesa regular descanso
     this.addTable(420, 326, false);    // Mesa regular descanso
+    this.addTable(215, 315, false, "MAYOR O MENOR");
     this.addTable(550, 326, false, "BLACKJACK");    // Mesa Blackjack
 
     // Cartel de la carrera de mascotas (cerca de la pared este)
@@ -337,6 +339,16 @@ export class TavernScene extends BaseScene {
         hidden: () => !this.pinata,
         label: 'Golpear la piñata de monedas', sub: () => this.pinata ? `Entre todos · ${this.pinata.hp}/${this.pinata.maxHp} golpes` : 'Aparece cada pocos minutos.',
         action: () => this.hitPinataLocal(),
+      },
+      {
+        id: 'coin-flip', x: 215, y: 150, radius: 36, priority: 3, icon: '🪙',
+        label: 'Cara o Cruz', sub: 'Lanza la moneda real y duplica tus monedas.',
+        action: () => this.app.ui.openCoinFlipGame(),
+      },
+      {
+        id: 'high-low', x: 215, y: 310, radius: 36, priority: 3, icon: '🎲',
+        label: 'Mayor o Menor', sub: 'Adivina si los dados suman Mayor, Menor o Siete (x4).',
+        action: () => this.app.ui.openHighLowGame(),
       },
       {
         id: 'liars-dice', x: 360, y: 150, radius: 36, priority: 3, icon: '⚄',

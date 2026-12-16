@@ -134,6 +134,29 @@ export class UI {
       sfxRetro.ui();
       this.openTalentTree(this.app.scene);
     });
+
+    // Enlace táctil instantáneo (0ms) para todos los botones del RPG en móvil y PC
+    const bindRpgBtn = (id, fn) => {
+      const btn = document.getElementById(id);
+      if (!btn || btn.dataset.rpgWired) return;
+      btn.dataset.rpgWired = "1";
+      const run = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const sc = this.app?.scene;
+        if (!sc || sc.key !== "adventure") return;
+        fn(sc);
+      };
+      btn.addEventListener("pointerdown", run);
+      btn.addEventListener("click", run);
+    };
+    bindRpgBtn("rpg-attack", (sc) => sc.attack?.());
+    bindRpgBtn("rpg-dash", (sc) => sc.dash?.());
+    bindRpgBtn("rpg-skill", (sc) => sc.useSkill?.());
+    bindRpgBtn("rpg-heal", (sc) => sc.quickHeal?.());
+    bindRpgBtn("rpg-equip", (sc) => this.openEquipment(sc));
+    bindRpgBtn("rpg-map", (sc) => this.openWorldMap(sc));
+
     this.syncSound();
     });
 
@@ -904,6 +927,112 @@ export class UI {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
     });
+  }
+
+  openCoinFlipGame() {
+    sfxRetro.ui();
+    let bet = 10, msg = "Elige tu apuesta y lanza la moneda dorada.", lastCoin = "🪙";
+    const { body } = this.openModal({
+      kicker: "Mesa de la Taberna · Azar Real",
+      title: "🪙 Cara o Cruz",
+      sub: "Acierta el lado de la moneda y gana el doble (x2).",
+      body: "<div></div>",
+      actions: [{ label: "Salir de la mesa", kind: "ghost", close: true }],
+    });
+    const render = () => {
+      const coins = Save.data.coins;
+      const bets = new Array(0, 10, 25, 50);
+      body.innerHTML = `
+        <div style="text-align:center;padding:12px;background:rgba(20,14,28,0.88);border:2px solid #f2ce6b;color:#f3e9c6;margin-bottom:10px;">
+          <div style="font-size:48px;line-height:1.1;">${lastCoin}</div>
+          <p style="margin:6px 0 0;color:#ffe07d;font-weight:700;">${escapeHTML(msg)}</p>
+          <small>Tus monedas: <b>${formatCoins(coins)}</b></small>
+        </div>
+        <div style="display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap;">
+          ${bets.map(b => `<button type="button" class="btn ${bet===b?"btn-primary":"btn-secondary"}" data-cf-bet="${b}">${b===0?"Gratis":b+" 🪙"}</button>`).join("")}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="btn btn-primary" data-cf-pick="Cara" style="padding:12px;font-size:16px;">👑 CARA</button>
+          <button type="button" class="btn btn-primary" data-cf-pick="Cruz" style="padding:12px;font-size:16px;">⚔️ CRUZ</button>
+        </div>`;
+      body.querySelectorAll("[data-cf-bet]").forEach(b => b.addEventListener("click", () => { bet = Number(b.dataset.cfBet); sfxRetro.ui(); render(); }));
+      body.querySelectorAll("[data-cf-pick]").forEach(b => b.addEventListener("click", () => {
+        if (bet > 0 && !Save.spend(bet)) { this.toast("No tienes suficientes monedas.", "bad"); return; }
+        const pick = b.dataset.cfPick;
+        const result = Math.random() < 0.5 ? "Cara" : "Cruz";
+        const won = pick === result;
+        lastCoin = result === "Cara" ? "👑" : "⚔️";
+        if (won) {
+          const prize = bet > 0 ? bet * 2 : 5;
+          Save.addCoins(prize);
+          sfx.win?.();
+          msg = `¡Salió ${result}! Ganaste +${prize} monedas.`;
+        } else {
+          sfx.lose?.();
+          msg = `Salió ${result}. ¡Inténtalo de nuevo!`;
+        }
+        Save.addStat("boardGames", 1);
+        if (won) Save.addStat("wins", 1);
+        this.refreshStats?.();
+        render();
+      }));
+    };
+    render();
+  }
+
+  openHighLowGame() {
+    sfxRetro.ui();
+    let bet = 10, msg = "Predice la suma de los 2 dados de Rufián.", diceTxt = "🎲 🎲";
+    const { body } = this.openModal({
+      kicker: "Mesa de Dados · Rufián",
+      title: "🎲 Mayor o Menor",
+      sub: "Menor (2–6) paga x2 · Mayor (8–12) paga x2 · Siete (7) paga x4.",
+      body: "<div></div>",
+      actions: [{ label: "Salir de la mesa", kind: "ghost", close: true }],
+    });
+    const render = () => {
+      const coins = Save.data.coins;
+      const bets = new Array(0, 10, 25, 50);
+      body.innerHTML = `
+        <div style="text-align:center;padding:12px;background:rgba(20,14,28,0.88);border:2px solid #f2ce6b;color:#f3e9c6;margin-bottom:10px;">
+          <div style="font-size:38px;letter-spacing:6px;">${diceTxt}</div>
+          <p style="margin:6px 0 0;color:#ffe07d;font-weight:700;">${escapeHTML(msg)}</p>
+          <small>Tus monedas: <b>${formatCoins(coins)}</b></small>
+        </div>
+        <div style="display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap;">
+          ${bets.map(b => `<button type="button" class="btn ${bet===b?"btn-primary":"btn-secondary"}" data-hl-bet="${b}">${b===0?"Gratis":b+" 🪙"}</button>`).join("")}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+          <button type="button" class="btn btn-secondary" data-hl-pick="low" style="padding:10px;">⬇ Menor<br><small>(2–6 · x2)</small></button>
+          <button type="button" class="btn btn-primary" data-hl-pick="seven" style="padding:10px;">★ Siete<br><small>(7 · x4)</small></button>
+          <button type="button" class="btn btn-secondary" data-hl-pick="high" style="padding:10px;">⬆ Mayor<br><small>(8–12 · x2)</small></button>
+        </div>`;
+      body.querySelectorAll("[data-hl-bet]").forEach(b => b.addEventListener("click", () => { bet = Number(b.dataset.hlBet); sfxRetro.ui(); render(); }));
+      body.querySelectorAll("[data-hl-pick]").forEach(b => b.addEventListener("click", () => {
+        if (bet > 0 && !Save.spend(bet)) { this.toast("No tienes suficientes monedas.", "bad"); return; }
+        const d1 = 1 + Math.floor(Math.random() * 6);
+        const d2 = 1 + Math.floor(Math.random() * 6);
+        const sum = d1 + d2;
+        diceTxt = `[${d1}] + [${d2}] = ${sum}`;
+        const pick = b.dataset.hlPick;
+        const won = (pick === "low" && sum <= 6) || (pick === "seven" && sum === 7) || (pick === "high" && sum >= 8);
+        if (won) {
+          const mult = pick === "seven" ? 4 : 2;
+          const prize = bet > 0 ? bet * mult : 5 * mult;
+          Save.addCoins(prize);
+          sfx.win?.();
+          msg = `¡Suma ${sum}! Ganaste +${prize} monedas.`;
+        } else {
+          sfx.lose?.();
+          msg = `Salió ${sum}. ¡Casi la aciertas!`;
+        }
+        Save.addStat("boardGames", 1);
+        if (won) Save.addStat("wins", 1);
+        this.refreshStats?.();
+        render();
+      }));
+    };
+    render();
   }
 
   openTalentTree(scene) {

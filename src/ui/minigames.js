@@ -905,7 +905,6 @@ const RPS_META = {
   rock: { label: 'Piedra', icon: '✊' },
   paper: { label: 'Papel', icon: '📜' },
   scissors: { label: 'Tijera', icon: '✂' },
-  spell: { label: 'Hechizo', icon: '✨' },
 };
 
 class BoardOverlay {
@@ -1066,7 +1065,7 @@ class BoardOverlay {
 
   lobbyHint(state) {
     if (state.game === 'connect4') return 'Dos jugadores por turnos de 20 segundos. Conecta cuatro fichas en línea.';
-    if (state.game === 'rps') return 'Dos jugadores, mejor de 3 rondas. Piedra, papel, tijera o hechizo.';
+    if (state.game === 'rps') return 'Dos jugadores, mejor de 3 rondas. Piedra, papel o tijera clásico.';
     if (state.game === 'blackjack') return 'De 1 a 6 jugadores contra Rufián. Pide cartas o plantéate.';
     if (state.game === 'impostor') return 'De 3 a 12 jugadores. Una pista por turno y una votación para mandar a alguien al calabozo.';
     if (state.game === 'liarsDice') return 'De 2 a 6 jugadores. Apuesta cuántos dados con una cara hay en la mesa. Duda o sube la apuesta.';
