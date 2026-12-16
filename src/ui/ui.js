@@ -156,32 +156,22 @@ export class UI {
     bindRpgBtn("rpg-equip", (sc) => this.openEquipment(sc));
     bindRpgBtn("rpg-map", (sc) => this.openWorldMap(sc));
 
-    // Enlace directo garantizado para Zoom y Pantalla Completa
-    const zIn = document.getElementById("zoom-in-btn");
-    const zOut = document.getElementById("zoom-out-btn");
+    // Zoom y pantalla completa: un único listener por botón.
+    // (Antes se registraban dos veces, lo que duplicaba el zoom y hacía que
+    // pantalla completa se activara y desactivara en el mismo toque.)
     const zLvl = document.getElementById("zoom-level");
     const fsBtn = document.getElementById("fullscreen-btn");
     if (zLvl) this.el["zoom-level"] = zLvl;
     if (fsBtn) this.el["fullscreen-btn"] = fsBtn;
-    if (zIn && !zIn.dataset.wired) {
-      zIn.dataset.wired = "1";
-      zIn.addEventListener("click", (e) => { e.stopPropagation(); sfxRetro.ui(); this.adjustZoom(0.25); });
-    }
-    if (zOut && !zOut.dataset.wired) {
-      zOut.dataset.wired = "1";
-      zOut.addEventListener("click", (e) => { e.stopPropagation(); sfxRetro.ui(); this.adjustZoom(-0.25); });
-    }
-    if (fsBtn && !fsBtn.dataset.wired) {
-      fsBtn.dataset.wired = "1";
-      fsBtn.addEventListener("click", (e) => { e.stopPropagation(); sfxRetro.ui(); this.toggleFullscreen(); });
-    }
-
-    // Zoom controls
-    this.el['zoom-in-btn']?.addEventListener('click', () => this.adjustZoom(0.25));
-    this.el['zoom-out-btn']?.addEventListener('click', () => this.adjustZoom(-0.25));
-
-    // Fullscreen toggle
-    this.el['fullscreen-btn']?.addEventListener('click', () => this.toggleFullscreen());
+    const bindOnce = (id, fn) => {
+      const btn = document.getElementById(id);
+      if (!btn || btn.dataset.wired) return;
+      btn.dataset.wired = "1";
+      btn.addEventListener("click", (e) => { e.stopPropagation(); sfxRetro.ui(); fn(); });
+    };
+    bindOnce("zoom-in-btn", () => this.adjustZoom(0.25));
+    bindOnce("zoom-out-btn", () => this.adjustZoom(-0.25));
+    bindOnce("fullscreen-btn", () => this.toggleFullscreen());
 
     this.syncSound();
   }
