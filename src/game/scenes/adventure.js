@@ -19,6 +19,11 @@ const T = TILE_UNITS;
  */
 function snapEnemyScale(v) { return Math.max(1, Math.round(v * 2) / 2); }
 
+// Factor de tamaño visual de los jefes respecto al renderScale de sus datos.
+// Un enemigo normal mide (64/4)*1.5 = 24 px; con este mult los jefes quedan
+// aprox. 2x–2.5x el tamaño de un enemigo normal (imponentes, no pasan de 2.5x).
+const BOSS_SIZE_MULT = 1.4;
+
 /** Silueta blanca de una hoja de sprites (para el destello al recibir un golpe). */
 const _whiteCache = new WeakMap();
 function whiteSheet(img) {
@@ -2391,7 +2396,7 @@ export class AdventureScene extends BaseScene {
   /** Silueta temporal de boss: cuerpo grande de color + barra de vida + nombre. */
   drawBossFallback(ctx, b, def) {
     const color = def.color || '#9c76c8';
-    const dw = 30 * (def.renderScale || 1), dh = 34 * (def.renderScale || 1);
+    const dw = 30 * (def.renderScale || 1) * BOSS_SIZE_MULT, dh = 34 * (def.renderScale || 1) * BOSS_SIZE_MULT;
     const alpha = b.dead ? Math.max(0, 1 - b.deathT / 3) : 1;
     const x = Math.round(b.x), y = Math.round(b.y);
     pixelShadow(ctx, x, y + 2, dw * 0.65, 0.35);
@@ -2430,9 +2435,15 @@ export class AdventureScene extends BaseScene {
       this.drawBossFallback(ctx, b, def);
       return;
     }
-    const idx = Math.floor(b.animT * (meta.fps || 6)) % meta.frames;
-    const sx = idx * meta.frameW;
-    const scale = def.renderScale || 1;
+    // Recorte de frame: calcular columnas/filas reales de la hoja para no
+    // dibujar nunca el spritesheet completo ni saltar fuera de la imagen.
+    const cols = Math.max(1, Math.round(img.width / meta.frameW));
+    const rows = Math.max(1, Math.round(img.height / meta.frameH));
+    const totalFrames = meta.frames > 0 ? Math.min(meta.frames, cols * rows) : cols * rows;
+    const idx = Math.floor(b.animT * (meta.fps || 6)) % totalFrames;
+    const sx = (idx % cols) * meta.frameW;
+    const sy = Math.floor(idx / cols) * meta.frameH;
+    const scale = (def.renderScale || 1) * BOSS_SIZE_MULT;
     const dw = (meta.frameW / TEX_SCALE) * scale;
     const dh = (meta.frameH / TEX_SCALE) * scale;
     const alpha = b.dead ? Math.max(0, 1 - b.deathT / 3) : 1;
@@ -2469,8 +2480,8 @@ export class AdventureScene extends BaseScene {
     ctx.translate(Math.round(b.x + shakeX), Math.round(b.y + 4 + hopY));
     ctx.scale(flipX * sxScale, syScale);
     if (tilt) ctx.rotate(tilt);
-    ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh);
-    if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh); }
+    ctx.drawImage(img, sx, sy, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh);
+    if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, sy, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh); }
     ctx.restore();
     if (b.dead) return;
     // Epic boss bar with wider shadow and more presence
