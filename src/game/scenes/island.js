@@ -91,6 +91,8 @@ export class HomeScene extends BaseScene {
       this.ground = null;
       this.waterFrames = null;
       this.buildIsland();
+      // Isla limpia sin basura automática, pero con litterSystem listo para spawn manual (limpieza de hojas, etc.)
+      this.setupLitter({ max: 6, initial: 0, minEvery: 6, maxEvery: 11, types: [['leaf-pile', 4], ['branch', 3], ['coin', 1], ['lost-item', 1]] });
       this.player.x = spawn?.x ?? 368;
       this.player.y = spawn?.y ?? 284;
       this.player.dir = 'up';
@@ -1038,6 +1040,7 @@ export class HomeScene extends BaseScene {
     // === ZONA ESTE: Sala de Trofeos y Forja ===
     this.trophySpots = [
       { x: 410, y: 115, boss: "golem" }, { x: 450, y: 115, boss: "nightborne" }, { x: 490, y: 115, boss: "necromancer" }, { x: 530, y: 115, boss: "frost" }, { x: 570, y: 115, boss: "bringer" },
+      { x: 410, y: 165, boss: "bogWitch" }, { x: 450, y: 165, boss: "magmaLord" }, { x: 490, y: 165, boss: "archon" },
     ];
     this.objects.push({
       x: 640, y: 65, sortY: 65,

@@ -156,6 +156,32 @@ export class UI {
     bindRpgBtn("rpg-equip", (sc) => this.openEquipment(sc));
     bindRpgBtn("rpg-map", (sc) => this.openWorldMap(sc));
 
+    // Hotbar RPG: los botones data-hotbar llaman a useQuickSlot (antes no tenían listener).
+    const hotbar = document.getElementById('rpg-hotbar');
+    if (hotbar && !hotbar.dataset.rpgWired) {
+      hotbar.dataset.rpgWired = '1';
+      hotbar.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const btn = e.target.closest('[data-hotbar]');
+        if (!btn) return;
+        const sc = this.app?.scene;
+        if (!sc || sc.key !== 'adventure') return;
+        sc.useQuickSlot?.(Number(btn.dataset.hotbar));
+      }, { passive: false });
+    }
+
+    // Minimapa RPG: abrir el mapa completo al tocar el minimapa (antes solo #rpg-map lo abría).
+    const minimap = document.getElementById('rpg-minimap-wrap');
+    if (minimap && !minimap.dataset.rpgWired) {
+      minimap.dataset.rpgWired = '1';
+      minimap.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const sc = this.app?.scene;
+        if (!sc || sc.key !== 'adventure') return;
+        this.openWorldMap(sc);
+      }, { passive: false });
+    }
+
     // Zoom y pantalla completa: un único listener por botón.
     // (Antes se registraban dos veces, lo que duplicaba el zoom y hacía que
     // pantalla completa se activara y desactivara en el mismo toque.)
@@ -1528,6 +1554,7 @@ export class UI {
     this.el['chat-log'].classList.toggle('hidden', !enabled || !!this.chatHidden);
     this.el['chat-toggle-hud']?.classList.toggle('hidden', !enabled);
     this.el['chat-btn'].classList.toggle('hidden', !enabled);
+    if (enabled) this.buildEmoteBar();
     this.setEmoteUI(enabled);
     if (!enabled) {
       this.el['chat-bar'].classList.add('hidden');

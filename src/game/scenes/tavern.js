@@ -17,7 +17,7 @@ export class TavernScene extends BaseScene {
     this.showPlayerName = true;
     this.cameraBias = 0.72;
     this.zoomDesktop = 2.0;
-    this.mobileZoom = 1.75;
+    this.mobileZoom = 3;
     this.room = room || { players: [], code: '—', hostId: null };
     this.ownId = app.net.youId || null;
     this.remotes = new Map();
@@ -100,6 +100,10 @@ export class TavernScene extends BaseScene {
     this.addTable(345, 290, false, "EL IMPOSTOR");
     this.addTable(455, 290, false, "PIEDRA PAPEL TIJERA");
     this.addTable(565, 290, false, "BLACKJACK");
+
+    // Mesa central interactiva (table-cards): sólido de colisión con las mismas
+    // medidas que addTable usa para mesas de cartas (w:46, h:15).
+    this.solids.push({ x: 280 - 23, y: 242 - 15, w: 46, h: 15 });
 
     // Cartel de carrera de mascotas en muro este despejado
     this.objects.push({ sprite: 'props/race-board.png', x: 595, y: 108, sortY: 108, shadowW: 24 });

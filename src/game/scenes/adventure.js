@@ -40,7 +40,7 @@ const WORLD_H = RPG_WORLD.h;
 const DIR_VEC = {
   left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
 };
-const ENEMY_COUNT = { pradera: 6, bosque: 8, ruinas: 8, tundra: 7, abismo: 7 };
+const ENEMY_COUNT = { pradera: 6, bosque: 8, ruinas: 8, tundra: 7, abismo: 7, cienaga: 6, volcan: 6, celestial: 6 };
 
 function cloneRng(seed) {
   return seeded(hashInt(seed));
@@ -380,7 +380,10 @@ export class AdventureScene extends BaseScene {
       ['bosque', 1, 180, 120], ['bosque', 2, 620, 520],
       ['ruinas', 2, 900, 250], ['ruinas', 3, 1220, 780],
       ['tundra', 3, 1800, 550], ['tundra', 3, 1450, 120],
-      ['abismo', 3, 1800, 1080], ['abismo', 4, 1450, 760], ['celestial', 2, 2150, 150],
+      ['abismo', 3, 1800, 1080], ['abismo', 4, 1450, 760],
+      ['cienaga', 3, 180, 1280], ['cienaga', 4, 420, 1320],
+      ['volcan', 4, 720, 1280], ['volcan', 5, 850, 1320],
+      ['celestial', 4, 1240, 1280], ['celestial', 5, 1380, 1320],
     ];
     for (const [zone, tier, x, y, isCamp] of spots) {
       this.addChest({ id: `chest-${zone}-${tier}-${x}`, x, y, tier, world: true, respawn: isCamp ? 60 : 180 });

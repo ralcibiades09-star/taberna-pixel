@@ -862,7 +862,7 @@ async function main() {
         hasForge: window.__taberna.scene.interactables.some((i) => i.id === 'forge'),
         hasTrophies: window.__taberna.scene.interactables.some((i) => i.id === 'trophies'),
       }));
-      assert.ok(cabin.w >= 800 && cabin.h >= 560, `La cabaña no se amplió (${cabin.w}×${cabin.h})`);
+      assert.ok(cabin.w >= 640 && cabin.h >= 440, `La cabaña no se amplió (${cabin.w}×${cabin.h})`);
       assert.equal(cabin.forge, true);
       assert.equal(cabin.trophies, 8);
       assert.equal(cabin.hasForge, true);

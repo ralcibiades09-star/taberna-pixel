@@ -79,11 +79,52 @@ export const RPG_ZONES = [
     ],
     description: "El desafío final del reino.",
   },
+  {
+    id: "cienaga", zone: 6, name: "Ciénaga del Sauce Llorón", short: "Ciénaga",
+    kicker: "Zona 6 · Nv. 11–12 · Traicionera", level: [11, 12], color: "#2a4a2a", accent: "#6a9a5a",
+    rect: { x: 0, y: 1152, w: 533, h: 256 },
+    spawn: { x: 180, y: 1280 }, bossSpawn: { x: 400, y: 1200 }, bossId: "bogWitch",
+    enemies: ["bogSlime", "mosquitoSwarm", "rotWorm", "willowWisp"],
+    subzones: [
+      { id: "cienaga_orilla", name: "Orilla del Lodo", rect: { x: 0, y: 1152, w: 533, h: 100 } },
+      { id: "cienaga_sauce", name: "Sauce Llorón", rect: { x: 150, y: 1200, w: 233, h: 120 } },
+    ],
+    description: "El sauce llorón es su trono, la ciénaga su reino.",
+  },
+  {
+    id: "volcan", zone: 7, name: "Volcán de Magma Vivo", short: "Volcán",
+    kicker: "Zona 7 · Nv. 13–14 · Incandescente", level: [13, 14], color: "#aa2a1a", accent: "#ff6a3a",
+    rect: { x: 533, y: 1152, w: 533, h: 256 },
+    spawn: { x: 720, y: 1280 }, bossSpawn: { x: 850, y: 1200 }, bossId: "magmaLord",
+    enemies: ["lavaElemental", "ashGolem", "emberBat", "pyroclast"],
+    subzones: [
+      { id: "volcan_base", name: "Laderas de Ceniza", rect: { x: 533, y: 1152, w: 533, h: 100 } },
+      { id: "volcan_crater", name: "Cráter Ardiente", rect: { x: 650, y: 1200, w: 233, h: 120 } },
+    ],
+    description: "El volcán late con su corazón de fuego.",
+  },
+  {
+    id: "celestial", zone: 8, name: "Cumbre Celestial", short: "Celestial",
+    kicker: "Zona 8 · Nv. 15–16 · Divina", level: [15, 16], color: "#f8e8c8", accent: "#fff8d8",
+    rect: { x: 1066, y: 1152, w: 534, h: 256 },
+    spawn: { x: 1240, y: 1280 }, bossSpawn: { x: 1380, y: 1200 }, bossId: "archon",
+    enemies: ["lightSentinel", "cherub", "starGuardian", "hallowKnight"],
+    subzones: [
+      { id: "celestial_ascenso", name: "Escalera de Luz", rect: { x: 1066, y: 1152, w: 534, h: 100 } },
+      { id: "celestial_cumbre", name: "Trono del Arcón", rect: { x: 1150, y: 1200, w: 234, h: 120 } },
+    ],
+    description: "La luz más pura juzga a quienes se atreven a ascender.",
+  },
 ];
 
 export const ZONE_BY_ID = Object.fromEntries(RPG_ZONES.map((z) => [z.id, z]));
 
 export function zoneAt(x, y) {
+  if (y >= 1152) {
+    if (x < 533) return ZONE_BY_ID.cienaga;
+    if (x < 1066) return ZONE_BY_ID.volcan;
+    return ZONE_BY_ID.celestial;
+  }
   if (x < 960) return y < 640 ? ZONE_BY_ID.bosque : ZONE_BY_ID.pradera;
   if (x >= 1600) return y < 700 ? ZONE_BY_ID.tundra : ZONE_BY_ID.abismo;
   return ZONE_BY_ID.ruinas;
