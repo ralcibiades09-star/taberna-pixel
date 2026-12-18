@@ -1500,7 +1500,11 @@ export class AdventureScene extends BaseScene {
       }
       return;
     }
+    const activeZone = this.zone;
     for (const e of this.enemies.values()) {
+      // Solo actualizar enemigos de la zona activa: evita persecuciones y
+      // ataques de enemigos que están en otra zona del mapa.
+      if (activeZone && RPG_ENEMIES[e.type]?.zone !== activeZone.zone) continue;
       if (e.dead) {
         e.deathT += dt;
         if (e.deathT > 2.2 && e.respawnAt <= 0) {
@@ -1669,7 +1673,10 @@ export class AdventureScene extends BaseScene {
       }
       return;
     }
+    const activeZone = this.zone;
     for (const b of this.bosses.values()) {
+      // Solo procesar bosses de la zona activa.
+      if (activeZone && RPG_BOSSES[b.id]?.zone !== activeZone.zone) continue;
       b.animT += dt;
       b.hitFlash = Math.max(0, b.hitFlash - dt);
       if (b.knockT > 0) {
@@ -1979,9 +1986,11 @@ export class AdventureScene extends BaseScene {
   }
 
   tickCombat(dt) {
-    // golpes pendientes de enemigos cuerpo a cuerpo
+    const z = this.zone;
+    // golpes pendientes de enemigos cuerpo a cuerpo (solo zona activa)
     for (const e of this.enemies.values()) {
       if (!e.pendingHit) continue;
+      if (z && RPG_ENEMIES[e.type]?.zone !== z.zone) continue;
       if (this.time >= e.pendingHit.at) {
         const ph = e.pendingHit;
         e.pendingHit = null;
@@ -1990,7 +1999,9 @@ export class AdventureScene extends BaseScene {
         }
       }
     }
+    // Golpes de boss solo de la zona activa (evita bosses lejanos que pegan desde fuera de pantalla)
     for (const b of this.bosses.values()) {
+      if (z && RPG_BOSSES[b.id]?.zone !== z.zone) continue;
       if (b.burn && b.burn.until > this.time && !b.dead) {
         b.burnTick = (b.burnTick || 0) + dt;
         if (b.burnTick >= 0.9) {
@@ -2216,9 +2227,13 @@ export class AdventureScene extends BaseScene {
     if (!def) return;
     const anim = e.dead ? 'death' : e.attackT > 0 ? 'attack' : e.moving ? 'walk' : 'idle';
     const meta = this.enemyAnimMeta(e.type, anim);
-    if (!meta) return;
-    const img = this.assets.img(meta.sheet);
-    if (!img) return;
+    const img = meta ? this.assets.img(meta.sheet) : null;
+    // Fallback temporal: si falta el sprite o los metadatos, dibujamos una
+    // silueta de color para que el enemigo nunca sea invisible.
+    if (!img) {
+      this.drawEnemyFallback(ctx, e, def);
+      return;
+    }
     const idx = Math.floor(e.animT * (meta.fps || 6)) % meta.frames;
     const sx = idx * meta.frameW;
     // Use explicit renderScale from enemy definition (with elite scaling)
@@ -2343,14 +2358,78 @@ export class AdventureScene extends BaseScene {
     return entry.animations[anim] || entry.animations.idle;
   }
 
+  /** Silueta temporal de enemigo: cuerpo de color + ojos + barra de vida.
+   *  Garantiza que el enemigo sea visible aunque falte su sprite. */
+  drawEnemyFallback(ctx, e, def) {
+    const color = def.color || '#c47a55';
+    const scale = def.renderScale || 1.5;
+    const dw = 18 * scale, dh = 22 * scale;
+    const alpha = e.dead ? Math.max(0, 1 - e.deathT / 1.8) : 1;
+    const x = Math.round(e.x), y = Math.round(e.y);
+    pixelShadow(ctx, x, y + 1, dw * 0.6, 0.24);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.fillRect(x - dw / 2, y - dh, dw, dh);
+    ctx.fillStyle = '#2b1d26';
+    ctx.fillRect(x - dw / 2, y - dh, dw, 2);
+    // Ojos
+    ctx.fillStyle = '#fff6d5';
+    ctx.fillRect(x - 4, y - dh + 5, 3, 3);
+    ctx.fillRect(x + 1, y - dh + 5, 3, 3);
+    ctx.restore();
+    if (!e.dead && (e.hp < e.maxHp || e.attackT > 0 || this.aimTargetId === e.id)) {
+      const w = Math.max(22, Math.round(dw * 0.72));
+      const bx = Math.round(x - w / 2), by = Math.round(y - dh - 7);
+      ctx.fillStyle = 'rgba(12,8,16,.9)';
+      ctx.fillRect(bx - 1, by - 1, w + 2, 5);
+      ctx.fillStyle = '#e05a5a';
+      ctx.fillRect(bx, by, Math.max(0, Math.round(w * (e.hp / e.maxHp))), 3);
+    }
+  }
+
+  /** Silueta temporal de boss: cuerpo grande de color + barra de vida + nombre. */
+  drawBossFallback(ctx, b, def) {
+    const color = def.color || '#9c76c8';
+    const dw = 30 * (def.renderScale || 1), dh = 34 * (def.renderScale || 1);
+    const alpha = b.dead ? Math.max(0, 1 - b.deathT / 3) : 1;
+    const x = Math.round(b.x), y = Math.round(b.y);
+    pixelShadow(ctx, x, y + 2, dw * 0.65, 0.35);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.fillRect(x - dw / 2, y - dh, dw, dh);
+    ctx.fillStyle = '#2b1d26';
+    ctx.fillRect(x - dw / 2, y - dh, dw, 3);
+    ctx.fillStyle = '#fff6d5';
+    ctx.fillRect(x - 6, y - dh + 8, 5, 5);
+    ctx.fillRect(x + 1, y - dh + 8, 5, 5);
+    ctx.restore();
+    if (!b.dead) {
+      const w = Math.max(80, dw * 0.75);
+      const bx = Math.round(x - w / 2), by = Math.round(y - dh - 12);
+      ctx.fillStyle = 'rgba(0,0,0,.6)';
+      ctx.fillRect(bx - 2, by - 2, w + 4, 10);
+      ctx.fillStyle = b.enraged ? '#e05aef' : '#c94a5a';
+      ctx.fillRect(bx, by, Math.max(0, Math.round(w * (b.hp / b.maxHp))), 6);
+      ctx.fillStyle = def.accent || '#f3e9c6';
+      ctx.font = '9px "Jersey 10", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(b.name, x, by - 6);
+    }
+  }
+
   drawBoss(ctx, b) {
     const def = RPG_BOSSES[b.id];
     if (!def) return;
     const anim = b.dead ? 'death' : b.state === 'telegraph' ? 'attack' : b.state === 'idle' && b.moving ? 'walk' : 'idle';
     const meta = this.bossAnimMeta(b.id, anim);
-    if (!meta) return;
-    const img = this.assets.img(meta.sheet);
-    if (!img) return;
+    const img = meta ? this.assets.img(meta.sheet) : null;
+    // Fallback temporal si el sprite del boss no está disponible.
+    if (!img) {
+      this.drawBossFallback(ctx, b, def);
+      return;
+    }
     const idx = Math.floor(b.animT * (meta.fps || 6)) % meta.frames;
     const sx = idx * meta.frameW;
     const scale = def.renderScale || 1;
