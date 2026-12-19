@@ -21,7 +21,7 @@ export const TAVERN = {
   ],
 };
 
-export const ADVENTURE = { w: 8192, h: 6144, tilesW: 512, tilesH: 384, bounds: { minX: 48, maxX: 8144, minY: 48, maxY: 6096 }, spawn: { x: 1120, y: 4680 } };
+export const ADVENTURE = { w: 8192, h: 6144, tilesW: 512, tilesH: 384, bounds: { minX: 48, maxX: 8144, minY: 48, maxY: 6096 }, spawn: { x: 1480, y: 4720 } };
 
 export const DIRS = ['down', 'left', 'right', 'up'];
 

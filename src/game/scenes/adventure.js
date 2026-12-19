@@ -11,7 +11,8 @@ import {
 import { drawCharacter, drawGlow, nameTag, pixelShadow, animFrame, crisp, drawPet } from '../sprites.js';
 import { buffForFood } from '../../shared/social.js';
 import { WorldChunkCache, CHUNK_PX } from '../world/chunkCache.js';
-import { buildOpenWorldProps, syncWorldGates } from '../world/worldBuilder.js';
+import { sampleContinent, CONTINENT_ROADS } from '../world/continentMap.js';
+import { buildOpenWorldProps, syncWorldGates, WORLD_LANDMARKS } from '../world/worldBuilder.js';
 
 const T = TILE_UNITS;
 
@@ -56,7 +57,7 @@ function cloneRng(seed) {
 export class AdventureScene extends BaseScene {
   constructor(app, opts = {}) {
     // Spawn en el Campamento Seguro de Pradera - zona segura lejos de jefes y enemigos agresivos
-    const spawn = opts.spawn || { x: 1120, y: 4680 };
+    const spawn = opts.spawn || { x: 1480, y: 4720 };
     super(app, {
       key: 'adventure', w: WORLD_W, h: WORLD_H, speed: 88,
       spawn, zoom: opts.zoom ?? 2.0,
@@ -482,7 +483,7 @@ export class AdventureScene extends BaseScene {
 
   buildReturnPortal() {
     // Portal en el Campamento Seguro de Pradera - zona de inicio
-    this.returnPortal = { x: 1060, y: 4720 };
+    this.returnPortal = { x: 1480, y: 4760 };
     this.objects.push({
       x: this.returnPortal.x, y: this.returnPortal.y, sortY: this.returnPortal.y,
       draw: (ctx) => this.drawPortal(ctx, this.returnPortal.x, this.returnPortal.y),
@@ -772,6 +773,7 @@ export class AdventureScene extends BaseScene {
   /* ------------------------------------------------------------------ */
   /* Movimiento y entrada                                               */
   /* ------------------------------------------------------------------ */
+  collidesAt(x, y, r = 6) { return super.collidesAt(x, y, r) || !!sampleContinent(x, y).isWater || !!sampleContinent(x, y).isCliff; }
   speedMult() {
     const stats = this.stats || Save.rpgStats();
     return super.speedMult() * (stats.speed || 1) * (this.dashT > 0 ? 3.1 : 1);
@@ -2795,15 +2797,7 @@ export class AdventureScene extends BaseScene {
     const sy = h / WORLD_H;
     ctx.fillStyle = '#141020';
     ctx.fillRect(0, 0, w, h);
-    for (const z of RPG_ZONES) {
-      ctx.fillStyle = z.color;
-      ctx.globalAlpha = big ? 0.78 : 0.62;
-      ctx.fillRect(z.rect.x * sx, z.rect.y * sy, z.rect.w * sx, z.rect.h * sy);
-      ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = z.accent;
-      ctx.lineWidth = big ? 2 : 1;
-      ctx.strokeRect(z.rect.x * sx + 0.5, z.rect.y * sy + 0.5, z.rect.w * sx - 1, z.rect.h * sy - 1);
-    }
+    if (!this._cm || this._cm.w !== w) { const mc = document.createElement("canvas"); mc.width = w; mc.height = h; const mg = mc.getContext("2d"); for (let py = 0; py < h; py += 2) for (let px = 0; px < w; px += 2) { const c = sampleContinent((px / w) * WORLD_W, (py / h) * WORLD_H); mg.fillStyle = c.isOcean ? "#183a54" : c.isWater ? "#2b7fa3" : c.zone.color; mg.fillRect(px, py, 2, 2); } this._cm = { w, h, canvas: mc }; } ctx.drawImage(this._cm.canvas, 0, 0);
     // caminos
     ctx.strokeStyle = 'rgba(230,220,190,.35)';
     ctx.lineWidth = big ? 5 : 2;

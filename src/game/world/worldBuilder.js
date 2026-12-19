@@ -1,92 +1,100 @@
 import { dist, seeded, hashInt } from '../../core/utils.js';
-import { RPG_ZONES, WORLD_GATES } from '../../shared/rpg.js';
+import { RPG_ZONES } from '../../shared/rpg.js';
 import { Save } from '../../core/save.js';
+import { sampleContinent } from './continentMap.js';
+
+export const CONTINENT_GATES = [
+  { id: 'gate_bosque', name: 'Salida 1 · Bosque Encantado', x: 1520, y: 3820, w: 140, h: 40, reqText: 'Salida 1 Bloqueada: Sube a Nivel 2 o derrota 3 enemigos en Pradera.', check: r => (r?.level || 1) >= 2 || (r?.stats?.kills || 0) >= 3 },
+  { id: 'gate_ruinas', name: 'Salida 2 · Ruinas Antiguas', x: 2680, y: 4660, w: 40, h: 140, reqText: 'Salida 2 Bloqueada: Derrota al Mecha-Stone Golem en la Fortaleza.', check: r => !!r?.trophies?.golem },
+  { id: 'gate_tundra', name: 'Salida 3 · Paso de Montaña', x: 1580, y: 1850, w: 140, h: 40, reqText: 'Salida 3 Bloqueada: Necesitas la Llave del Guardián (vence al NightBorne).', check: r => !!r?.trophies?.nightborne || !!r?.keys?.guardianKey },
+  { id: 'gate_abismo', name: 'Umbral del Abismo', x: 2650, y: 1400, w: 40, h: 140, reqText: 'Derrota al Frost Guardian en la Tundra Helada.', check: r => !!r?.trophies?.frost },
+  { id: 'gate_cienaga', name: 'Puente de la Ciénaga', x: 5480, y: 4550, w: 40, h: 140, reqText: 'Derrota al Necromancer en las Ruinas Antiguas.', check: r => !!r?.trophies?.necromancer },
+  { id: 'gate_volcan', name: 'Desfiladero del Volcán', x: 4680, y: 1420, w: 40, h: 140, reqText: 'Derrota al Bringer of Death en el Abismo.', check: r => !!r?.trophies?.bringer },
+  { id: 'gate_celestial', name: 'Escalera Celestial', x: 7050, y: 2650, w: 140, h: 40, reqText: 'Derrota a la Bruja del Lodo y al Señor del Magma.', check: r => !!r?.trophies?.bogWitch && !!r?.trophies?.magmaLord },
+];
+
+export const WORLD_LANDMARKS = [
+  { id: 'capital', name: 'Capital Taberna Verde', x: 1480, y: 4720, kind: 'city' },
+  { id: 'elf_village', name: 'Aldea Élfica', x: 1550, y: 3100, kind: 'village' },
+  { id: 'ancient_temple', name: 'Templo Antiguo', x: 4120, y: 4650, kind: 'dungeon' },
+  { id: 'frost_citadel', name: 'Castillo Escarcha', x: 1520, y: 680, kind: 'city' },
+  { id: 'abyss_fort', name: 'Ciudadela Oscura', x: 3850, y: 1480, kind: 'dungeon' },
+  { id: 'swamp_huts', name: 'Aldea Pantano', x: 6450, y: 4480, kind: 'village' },
+  { id: 'volcano_forge', name: 'Fortaleza Infernal', x: 5550, y: 1280, kind: 'dungeon' },
+  { id: 'celestial_palace', name: 'Palacio Celestial', x: 7280, y: 920, kind: 'city' },
+];
 
 export function buildOpenWorldProps(scene) {
-  // 1. Aldea Inicial de Taberna Verde (x: 1120, y: 4680)
-  const villageProps = [
-    ['rpg/props/tree-0.png', 940, 4520, 3.0], ['rpg/props/tree-1.png', 1320, 4520, 3.0],
-    ['rpg/props/tree-2.png', 920, 4860, 2.8], ['rpg/props/tree-3.png', 1340, 4860, 2.8],
-    ['rpg/props/crate.png', 1050, 4620, 2.2], ['rpg/props/crate.png', 1190, 4620, 2.2],
-    ['rpg/props/sign.png', 1120, 3920, 2.2], ['rpg/props/sign.png', 2780, 4680, 2.2],
-    ['rpg/props/sign.png', 1440, 1880, 2.2],
+  scene.mapDecor.push({ sortY: -9990, draw: ctx => {
+    ctx.save(); ctx.fillStyle = '#9c8f7a'; ctx.fillRect(1340, 4580, 280, 260);
+    ctx.strokeStyle = '#5c5244'; ctx.lineWidth = 3; ctx.strokeRect(1340, 4580, 280, 260);
+    for (let gy = 4920; gy <= 5040; gy += 24) {
+      ctx.fillStyle = '#5c3b24'; ctx.fillRect(1280, gy, 140, 14);
+      ctx.fillStyle = '#d6a34a'; for (let gx = 1286; gx < 1414; gx += 12) ctx.fillRect(gx, gy + 2, 6, 8);
+    }
+    ctx.restore();
+  }});
+
+  const buildings = [
+    [1400, 4610, 76, 44, '#9e3a2b', '#c9b496', 'TABERNA CENTRAL', () => scene.app.ui.openAdventureExit(scene)],
+    [1570, 4610, 68, 40, '#4a5568', '#a0aec0', 'HERRERÍA', () => scene.app.ui.openEquipment(scene)],
+    [1580, 4790, 64, 38, '#2f6f4e', '#d6c299', 'MERCADO', () => scene.app.ui.openEquipment(scene)],
+    [1380, 4790, 62, 36, '#7a4b2a', '#cbb58c', 'POSADA', () => scene.healPlayer(999, true)],
   ];
-  for (const [spr, x, y, sc] of villageProps) {
-    scene.addProp(spr, x, y, { scale: sc, solidW: 16, solidH: 8 });
+  for (const [bx, by, bw, bh, rc, wc, lbl, act] of buildings) {
+    scene.objects.push({ x: bx, y: by, sortY: by, draw: ctx => {
+      ctx.save(); ctx.fillStyle = wc; ctx.fillRect(bx - bw / 2, by - bh, bw, bh);
+      ctx.fillStyle = rc; ctx.fillRect(bx - bw / 2 - 4, by - bh - 12, bw + 8, 14);
+      ctx.fillStyle = '#2b1d16'; ctx.fillRect(bx - 7, by - 16, 14, 16);
+      ctx.fillStyle = '#fff8e0'; ctx.font = '8px "Jersey 10", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(lbl, bx, by - bh - 16); ctx.restore();
+    }});
+    scene.solids.push({ x: bx - bw / 2, y: by - bh + 10, w: bw, h: bh - 10 });
+    scene.baseInteractables.push({ id: `b-${bx}-${by}`, x: bx, y: by + 10, radius: 42, priority: 12, icon: '⌂', label: lbl, sub: 'Servicios de la capital.', action: act });
   }
 
-  // Carteles interactivos de las 3 Salidas Principales
-  const gateSigns = [
-    [1120, 3920, 'Salida A → Bosque Encantado', 'Requiere Nivel 2 o derrotar 3 enemigos en Pradera Verde.'],
-    [2780, 4680, 'Salida B → Ruinas Antiguas', 'Protegida por el Mecha-Stone Golem en la Fortaleza del Guardián.'],
-    [1440, 1880, 'Salida C → Paso de Montaña (Tundra)', 'Necesitas derrotar al NightBorne Warrior para obtener la Llave del Guardián.'],
-  ];
-  for (const [x, y, title, sub] of gateSigns) {
-    scene.baseInteractables.push({
-      id: `gate-sign-${x}-${y}`, x, y, radius: 44, priority: 11, icon: '➜',
-      label: title, sub, action: () => scene.app.ui.toast(`${title}: ${sub}`, 'info', 4200),
-    });
+  for (const d of [
+    { id: 'd1', name: 'Catacumbas Subterráneas', x: 4120, y: 4580, dx: 4680, dy: 4340 },
+    { id: 'd2', name: 'Cueva Glaciar Secreta', x: 1480, y: 1240, dx: 1360, dy: 620 },
+    { id: 'd3', name: 'Mina Infernal', x: 5520, y: 1220, dx: 5720, dy: 820 },
+  ]) {
+    scene.objects.push({ x: d.x, y: d.y, sortY: d.y, draw: ctx => {
+      ctx.save(); ctx.fillStyle = '#2b2433'; ctx.fillRect(d.x - 22, d.y - 30, 44, 30);
+      ctx.fillStyle = '#0d0a12'; ctx.fillRect(d.x - 12, d.y - 20, 24, 20);
+      ctx.strokeStyle = '#ffd45e'; ctx.strokeRect(d.x - 22, d.y - 30, 44, 30); ctx.restore();
+    }});
+    scene.baseInteractables.push({ id: d.id, x: d.x, y: d.y + 6, radius: 40, priority: 13, icon: '☠', label: d.name, sub: 'Entrar a la mazmorra.', action: () => { scene.player.x = d.dx; scene.player.y = d.dy; scene.snapCamera(); } });
   }
 
-  // 2. Cofres de exploración por las 8 regiones
-  const chests = [
-    ['pradera', 1, 1210, 4650, true], ['pradera', 1, 680, 5200], ['pradera', 2, 2280, 4420],
-    ['bosque', 2, 620, 3300], ['bosque', 2, 1850, 2400], ['bosque', 3, 1180, 1980],
-    ['ruinas', 2, 3350, 4950], ['ruinas', 3, 4200, 5300], ['ruinas', 3, 4950, 4100],
-    ['tundra', 3, 720, 1350], ['tundra', 3, 2150, 880], ['tundra', 4, 1360, 280],
-    ['abismo', 4, 2900, 1520], ['abismo', 4, 4150, 420],
-    ['cienaga', 4, 5950, 5100], ['cienaga', 4, 7550, 3400],
-    ['volcan', 4, 5120, 1950], ['volcan', 4, 6180, 480],
-    ['celestial', 4, 7050, 1650], ['celestial', 4, 7420, 280],
-  ];
-  for (const [z, tier, x, y, camp] of chests) {
-    scene.addChest({ id: `ow-chest-${z}-${x}-${y}`, x, y, tier, world: true, respawn: camp ? 60 : 240 });
-  }
+  for (const [z, tier, x, y, camp] of [
+    ['pradera', 1, 1480, 4720, true], ['pradera', 2, 2380, 4420], ['bosque', 2, 1550, 3100], ['bosque', 3, 1980, 2650],
+    ['ruinas', 3, 4120, 4720], ['tundra', 3, 1520, 740], ['abismo', 4, 3850, 1540], ['cienaga', 4, 6450, 4540],
+    ['volcan', 4, 5550, 1340], ['celestial', 4, 7280, 980],
+  ]) scene.addChest({ id: `c-${z}-${x}-${y}`, x, y, tier, world: true, respawn: camp ? 60 : 240 });
 
-  // 3. Vegetación, rocas, columnas y cristales distribuidos por región (sin bloquear caminos ni agua)
   for (const zone of RPG_ZONES) {
-    const rnd = seeded(hashInt(7700 + zone.zone * 97));
-    const { rect } = zone;
-    const count = 95;
-    for (let i = 0; i < count; i++) {
-      const x = rect.x + 80 + rnd() * (rect.w - 160);
-      const y = rect.y + 80 + rnd() * (rect.h - 160);
-      if (scene.chunkCache?.isRoad(x, y) || scene.chunkCache?.isWater(x, y)) continue;
-      if (scene.nearBossArena(x, y, 170) || dist(x, y, zone.spawn.x, zone.spawn.y) < 160) continue;
-      if (zone.id === 'pradera') scene.addProp(`rpg/props/tree-${i % 4}.png`, x, y, { scale: 2.8, solidW: 16, solidH: 8 });
-      else if (zone.id === 'bosque') scene.addProp(i % 4 === 0 ? 'rpg/props/rock-1.png' : `rpg/props/dead-tree-${i % 2}.png`, x, y, { scale: 2.8, tint: '140,95,40', tintAlpha: 0.22, solidW: 16, solidH: 8 });
-      else if (zone.id === 'ruinas') scene.addProp(i % 3 === 0 ? 'rpg/props/column.png' : `rpg/props/tombstone-${i % 3}.png`, x, y, { scale: 2.3, solidW: 15, solidH: 8 });
-      else if (zone.id === 'tundra') scene.addProp(i % 4 === 0 ? 'props/new/crystal-blue.png' : `rpg/props/winter-tree-${i % 4}.png`, x, y, { scale: 2.8, solidW: 16, solidH: 8 });
-      else if (zone.id === 'abismo') scene.addProp(i % 2 === 0 ? 'rpg/props/column-wall.png' : 'props/new/crystal-purple.png', x, y, { scale: 2.4, solidW: 15, solidH: 8 });
-      else if (zone.id === 'cienaga') scene.addProp(`rpg/props/dead-tree-${i % 2}.png`, x, y, { scale: 2.7, tint: '50,110,55', tintAlpha: 0.3, solidW: 16, solidH: 8 });
-      else if (zone.id === 'volcan') scene.addProp(`rpg/props/rock-${i % 4}.png`, x, y, { scale: 2.6, tint: '190,55,30', tintAlpha: 0.35, solidW: 16, solidH: 8 });
-      else scene.addProp('rpg/props/column.png', x, y, { scale: 2.5, tint: '255,235,175', tintAlpha: 0.3, solidW: 15, solidH: 8 });
+    const rnd = seeded(hashInt(8800 + zone.zone * 103));
+    for (let i = 0; i < 120; i++) {
+      const x = 140 + rnd() * 7900, y = 140 + rnd() * 5860, cell = sampleContinent(x, y);
+      if (cell.zone.id !== zone.id || cell.onRoad || cell.isWater || cell.isCliff || cell.elevation < 0.29) continue;
+      if (scene.nearBossArena(x, y, 160) || dist(x, y, 1480, 4720) < 260) continue;
+      const spr = zone.id === 'pradera' ? `rpg/props/tree-${i % 4}.png` : zone.id === 'bosque' ? `rpg/props/dead-tree-${i % 2}.png` : zone.id === 'ruinas' ? 'rpg/props/column.png' : zone.id === 'tundra' ? `rpg/props/winter-tree-${i % 4}.png` : zone.id === 'volcan' ? `rpg/props/rock-${i % 4}.png` : 'props/new/crystal-purple.png';
+      scene.addProp(spr, x, y, { scale: 2.7, solidW: 16, solidH: 8 });
     }
   }
 
-  // 4. Portones de progresión entre regiones
   scene.gateSolids = [];
-  for (const gate of WORLD_GATES) {
-    const solid = { x: gate.x - gate.w / 2, y: gate.y - gate.h / 2, w: gate.w, h: gate.h, gateId: gate.id };
+  for (const gate of CONTINENT_GATES) {
+    const solid = { x: gate.x - gate.w / 2, y: gate.y - gate.h / 2, w: gate.w, h: gate.h };
     scene.solids.push(solid);
     scene.gateSolids.push({ gate, solid });
-    scene.objects.push({
-      x: gate.x, y: gate.y, sortY: gate.y,
-      draw: (ctx) => {
-        if (gate.check(Save.rpg())) return;
-        ctx.save();
-        ctx.fillStyle = '#3b2820';
-        ctx.fillRect(Math.round(gate.x - gate.w / 2), Math.round(gate.y - gate.h / 2), gate.w, gate.h);
-        ctx.strokeStyle = '#d6a34a';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(Math.round(gate.x - gate.w / 2 + 1), Math.round(gate.y - gate.h / 2 + 1), gate.w - 2, gate.h - 2);
-        ctx.fillStyle = '#ffd45e';
-        ctx.font = '8px "Jersey 10", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('BLOQUEADO', Math.round(gate.x), Math.round(gate.y + 3));
-        ctx.restore();
-      },
-    });
+    scene.objects.push({ x: gate.x, y: gate.y, sortY: gate.y, draw: ctx => {
+      if (gate.check(Save.rpg())) return;
+      ctx.save(); ctx.fillStyle = '#3b2418'; ctx.fillRect(gate.x - gate.w / 2, gate.y - gate.h / 2, gate.w, gate.h);
+      ctx.strokeStyle = '#ffd45e'; ctx.strokeRect(gate.x - gate.w / 2, gate.y - gate.h / 2, gate.w, gate.h);
+      ctx.fillStyle = '#ffd45e'; ctx.font = '8px "Jersey 10", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('BLOQUEADO', gate.x, gate.y + 3); ctx.restore();
+    }});
   }
 }
 
@@ -96,14 +104,9 @@ export function syncWorldGates(scene) {
   for (const entry of scene.gateSolids) {
     const unlocked = entry.gate.check(rpg);
     const idx = scene.solids.indexOf(entry.solid);
-    if (unlocked && idx >= 0) {
-      scene.solids.splice(idx, 1);
-      scene.app.ui.toast(`¡Ruta desbloqueada: ${entry.gate.name}!`, 'good', 4200);
-    } else if (!unlocked && dist(scene.player.x, scene.player.y, entry.gate.x, entry.gate.y) < Math.max(entry.gate.w, entry.gate.h) * 0.65) {
-      if ((scene._lastGateWarn || 0) < scene.time - 3) {
-        scene._lastGateWarn = scene.time;
-        scene.app.ui.toast(entry.gate.reqText, 'warn', 4200);
-      }
+    if (unlocked && idx >= 0) { scene.solids.splice(idx, 1); scene.app.ui.toast('¡Ruta desbloqueada: ' + entry.gate.name + '!', 'good'); }
+    else if (!unlocked && dist(scene.player.x, scene.player.y, entry.gate.x, entry.gate.y) < 90 && (scene._gw || 0) < scene.time - 3) {
+      scene._gw = scene.time; scene.app.ui.toast(entry.gate.reqText, 'warn', 4200);
     }
   }
 }

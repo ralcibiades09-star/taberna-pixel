@@ -1,3 +1,4 @@
+import { sampleContinent } from "../game/world/continentMap.js";
 /**
  * Datos compartidos del modo aventura: zonas, enemigos, jefes, equipo,
  * cofres y progresión. El cliente los usa para simular y el servidor para
@@ -322,11 +323,7 @@ export const WORLD_GATES = [
 
 export const ZONE_BY_ID = Object.fromEntries(RPG_ZONES.map((z) => [z.id, z]));
 
-export function zoneAt(x, y) { for (const z of RPG_ZONES) if (x >= z.rect.x && x < z.rect.x + z.rect.w && y >= z.rect.y && y < z.rect.y + z.rect.h) return z; return RPG_ZONES.at(0); }
-
-export function zoneOfEnemy(type) {
-  return RPG_ENEMIES[type]?.zone || 1;
-}
+export function zoneAt(x, y) { return sampleContinent(x, y).zone; }
 
 /** Enemigos normales. HP y daño según la tabla de dificultad del encargo. */
 export const RPG_ENEMIES = {
