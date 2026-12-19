@@ -36,14 +36,8 @@ export const RPG_ZONES = [
       "w": 2880,
       "h": 2304
     },
-    "spawn": {
-      "x": 1120,
-      "y": 4680
-    },
-    "bossSpawn": {
-      "x": 2480,
-      "y": 4320
-    },
+    "spawn": {"x":1480,"y":4720},
+    "bossSpawn": {"x":2420,"y":4580},
     "bossId": "golem",
     "enemies": [
       "slime",
@@ -73,14 +67,8 @@ export const RPG_ZONES = [
       "w": 2560,
       "h": 2048
     },
-    "spawn": {
-      "x": 1120,
-      "y": 3560
-    },
-    "bossSpawn": {
-      "x": 1180,
-      "y": 2180
-    },
+    "spawn": {"x":1520,"y":3680},
+    "bossSpawn": {"x":1520,"y":2350},
     "bossId": "nightborne",
     "enemies": [
       "bombGoblin",
@@ -110,14 +98,8 @@ export const RPG_ZONES = [
       "w": 2560,
       "h": 2464
     },
-    "spawn": {
-      "x": 3160,
-      "y": 4680
-    },
-    "bossSpawn": {
-      "x": 4680,
-      "y": 4220
-    },
+    "spawn": {"x":3250,"y":4680},
+    "bossSpawn": {"x":4680,"y":4340},
     "bossId": "necromancer",
     "enemies": [
       "skeleton",
@@ -147,14 +129,8 @@ export const RPG_ZONES = [
       "w": 2880,
       "h": 1792
     },
-    "spawn": {
-      "x": 1440,
-      "y": 1560
-    },
-    "bossSpawn": {
-      "x": 1360,
-      "y": 480
-    },
+    "spawn": {"x":1620,"y":1620},
+    "bossSpawn": {"x":1360,"y":620},
     "bossId": "frost",
     "enemies": [
       "iceBeast",
@@ -183,14 +159,8 @@ export const RPG_ZONES = [
       "w": 2048,
       "h": 2048
     },
-    "spawn": {
-      "x": 2820,
-      "y": 1020
-    },
-    "bossSpawn": {
-      "x": 3780,
-      "y": 760
-    },
+    "spawn": {"x":2850,"y":1450},
+    "bossSpawn": {"x":3780,"y":900},
     "bossId": "bringer",
     "enemies": [
       "specter",
@@ -220,14 +190,8 @@ export const RPG_ZONES = [
       "w": 2752,
       "h": 3584
     },
-    "spawn": {
-      "x": 5720,
-      "y": 4480
-    },
-    "bossSpawn": {
-      "x": 7180,
-      "y": 4120
-    },
+    "spawn": {"x":5720,"y":4520},
+    "bossSpawn": {"x":7180,"y":4260},
     "bossId": "bogWitch",
     "enemies": [
       "bogSlime",
@@ -256,14 +220,8 @@ export const RPG_ZONES = [
       "w": 2048,
       "h": 2560
     },
-    "spawn": {
-      "x": 4880,
-      "y": 1480
-    },
-    "bossSpawn": {
-      "x": 5720,
-      "y": 680
-    },
+    "spawn": {"x":4880,"y":1420},
+    "bossSpawn": {"x":5720,"y":820},
     "bossId": "magmaLord",
     "enemies": [
       "lavaElemental",
@@ -292,14 +250,8 @@ export const RPG_ZONES = [
       "w": 1536,
       "h": 2560
     },
-    "spawn": {
-      "x": 7120,
-      "y": 2180
-    },
-    "bossSpawn": {
-      "x": 7420,
-      "y": 540
-    },
+    "spawn": {"x":7120,"y":2450},
+    "bossSpawn": {"x":7420,"y":680},
     "bossId": "archon",
     "enemies": [
       "lightSentinel",

@@ -535,12 +535,9 @@ export class AdventureScene extends BaseScene {
     const safeCamp = zone.id === 'pradera' ? { x: 820, y: 4420, w: 640, h: 560 } : null;
     for (let i = 0; i < count; i++) {
       const type = types[i % types.length];
-      let x = zone.rect.x + 100 + rnd() * (zone.rect.w - 200);
-      let y = zone.rect.y + 100 + rnd() * (zone.rect.h - 200);
-      let tries = 0;
-      while ((this.nearBossArena(x, y, 110) || this.collidesAt(x, y, 8) || dist(x, y, zone.spawn.x, zone.spawn.y) < 80 || (safeCamp && x >= safeCamp.x && x < safeCamp.x + safeCamp.w && y >= safeCamp.y && y < safeCamp.y + safeCamp.h)) && tries++ < 30) {
-        x = zone.rect.x + 80 + rnd() * (zone.rect.w - 160);
-        y = zone.rect.y + 80 + rnd() * (zone.rect.h - 160);
+      let x = zone.spawn.x + (rnd() - 0.5) * 1400, y = zone.spawn.y + (rnd() - 0.5) * 1400, tries = 0;
+      while ((sampleContinent(x, y).zone.id !== zone.id || this.nearBossArena(x, y, 130) || this.collidesAt(x, y, 10) || dist(x, y, 1480, 4720) < 280) && tries++ < 80) {
+        x = 140 + rnd() * (WORLD_W - 280); y = 140 + rnd() * (WORLD_H - 280);
       }
       const e = this.makeEnemy(type, x, y, `${zone.id}-${type}-${i}`);
       this.enemies.set(e.id, e);
@@ -1376,6 +1373,12 @@ export class AdventureScene extends BaseScene {
     Save.addCoins(data.coins || def.coins);
     Save.addRpgXp(data.xp || def.xp);
     const first = Save.unlockTrophy(data.bossId);
+    if (data.bossId === 'nightborne') {
+      Save.rpg().keys = Save.rpg().keys || {};
+      Save.rpg().keys.guardianKey = true;
+      Save.persist();
+      this.app.ui.toast('¡Obtuviste la Llave del Guardián! El Paso de Montaña está abierto.', 'good', 5000);
+    }
     this.stats = Save.rpgStats();
     this.app.ui.refreshStats?.();
     this.app.ui.showZoneBanner?.(
@@ -2777,6 +2780,15 @@ export class AdventureScene extends BaseScene {
         ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
         ctx.restore();
       }
+    } else if (this.zone?.id === 'volcan' && Math.random() < 0.6) {
+      ctx.save(); ctx.globalAlpha = 0.7; ctx.fillStyle = Math.random() > 0.4 ? '#ff6a3a' : '#ffd45e';
+      ctx.fillRect(Math.round(this.camera.x + Math.random() * this.view.w), Math.round(this.camera.y + Math.random() * this.view.h), 2, 2); ctx.restore();
+    } else if ((this.zone?.id === 'pradera' || this.zone?.id === 'cienaga') && Math.random() < 0.35) {
+      ctx.save(); ctx.globalAlpha = 0.65; ctx.fillStyle = this.zone.id === 'cienaga' ? '#8fe89a' : '#fff8a0';
+      ctx.fillRect(Math.round(this.camera.x + Math.random() * this.view.w), Math.round(this.camera.y + Math.random() * this.view.h), 2, 2); ctx.restore();
+    } else if (this.zone?.id === 'celestial' && Math.random() < 0.45) {
+      ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = '#fff8d8';
+      ctx.fillRect(Math.round(this.camera.x + Math.random() * this.view.w), Math.round(this.camera.y + Math.random() * this.view.h), 2, 2); ctx.restore();
     } else if (this.zone?.id === 'bosque') {
       if (Math.random() < 0.25) {
         const x = this.camera.x + Math.random() * this.view.w;
