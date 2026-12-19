@@ -83,6 +83,25 @@ export function buildOpenWorldProps(scene) {
     }
   }
 
+  
+  // NPCs interactivos en la Capital Taberna Verde
+  const npcs = [
+    { id: 'npc-innkeeper', name: 'Tabernero Rufián', x: 1435, y: 4635, color: '#e2a45a', msg: '¡Bienvenido a Taberna Verde! Explora las 3 salidas y trae trofeos de jefes.' },
+    { id: 'npc-smith', name: 'Herrero Balin', x: 1545, y: 4635, color: '#8ea4b8', msg: 'Recoge hierro, oro y esencia en tus viajes para reforjar tu equipo.' },
+    { id: 'npc-captain', name: 'Capitán de la Guardia', x: 1510, y: 4480, color: '#66e88a', msg: 'Salida 1 (Norte): Bosque Encantado. Salida 2 (Este): Fortaleza del Gólem. Salida 3: Paso Nevado.' },
+  ];
+  for (const npc of npcs) {
+    scene.objects.push({ x: npc.x, y: npc.y, sortY: npc.y, draw: ctx => {
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(npc.x, npc.y + 2, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = npc.color; ctx.fillRect(npc.x - 5, npc.y - 16, 10, 14);
+      ctx.fillStyle = '#f2ccb2'; ctx.fillRect(npc.x - 4, npc.y - 23, 8, 7);
+      ctx.fillStyle = '#fff8e0'; ctx.font = '7px "Jersey 10", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(npc.name, npc.x, npc.y - 27); ctx.restore();
+    }});
+    scene.solids.push({ x: npc.x - 5, y: npc.y - 6, w: 10, h: 6 });
+    scene.baseInteractables.push({ id: npc.id, x: npc.x, y: npc.y + 4, radius: 36, priority: 14, icon: '💬', label: `Hablar con ${npc.name}`, sub: npc.msg, action: () => scene.app.ui.toast(`${npc.name}: "${npc.msg}"`, 'info', 5200) });
+  }
+
   scene.gateSolids = [];
   for (const gate of CONTINENT_GATES) {
     const solid = { x: gate.x - gate.w / 2, y: gate.y - gate.h / 2, w: gate.w, h: gate.h };

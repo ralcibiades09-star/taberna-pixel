@@ -414,8 +414,9 @@ export class AdventureScene extends BaseScene {
 
   buildShrines() {
     for (const zone of RPG_ZONES) {
-      const x = zone.spawn.x + (zone.id === 'ruinas' ? -90 : 90);
-      const y = zone.spawn.y - 44;
+      let x = zone.spawn.x + 56, y = zone.spawn.y - 36;
+      if (this.collidesAt(x, y, 12)) { x = zone.spawn.x - 56; y = zone.spawn.y - 36; }
+      if (this.collidesAt(x, y, 12)) { x = zone.spawn.x; y = zone.spawn.y - 48; }
       this.shrines.push({ id: `shrine-${zone.id}`, x, y, zone: zone.id, readyAt: 0 });
       this.objects.push({
         x, y, sortY: y,
@@ -1528,8 +1529,7 @@ export class AdventureScene extends BaseScene {
         if (e.respawnAt > 0 && this.time >= e.respawnAt) {
           const zone = RPG_ZONES.find((z) => z.enemies.includes(e.type)) || this.zone;
           e.hp = e.maxHp; e.dead = false; e.deathT = 0; e.respawnAt = 0; e.state = 'idle';
-          e.x = clamp(e.homeX + rand(-40, 40), zone.rect.x + 50, zone.rect.x + zone.rect.w - 50);
-          e.y = clamp(e.homeY + rand(-40, 40), zone.rect.y + 50, zone.rect.y + zone.rect.h - 50);
+          e.x = e.homeX; e.y = e.homeY;
         }
         continue;
       }
@@ -1971,6 +1971,8 @@ export class AdventureScene extends BaseScene {
       this.updateChests(dt);
       this.updateRemotes(dt);
       this.updateZone();
+      this._saveFogTimer = (this._saveFogTimer || 0) + dt;
+      if (this._saveFogTimer > 5) { this._saveFogTimer = 0; Save.persist(); }
       syncWorldGates(this);
       const ecx = Math.floor(this.player.x / CHUNK_PX), ecy = Math.floor(this.player.y / CHUNK_PX);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -1990,6 +1992,10 @@ export class AdventureScene extends BaseScene {
       if (this.comboTimer > 0) this.comboTimer = Math.max(0, this.comboTimer - dt);
       if (this.attackT > 0) this.attackT = Math.max(0, this.attackT - dt);
       if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+      else if (!this.dead && this.hp < this.stats.maxHp && this.attackCd <= 0) {
+        this._regenTimer = (this._regenTimer || 0) + dt;
+        if (this._regenTimer >= 2.0) { this._regenTimer = 0; this.healPlayer(Math.max(1, Math.round(this.stats.maxHp * 0.03)), false); }
+      }
       if (this.bufferedAttack && this.attackCd <= 0) this.attack();
       this.stats = Save.rpgStats();
     } else {
