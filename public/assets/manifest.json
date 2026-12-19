@@ -4674,6 +4674,318 @@
     },
     {
       "path": "rpg/fairy-npc.png"
+    },
+    {
+      "path": "rpg/enemies/bunnyHopper-idle.png"
+    },
+    {
+      "path": "rpg/enemies/bunnyHopper-walk.png"
+    },
+    {
+      "path": "rpg/enemies/bunnyHopper-attack.png"
+    },
+    {
+      "path": "rpg/enemies/bunnyHopper-death.png"
+    },
+    {
+      "path": "rpg/enemies/firefly-idle.png"
+    },
+    {
+      "path": "rpg/enemies/firefly-walk.png"
+    },
+    {
+      "path": "rpg/enemies/firefly-attack.png"
+    },
+    {
+      "path": "rpg/enemies/firefly-death.png"
+    },
+    {
+      "path": "rpg/enemies/thornBeast-idle.png"
+    },
+    {
+      "path": "rpg/enemies/thornBeast-walk.png"
+    },
+    {
+      "path": "rpg/enemies/thornBeast-attack.png"
+    },
+    {
+      "path": "rpg/enemies/thornBeast-death.png"
+    },
+    {
+      "path": "rpg/enemies/mossWalker-idle.png"
+    },
+    {
+      "path": "rpg/enemies/mossWalker-walk.png"
+    },
+    {
+      "path": "rpg/enemies/mossWalker-attack.png"
+    },
+    {
+      "path": "rpg/enemies/mossWalker-death.png"
+    },
+    {
+      "path": "rpg/enemies/cursedKnight-idle.png"
+    },
+    {
+      "path": "rpg/enemies/cursedKnight-walk.png"
+    },
+    {
+      "path": "rpg/enemies/cursedKnight-attack.png"
+    },
+    {
+      "path": "rpg/enemies/cursedKnight-death.png"
+    },
+    {
+      "path": "rpg/enemies/shadowStalker-idle.png"
+    },
+    {
+      "path": "rpg/enemies/shadowStalker-walk.png"
+    },
+    {
+      "path": "rpg/enemies/shadowStalker-attack.png"
+    },
+    {
+      "path": "rpg/enemies/shadowStalker-death.png"
+    },
+    {
+      "path": "rpg/enemies/frostWyrm-idle.png"
+    },
+    {
+      "path": "rpg/enemies/frostWyrm-walk.png"
+    },
+    {
+      "path": "rpg/enemies/frostWyrm-attack.png"
+    },
+    {
+      "path": "rpg/enemies/frostWyrm-death.png"
+    },
+    {
+      "path": "rpg/enemies/blizzardSpirit-idle.png"
+    },
+    {
+      "path": "rpg/enemies/blizzardSpirit-walk.png"
+    },
+    {
+      "path": "rpg/enemies/blizzardSpirit-attack.png"
+    },
+    {
+      "path": "rpg/enemies/blizzardSpirit-death.png"
+    },
+    {
+      "path": "rpg/enemies/voidWalker-idle.png"
+    },
+    {
+      "path": "rpg/enemies/voidWalker-walk.png"
+    },
+    {
+      "path": "rpg/enemies/voidWalker-attack.png"
+    },
+    {
+      "path": "rpg/enemies/voidWalker-death.png"
+    },
+    {
+      "path": "rpg/enemies/abyssMaw-idle.png"
+    },
+    {
+      "path": "rpg/enemies/abyssMaw-walk.png"
+    },
+    {
+      "path": "rpg/enemies/abyssMaw-attack.png"
+    },
+    {
+      "path": "rpg/enemies/abyssMaw-death.png"
+    },
+    {
+      "path": "rpg/enemies/soulHarvester-idle.png"
+    },
+    {
+      "path": "rpg/enemies/soulHarvester-walk.png"
+    },
+    {
+      "path": "rpg/enemies/soulHarvester-attack.png"
+    },
+    {
+      "path": "rpg/enemies/soulHarvester-death.png"
+    },
+    {
+      "path": "rpg/enemies/bogSlime-idle.png"
+    },
+    {
+      "path": "rpg/enemies/bogSlime-walk.png"
+    },
+    {
+      "path": "rpg/enemies/bogSlime-attack.png"
+    },
+    {
+      "path": "rpg/enemies/bogSlime-death.png"
+    },
+    {
+      "path": "rpg/enemies/mosquitoSwarm-idle.png"
+    },
+    {
+      "path": "rpg/enemies/mosquitoSwarm-walk.png"
+    },
+    {
+      "path": "rpg/enemies/mosquitoSwarm-attack.png"
+    },
+    {
+      "path": "rpg/enemies/mosquitoSwarm-death.png"
+    },
+    {
+      "path": "rpg/enemies/rotWorm-idle.png"
+    },
+    {
+      "path": "rpg/enemies/rotWorm-walk.png"
+    },
+    {
+      "path": "rpg/enemies/rotWorm-attack.png"
+    },
+    {
+      "path": "rpg/enemies/rotWorm-death.png"
+    },
+    {
+      "path": "rpg/enemies/willowWisp-idle.png"
+    },
+    {
+      "path": "rpg/enemies/willowWisp-walk.png"
+    },
+    {
+      "path": "rpg/enemies/willowWisp-attack.png"
+    },
+    {
+      "path": "rpg/enemies/willowWisp-death.png"
+    },
+    {
+      "path": "rpg/enemies/lavaElemental-idle.png"
+    },
+    {
+      "path": "rpg/enemies/lavaElemental-walk.png"
+    },
+    {
+      "path": "rpg/enemies/lavaElemental-attack.png"
+    },
+    {
+      "path": "rpg/enemies/lavaElemental-death.png"
+    },
+    {
+      "path": "rpg/enemies/ashGolem-idle.png"
+    },
+    {
+      "path": "rpg/enemies/ashGolem-walk.png"
+    },
+    {
+      "path": "rpg/enemies/ashGolem-attack.png"
+    },
+    {
+      "path": "rpg/enemies/ashGolem-death.png"
+    },
+    {
+      "path": "rpg/enemies/emberBat-idle.png"
+    },
+    {
+      "path": "rpg/enemies/emberBat-walk.png"
+    },
+    {
+      "path": "rpg/enemies/emberBat-attack.png"
+    },
+    {
+      "path": "rpg/enemies/emberBat-death.png"
+    },
+    {
+      "path": "rpg/enemies/pyroclast-idle.png"
+    },
+    {
+      "path": "rpg/enemies/pyroclast-walk.png"
+    },
+    {
+      "path": "rpg/enemies/pyroclast-attack.png"
+    },
+    {
+      "path": "rpg/enemies/pyroclast-death.png"
+    },
+    {
+      "path": "rpg/enemies/lightSentinel-idle.png"
+    },
+    {
+      "path": "rpg/enemies/lightSentinel-walk.png"
+    },
+    {
+      "path": "rpg/enemies/lightSentinel-attack.png"
+    },
+    {
+      "path": "rpg/enemies/lightSentinel-death.png"
+    },
+    {
+      "path": "rpg/enemies/cherub-idle.png"
+    },
+    {
+      "path": "rpg/enemies/cherub-walk.png"
+    },
+    {
+      "path": "rpg/enemies/cherub-attack.png"
+    },
+    {
+      "path": "rpg/enemies/cherub-death.png"
+    },
+    {
+      "path": "rpg/enemies/starGuardian-idle.png"
+    },
+    {
+      "path": "rpg/enemies/starGuardian-walk.png"
+    },
+    {
+      "path": "rpg/enemies/starGuardian-attack.png"
+    },
+    {
+      "path": "rpg/enemies/starGuardian-death.png"
+    },
+    {
+      "path": "rpg/enemies/hallowKnight-idle.png"
+    },
+    {
+      "path": "rpg/enemies/hallowKnight-walk.png"
+    },
+    {
+      "path": "rpg/enemies/hallowKnight-attack.png"
+    },
+    {
+      "path": "rpg/enemies/hallowKnight-death.png"
+    },
+    {
+      "path": "rpg/bosses/boss-bogWitch-idle.png"
+    },
+    {
+      "path": "rpg/bosses/boss-bogWitch-walk.png"
+    },
+    {
+      "path": "rpg/bosses/boss-bogWitch-attack.png"
+    },
+    {
+      "path": "rpg/bosses/boss-bogWitch-death.png"
+    },
+    {
+      "path": "rpg/bosses/boss-magmaLord-idle.png"
+    },
+    {
+      "path": "rpg/bosses/boss-magmaLord-walk.png"
+    },
+    {
+      "path": "rpg/bosses/boss-magmaLord-attack.png"
+    },
+    {
+      "path": "rpg/bosses/boss-magmaLord-death.png"
+    },
+    {
+      "path": "rpg/bosses/boss-archon-idle.png"
+    },
+    {
+      "path": "rpg/bosses/boss-archon-walk.png"
+    },
+    {
+      "path": "rpg/bosses/boss-archon-attack.png"
+    },
+    {
+      "path": "rpg/bosses/boss-archon-death.png"
     }
   ],
   "rpg": {

@@ -444,6 +444,857 @@
           "fps": 1
         }
       }
+    },
+    {
+      "id": "bunnyHopper",
+      "name": "Conejo Saltarín",
+      "zone": 1,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/bunnyHopper-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/bunnyHopper-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/bunnyHopper-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/bunnyHopper-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "firefly",
+      "name": "Luciérnaga Brillante",
+      "zone": 1,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/firefly-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/firefly-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/firefly-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/firefly-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "thornBeast",
+      "name": "Bestia Espinosa",
+      "zone": 2,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/thornBeast-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/thornBeast-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/thornBeast-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/thornBeast-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "mossWalker",
+      "name": "Caminante de Musgo",
+      "zone": 2,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/mossWalker-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/mossWalker-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/mossWalker-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/mossWalker-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "cursedKnight",
+      "name": "Caballero Maldito",
+      "zone": 3,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/cursedKnight-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/cursedKnight-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/cursedKnight-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/cursedKnight-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "shadowStalker",
+      "name": "Acechador Sombrío",
+      "zone": 3,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/shadowStalker-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/shadowStalker-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/shadowStalker-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/shadowStalker-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "frostWyrm",
+      "name": "Vermis de Escarcha",
+      "zone": 4,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/frostWyrm-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/frostWyrm-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/frostWyrm-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/frostWyrm-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "blizzardSpirit",
+      "name": "Espíritu de Ventisca",
+      "zone": 4,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/blizzardSpirit-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/blizzardSpirit-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/blizzardSpirit-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/blizzardSpirit-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "voidWalker",
+      "name": "Caminante del Vacío",
+      "zone": 5,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/voidWalker-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/voidWalker-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/voidWalker-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/voidWalker-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "abyssMaw",
+      "name": "Fauces Abisales",
+      "zone": 5,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/abyssMaw-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/abyssMaw-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/abyssMaw-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/abyssMaw-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "soulHarvester",
+      "name": "Cosechador de Almas",
+      "zone": 5,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/soulHarvester-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/soulHarvester-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/soulHarvester-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/soulHarvester-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "bogSlime",
+      "name": "Slime Cienagoso",
+      "zone": 6,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/bogSlime-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/bogSlime-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/bogSlime-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/bogSlime-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "mosquitoSwarm",
+      "name": "Enjambre Mosquito",
+      "zone": 6,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/mosquitoSwarm-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/mosquitoSwarm-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/mosquitoSwarm-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/mosquitoSwarm-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "rotWorm",
+      "name": "Gusano Putrefacto",
+      "zone": 6,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/rotWorm-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/rotWorm-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/rotWorm-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/rotWorm-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "willowWisp",
+      "name": "Fatuo del Sauce",
+      "zone": 6,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/willowWisp-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/willowWisp-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/willowWisp-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/willowWisp-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "lavaElemental",
+      "name": "Elemental de Lava",
+      "zone": 7,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/lavaElemental-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/lavaElemental-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/lavaElemental-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/lavaElemental-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "ashGolem",
+      "name": "Gólem de Ceniza",
+      "zone": 7,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/ashGolem-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/ashGolem-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/ashGolem-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/ashGolem-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "emberBat",
+      "name": "Murciélago de Brasa",
+      "zone": 7,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/emberBat-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/emberBat-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/emberBat-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/emberBat-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "pyroclast",
+      "name": "Piroclasto Vivo",
+      "zone": 7,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/pyroclast-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/pyroclast-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/pyroclast-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/pyroclast-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "lightSentinel",
+      "name": "Centinela de Luz",
+      "zone": 8,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/lightSentinel-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/lightSentinel-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/lightSentinel-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/lightSentinel-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "cherub",
+      "name": "Querubín Guardián",
+      "zone": 8,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/cherub-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/cherub-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/cherub-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/cherub-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "starGuardian",
+      "name": "Guardián Estelar",
+      "zone": 8,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/starGuardian-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/starGuardian-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/starGuardian-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/starGuardian-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
+    },
+    {
+      "id": "hallowKnight",
+      "name": "Caballero Sagrado",
+      "zone": 8,
+      "renderScale": 1.15,
+      "shadow": 0.55,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/enemies/hallowKnight-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "walk": {
+          "sheet": "rpg/enemies/hallowKnight-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        },
+        "attack": {
+          "sheet": "rpg/enemies/hallowKnight-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 11
+        },
+        "death": {
+          "sheet": "rpg/enemies/hallowKnight-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 7
+        }
+      }
     }
   ],
   "bosses": [
@@ -629,6 +1480,117 @@
           "frameW": 64,
           "frameH": 64,
           "fps": 8
+        }
+      }
+    },
+    {
+      "id": "bogWitch",
+      "name": "Bruja del Lodo",
+      "zone": 6,
+      "renderScale": 1.45,
+      "boss": true,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/bosses/boss-bogWitch-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/bosses/boss-bogWitch-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "attack": {
+          "sheet": "rpg/bosses/boss-bogWitch-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "death": {
+          "sheet": "rpg/bosses/boss-bogWitch-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        }
+      }
+    },
+    {
+      "id": "magmaLord",
+      "name": "Señor del Magma",
+      "zone": 7,
+      "renderScale": 1.45,
+      "boss": true,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/bosses/boss-magmaLord-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/bosses/boss-magmaLord-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "attack": {
+          "sheet": "rpg/bosses/boss-magmaLord-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "death": {
+          "sheet": "rpg/bosses/boss-magmaLord-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        }
+      }
+    },
+    {
+      "id": "archon",
+      "name": "El Arcón Eterno",
+      "zone": 8,
+      "renderScale": 1.45,
+      "boss": true,
+      "animations": {
+        "idle": {
+          "sheet": "rpg/bosses/boss-archon-idle.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "walk": {
+          "sheet": "rpg/bosses/boss-archon-walk.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
+        },
+        "attack": {
+          "sheet": "rpg/bosses/boss-archon-attack.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 10
+        },
+        "death": {
+          "sheet": "rpg/bosses/boss-archon-death.png",
+          "frames": 4,
+          "frameW": 64,
+          "frameH": 64,
+          "fps": 6
         }
       }
     }

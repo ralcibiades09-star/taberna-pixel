@@ -10,6 +10,8 @@ import {
 } from '../../shared/rpg.js';
 import { drawCharacter, drawGlow, nameTag, pixelShadow, animFrame, crisp, drawPet } from '../sprites.js';
 import { buffForFood } from '../../shared/social.js';
+import { WorldChunkCache, CHUNK_PX } from '../world/chunkCache.js';
+import { buildOpenWorldProps, syncWorldGates } from '../world/worldBuilder.js';
 
 const T = TILE_UNITS;
 
@@ -22,7 +24,7 @@ function snapEnemyScale(v) { return Math.max(1, Math.round(v * 2) / 2); }
 // Factor de tamaño visual de los jefes respecto al renderScale de sus datos.
 // Un enemigo normal mide (64/4)*1.5 = 24 px; con este mult los jefes quedan
 // aprox. 2x–2.5x el tamaño de un enemigo normal (imponentes, no pasan de 2.5x).
-const BOSS_SIZE_MULT = 1.4;
+const BOSS_SIZE_MULT = 1.15;
 
 /** Silueta blanca de una hoja de sprites (para el destello al recibir un golpe). */
 const _whiteCache = new WeakMap();
@@ -45,7 +47,7 @@ const WORLD_H = RPG_WORLD.h;
 const DIR_VEC = {
   left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
 };
-const ENEMY_COUNT = { pradera: 6, bosque: 8, ruinas: 8, tundra: 7, abismo: 7, cienaga: 6, volcan: 6, celestial: 6 };
+const ENEMY_COUNT = { pradera: 14, bosque: 16, ruinas: 16, tundra: 15, abismo: 15, cienaga: 15, volcan: 15, celestial: 14 };
 
 function cloneRng(seed) {
   return seeded(hashInt(seed));
@@ -54,7 +56,7 @@ function cloneRng(seed) {
 export class AdventureScene extends BaseScene {
   constructor(app, opts = {}) {
     // Spawn en el Campamento Seguro de Pradera - zona segura lejos de jefes y enemigos agresivos
-    const spawn = opts.spawn || { x: 180, y: 1060 };
+    const spawn = opts.spawn || { x: 1120, y: 4680 };
     super(app, {
       key: 'adventure', w: WORLD_W, h: WORLD_H, speed: 88,
       spawn, zoom: opts.zoom ?? 2.0,
@@ -111,6 +113,8 @@ export class AdventureScene extends BaseScene {
     this.stats = Save.rpgStats();
     this.companionState = { x: spawn.x + 18, y: spawn.y + 8, dir: 'down', moving: false, animT: 0, cd: 0 };
     this.hp = this.stats.maxHp;
+    this.chunkCache = new WorldChunkCache(this.assets, WORLD_W, WORLD_H);
+    this.exploredChunks = new Set(Save.rpg().exploredChunks || Array.of());
     this.buildWorld();
     this.spawnAll();
     this.syncRoom(this.room);
@@ -222,6 +226,7 @@ export class AdventureScene extends BaseScene {
   }
 
   buildProps() {
+    buildOpenWorldProps(this);
     // === 1. LAGO TRANQUILO EN EL INICIO (Pradera x: 180, y: 1060) ===
     this.mapDecor.push({
       sortY: -9996,
@@ -477,7 +482,7 @@ export class AdventureScene extends BaseScene {
 
   buildReturnPortal() {
     // Portal en el Campamento Seguro de Pradera - zona de inicio
-    this.returnPortal = { x: 160, y: 1100 };
+    this.returnPortal = { x: 1060, y: 4720 };
     this.objects.push({
       x: this.returnPortal.x, y: this.returnPortal.y, sortY: this.returnPortal.y,
       draw: (ctx) => this.drawPortal(ctx, this.returnPortal.x, this.returnPortal.y),
@@ -526,7 +531,7 @@ export class AdventureScene extends BaseScene {
     const count = ENEMY_COUNT[zone.id] || 6;
     const rnd = cloneRng(4100 + zone.zone * 113);
     // Safe camp area for Pradera (no enemies spawn here)
-    const safeCamp = zone.id === 'pradera' ? { x: 0, y: 1000, w: 320, h: 152 } : null;
+    const safeCamp = zone.id === 'pradera' ? { x: 820, y: 4420, w: 640, h: 560 } : null;
     for (let i = 0; i < count; i++) {
       const type = types[i % types.length];
       let x = zone.rect.x + 100 + rnd() * (zone.rect.w - 200);
@@ -1961,6 +1966,12 @@ export class AdventureScene extends BaseScene {
       this.updateChests(dt);
       this.updateRemotes(dt);
       this.updateZone();
+      syncWorldGates(this);
+      const ecx = Math.floor(this.player.x / CHUNK_PX), ecy = Math.floor(this.player.y / CHUNK_PX);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const k = `${ecx + dx},${ecy + dy}`;
+        if (!this.exploredChunks.has(k)) { this.exploredChunks.add(k); Save.rpg().exploredChunks = Array.from(this.exploredChunks); }
+      }
       this.updateFx(dt);
       this.sendNetwork(dt);
       if (this.dead && this.time >= this.respawnAt) this.respawn();
@@ -2118,69 +2129,18 @@ export class AdventureScene extends BaseScene {
   }
 
   drawTerrain(ctx) {
-    const camX = Math.round(this.camera.x);
-    const camY = Math.round(this.camera.y);
-    const cw = Math.max(1, Math.ceil(this.view.w) + 2 * T);
-    const ch = Math.max(1, Math.ceil(this.view.h) + 2 * T);
-    if (!this._terrainCache) this._terrainCache = { key: '', canvas: null, ctx: null };
-    const cache = this._terrainCache;
-    const key = `${camX},${camY},${cw}x${ch},${this.zone?.id || ''}`;
-    if (cache.key !== key || !cache.canvas) {
-      if (!cache.canvas || cache.canvas.width !== cw || cache.canvas.height !== ch) {
-        cache.canvas = document.createElement('canvas');
-        cache.canvas.width = cw; cache.canvas.height = ch;
-        cache.ctx = cache.canvas.getContext('2d');
-      }
-      const g = cache.ctx;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(0, 0, cw, ch);
-      g.imageSmoothingEnabled = false;
-      this.paintTerrain(g, camX, camY, cw, ch);
-      cache.key = key;
-    }
+    const camX = Math.floor(this.camera.x), camY = Math.floor(this.camera.y);
+    const cx0 = Math.max(0, Math.floor(camX / CHUNK_PX));
+    const cy0 = Math.max(0, Math.floor(camY / CHUNK_PX));
+    const cx1 = Math.min(Math.ceil(WORLD_W / CHUNK_PX) - 1, Math.floor((camX + this.view.w) / CHUNK_PX));
+    const cy1 = Math.min(Math.ceil(WORLD_H / CHUNK_PX) - 1, Math.floor((camY + this.view.h) / CHUNK_PX));
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(cache.canvas, camX, camY);
-  }
-
-  paintTerrain(ctx, camX, camY, viewW, viewH) {
-    const manifest = this.assets.manifest.rpg;
-    if (!manifest) return;
-    const tiles = manifest.tiles;
-    const tw = Math.ceil(this.w / T);
-    const th = Math.ceil(this.h / T);
-    const tx0 = Math.max(0, Math.floor(camX / T) - 1);
-    const ty0 = Math.max(0, Math.floor(camY / T) - 1);
-    const tx1 = Math.min(tw - 1, Math.ceil((camX + viewW) / T) + 1);
-    const ty1 = Math.min(th - 1, Math.ceil((camY + viewH) / T) + 1);
-    const paths = tiles.path || [];
-    for (let ty = ty0; ty <= ty1; ty++) {
-      for (let tx = tx0; tx <= tx1; tx++) {
-        const wx = tx * T + T / 2;
-        const wy = ty * T + T / 2;
-        const zone = zoneAt(wx, wy);
-        let list = tiles.grass;
-        if (zone.id === 'bosque') list = tiles.autumn;
-        else if (zone.id === 'ruinas') list = tiles.ruin;
-        else if (zone.id === 'tundra') list = tiles.ice;
-        else if (zone.id === 'abismo') list = tiles.abyss;
-        const h = Math.abs((tx * 73856093) ^ (ty * 19349663) ^ (zone.zone * 83492791));
-        const isPath = this.isPathTile(tx, ty);
-        let img;
-        if (isPath && paths.length) img = this.assets.img(paths[h % paths.length]);
-        else {
-          // Suelo más calmado: ~85% usa la variante base y el resto reparte las demás.
-          const r = (h >>> 3) % 20;
-          const k = r < 17 || list.length < 2 ? 0 : 1 + (h % (list.length - 1));
-          img = this.assets.img(list[k]);
-        }
-        if (img) ctx.drawImage(img, 0, 0, img.width, img.height, tx * T - camX, ty * T - camY, T, T);
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const chunk = this.chunkCache.getChunk(cx, cy);
+        if (chunk) ctx.drawImage(chunk, cx * CHUNK_PX, cy * CHUNK_PX);
       }
     }
-    // borde del mundo: vacío/agua oscura
-    ctx.fillStyle = '#12101a';
-    const edge = 18;
-    if (camX < edge) ctx.fillRect(0, 0, edge - camX, viewH);
-    if (camY < edge) ctx.fillRect(0, 0, viewW, edge - camY);
   }
 
   isPathTile(tx, ty) {
@@ -2246,8 +2206,7 @@ export class AdventureScene extends BaseScene {
     // Elite enemies (higher tier zones) get 1.5x scale
     const isElite = def.zone >= 4 || (def.zone === 3 && (e.type === 'skeleton' || e.type === 'flyingEye'));
     const scale = baseScale * (isElite ? 1.5 : 1.0);
-    const dw = (meta.frameW / TEX_SCALE) * scale;
-    const dh = (meta.frameH / TEX_SCALE) * scale;
+    const rawDw = (meta.frameW / TEX_SCALE) * scale; const rawDh = (meta.frameH / TEX_SCALE) * scale; const fit = rawDh > 64 ? 64 / rawDh : 1; const dw = Math.round(rawDw * fit); const dh = Math.round(rawDh * fit);
     const alpha = e.dead ? Math.max(0, 1 - e.deathT / 1.8) : 1;
     const phase = this.time * (e.moving ? 11 : 4.2) + (e.seed || 0);
     // Squash & stretch + rebote de paso + inclinación orgánica
@@ -2396,7 +2355,7 @@ export class AdventureScene extends BaseScene {
   /** Silueta temporal de boss: cuerpo grande de color + barra de vida + nombre. */
   drawBossFallback(ctx, b, def) {
     const color = def.color || '#9c76c8';
-    const dw = 30 * (def.renderScale || 1) * BOSS_SIZE_MULT, dh = 34 * (def.renderScale || 1) * BOSS_SIZE_MULT;
+    const dw = 44, dh = 52;
     const alpha = b.dead ? Math.max(0, 1 - b.deathT / 3) : 1;
     const x = Math.round(b.x), y = Math.round(b.y);
     pixelShadow(ctx, x, y + 2, dw * 0.65, 0.35);
@@ -2444,8 +2403,7 @@ export class AdventureScene extends BaseScene {
     const sx = (idx % cols) * meta.frameW;
     const sy = Math.floor(idx / cols) * meta.frameH;
     const scale = (def.renderScale || 1) * BOSS_SIZE_MULT;
-    const dw = (meta.frameW / TEX_SCALE) * scale;
-    const dh = (meta.frameH / TEX_SCALE) * scale;
+    const rawDw = (meta.frameW / TEX_SCALE) * scale; const rawDh = (meta.frameH / TEX_SCALE) * scale; const fit = rawDh > 64 ? 64 / rawDh : 1; const dw = Math.round(rawDw * fit); const dh = Math.round(rawDh * fit);
     const alpha = b.dead ? Math.max(0, 1 - b.deathT / 3) : 1;
     const isMoving = b.state === 'idle' && b.moving;
     const phase = this.time * (isMoving ? 7.5 : 3.2) + (b.seed || 0);
@@ -2916,6 +2874,14 @@ export class AdventureScene extends BaseScene {
     ctx.strokeStyle = '#1b1424';
     ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(this.player.x * sx - ps / 2), Math.round(this.player.y * sy - ps / 2), ps, ps);
+    if (this.exploredChunks && this.exploredChunks.size > 0) {
+      const cols = Math.ceil(WORLD_W / CHUNK_PX), rows = Math.ceil(WORLD_H / CHUNK_PX);
+      const cw = (CHUNK_PX / WORLD_W) * w, ch = (CHUNK_PX / WORLD_H) * h;
+      ctx.fillStyle = "rgba(12, 10, 20, 0.86)";
+      for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+        if (!this.exploredChunks.has(cx + "," + cy)) ctx.fillRect(cx * cw, cy * ch, cw + 0.5, ch + 0.5);
+      }
+    }
     // brújula
     ctx.fillStyle = 'rgba(243,233,198,.8)';
     ctx.font = `${big ? 9 : 6}px "Jersey 10", sans-serif`;

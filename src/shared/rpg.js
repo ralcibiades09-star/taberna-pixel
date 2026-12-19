@@ -5,8 +5,8 @@
  */
 
 export const RPG_MAX_LEVEL = 60;
-export const RPG_WORLD = { w: 2560, h: 1408 };
-export const ADVENTURE_BOUNDS = { minX: 30, maxX: 2530, minY: 30, maxY: 1378 };
+export const RPG_WORLD = { w: 8192, h: 6144, tilesW: 512, tilesH: 384 };
+export const ADVENTURE_BOUNDS = { minX: 48, maxX: 8144, minY: 48, maxY: 6096 };
 
 export const RPG_RARITIES = {
   comun: { id: 'comun', name: 'Común', color: '#b7b0a4', glow: '#8d8578', mult: 1 },
@@ -18,117 +18,311 @@ export const RPG_RARITIES = {
 
 export const RPG_ZONES = [
   {
-    id: "pradera", zone: 1, name: "Lago y Pradera Verde", short: "Pradera",
-    kicker: "Zona 1 · Nv. 1–2 · Tranquila", level: [1, 2], color: "#6f9a4e", accent: "#a8c46b",
-    rect: { x: 0, y: 640, w: 960, h: 512 },
-    spawn: { x: 180, y: 1060 }, bossSpawn: { x: 780, y: 740 }, bossId: "golem",
-    enemies: ["slime", "mushroom", "tinyZombie"],
-    subzones: [
-      { id: "pradera_lago", name: "Orilla del Lago Tranquilo", rect: { x: 0, y: 920, w: 420, h: 232 } },
-      { id: "pradera_central", name: "Sendero de la Pradera", rect: { x: 420, y: 840, w: 300, h: 312 } },
-      { id: "pradera_altar", name: "Claro del Guardián", rect: { x: 640, y: 640, w: 320, h: 260 } },
+    "id": "pradera",
+    "zone": 1,
+    "name": "Pradera Verde y Aldea Central",
+    "short": "Pradera",
+    "kicker": "Región 1 · Nv. 1–2 · Zona Inicial",
+    "level": [
+      1,
+      2
     ],
-    description: "Un lago sereno y praderas verdes para explorar con calma.",
+    "color": "#6f9a4e",
+    "accent": "#a8c46b",
+    "rect": {
+      "x": 0,
+      "y": 3840,
+      "w": 2880,
+      "h": 2304
+    },
+    "spawn": {
+      "x": 1120,
+      "y": 4680
+    },
+    "bossSpawn": {
+      "x": 2480,
+      "y": 4320
+    },
+    "bossId": "golem",
+    "enemies": [
+      "slime",
+      "mushroom",
+      "tinyZombie",
+      "bunnyHopper",
+      "firefly"
+    ],
+    "subzones": [],
+    "description": "Aldea inicial, cultivos, ríos cristalinos y caminos hacia el reino."
   },
   {
-    id: "bosque", zone: 2, name: "Bosque Otoñal", short: "Bosque",
-    kicker: "Zona 2 · Nv. 3–4 · Normal", level: [3, 4], color: "#a06a36", accent: "#e2a45a",
-    rect: { x: 0, y: 0, w: 960, h: 640 },
-    spawn: { x: 260, y: 560 }, bossSpawn: { x: 500, y: 180 }, bossId: "nightborne",
-    enemies: ["bombGoblin", "orc", "pumpkin"],
-    subzones: [
-      { id: "bosque_entrada", name: "Lindes del Bosque", rect: { x: 0, y: 440, w: 480, h: 200 } },
-      { id: "bosque_profundo", name: "Arboleda de Cobre", rect: { x: 0, y: 0, w: 960, h: 440 } },
+    "id": "bosque",
+    "zone": 2,
+    "name": "Bosque Encantado",
+    "short": "Bosque",
+    "kicker": "Región 2 · Nv. 3–4 · Espesura",
+    "level": [
+      3,
+      4
     ],
-    description: "Hojas de cobre, duendes bomberos y senderos antiguos.",
+    "color": "#4d7c3f",
+    "accent": "#e2a45a",
+    "rect": {
+      "x": 0,
+      "y": 1792,
+      "w": 2560,
+      "h": 2048
+    },
+    "spawn": {
+      "x": 1120,
+      "y": 3560
+    },
+    "bossSpawn": {
+      "x": 1180,
+      "y": 2180
+    },
+    "bossId": "nightborne",
+    "enemies": [
+      "bombGoblin",
+      "orc",
+      "pumpkin",
+      "thornBeast",
+      "mossWalker"
+    ],
+    "subzones": [],
+    "description": "Árboles gigantes, niebla mágica, aldeas élficas y ruinas cubiertas de musgo."
   },
   {
-    id: "ruinas", zone: 3, name: "Mazmorra de las Ruinas", short: "Ruinas",
-    kicker: "Zona 3 · Nv. 5–6 · Difícil", level: [5, 6], color: "#5b5b68", accent: "#9d7eb5",
-    rect: { x: 960, y: 0, w: 640, h: 1152 },
-    spawn: { x: 1120, y: 1020 }, bossSpawn: { x: 1280, y: 240 }, bossId: "necromancer",
-    enemies: ["skeleton", "flyingEye", "doc"],
-    subzones: [
-      { id: "ruinas_entrada", name: "Atrio de Piedra", rect: { x: 960, y: 800, w: 640, h: 352 } },
-      { id: "ruinas_sala", name: "Galería Clásica", rect: { x: 960, y: 400, w: 640, h: 400 } },
-      { id: "ruinas_cripta", name: "Cámara del Nigromante", rect: { x: 960, y: 0, w: 640, h: 400 } },
+    "id": "ruinas",
+    "zone": 3,
+    "name": "Ruinas Antiguas",
+    "short": "Ruinas",
+    "kicker": "Región 3 · Nv. 5–6 · Civilización Perdida",
+    "level": [
+      5,
+      6
     ],
-    description: "Pasillos de piedra ordenados, columnas antiguas y cofres ocultos.",
+    "color": "#686272",
+    "accent": "#b896d4",
+    "rect": {
+      "x": 2880,
+      "y": 3680,
+      "w": 2560,
+      "h": 2464
+    },
+    "spawn": {
+      "x": 3160,
+      "y": 4680
+    },
+    "bossSpawn": {
+      "x": 4680,
+      "y": 4220
+    },
+    "bossId": "necromancer",
+    "enemies": [
+      "skeleton",
+      "flyingEye",
+      "doc",
+      "cursedKnight",
+      "shadowStalker"
+    ],
+    "subzones": [],
+    "description": "Templos de piedra, puentes antiguos, catacumbas y guardianes eternos."
   },
   {
-    id: "tundra", zone: 4, name: "Tundra Helada", short: "Tundra",
-    kicker: "Zona 4 · Nv. 7–8 · Muy difícil", level: [7, 8], color: "#8fc4d8", accent: "#d6f2ff",
-    rect: { x: 1600, y: 0, w: 960, h: 700 },
-    spawn: { x: 1740, y: 580 }, bossSpawn: { x: 2240, y: 220 }, bossId: "frost",
-    enemies: ["iceBeast", "fallenKnight"],
-    subzones: [
-      { id: "tundra_entrada", name: "Paso Glaciar", rect: { x: 1600, y: 400, w: 960, h: 300 } },
-      { id: "tundra_cima", name: "Fortaleza de Escarcha", rect: { x: 1600, y: 0, w: 960, h: 400 } },
+    "id": "tundra",
+    "zone": 4,
+    "name": "Tundra Helada",
+    "short": "Tundra",
+    "kicker": "Región 4 · Nv. 7–8 · Alta Montaña",
+    "level": [
+      7,
+      8
     ],
-    description: "Nieve eterna, cristales de hielo y guardianes congelados.",
+    "color": "#8fc4d8",
+    "accent": "#d6f2ff",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 2880,
+      "h": 1792
+    },
+    "spawn": {
+      "x": 1440,
+      "y": 1560
+    },
+    "bossSpawn": {
+      "x": 1360,
+      "y": 480
+    },
+    "bossId": "frost",
+    "enemies": [
+      "iceBeast",
+      "fallenKnight",
+      "frostWyrm",
+      "blizzardSpirit"
+    ],
+    "subzones": [],
+    "description": "Cordilleras heladas, glaciares, lagos congelados y ventiscas."
   },
   {
-    id: "abismo", zone: 5, name: "Abismo del Segador", short: "Abismo",
-    kicker: "Zona 5 · Nv. 9–10 · Final", level: [9, 10], color: "#4a2c5e", accent: "#d06ce0",
-    rect: { x: 1600, y: 700, w: 960, h: 708 },
-    spawn: { x: 1740, y: 840 }, bossSpawn: { x: 2260, y: 1180 }, bossId: "bringer",
-    enemies: ["specter", "fallenKnight"],
-    subzones: [
-      { id: "abismo_entrada", name: "Umbral Oscuro", rect: { x: 1600, y: 700, w: 960, h: 350 } },
-      { id: "abismo_camara", name: "Santuario Final", rect: { x: 1600, y: 1050, w: 960, h: 358 } },
+    "id": "abismo",
+    "zone": 5,
+    "name": "Abismo del Segador",
+    "short": "Abismo",
+    "kicker": "Región 5 · Nv. 9–10 · Tierras Malditas",
+    "level": [
+      9,
+      10
     ],
-    description: "El desafío final del reino.",
+    "color": "#4a2c5e",
+    "accent": "#d06ce0",
+    "rect": {
+      "x": 2560,
+      "y": 0,
+      "w": 2048,
+      "h": 2048
+    },
+    "spawn": {
+      "x": 2820,
+      "y": 1020
+    },
+    "bossSpawn": {
+      "x": 3780,
+      "y": 760
+    },
+    "bossId": "bringer",
+    "enemies": [
+      "specter",
+      "fallenKnight",
+      "voidWalker",
+      "abyssMaw",
+      "soulHarvester"
+    ],
+    "subzones": [],
+    "description": "Tierras malditas, torres demoníacas, ríos oscuros y arenas del vacío."
   },
   {
-    id: "cienaga", zone: 6, name: "Ciénaga del Sauce Llorón", short: "Ciénaga",
-    kicker: "Zona 6 · Nv. 11–12 · Traicionera", level: [11, 12], color: "#2a4a2a", accent: "#6a9a5a",
-    rect: { x: 0, y: 1152, w: 533, h: 256 },
-    spawn: { x: 180, y: 1280 }, bossSpawn: { x: 400, y: 1200 }, bossId: "bogWitch",
-    enemies: ["bogSlime", "mosquitoSwarm", "rotWorm", "willowWisp"],
-    subzones: [
-      { id: "cienaga_orilla", name: "Orilla del Lodo", rect: { x: 0, y: 1152, w: 533, h: 100 } },
-      { id: "cienaga_sauce", name: "Sauce Llorón", rect: { x: 150, y: 1200, w: 233, h: 120 } },
+    "id": "cienaga",
+    "zone": 6,
+    "name": "Ciénaga del Sauce Llorón",
+    "short": "Ciénaga",
+    "kicker": "Región 6 · Nv. 11–12 · Pantano Profundo",
+    "level": [
+      11,
+      12
     ],
-    description: "El sauce llorón es su trono, la ciénaga su reino.",
+    "color": "#2f5233",
+    "accent": "#7ab868",
+    "rect": {
+      "x": 5440,
+      "y": 2560,
+      "w": 2752,
+      "h": 3584
+    },
+    "spawn": {
+      "x": 5720,
+      "y": 4480
+    },
+    "bossSpawn": {
+      "x": 7180,
+      "y": 4120
+    },
+    "bossId": "bogWitch",
+    "enemies": [
+      "bogSlime",
+      "mosquitoSwarm",
+      "rotWorm",
+      "willowWisp"
+    ],
+    "subzones": [],
+    "description": "Pantanos profundos, aguas venenosas, cabañas de brujas y ruinas sumergidas."
   },
   {
-    id: "volcan", zone: 7, name: "Volcán de Magma Vivo", short: "Volcán",
-    kicker: "Zona 7 · Nv. 13–14 · Incandescente", level: [13, 14], color: "#aa2a1a", accent: "#ff6a3a",
-    rect: { x: 533, y: 1152, w: 533, h: 256 },
-    spawn: { x: 720, y: 1280 }, bossSpawn: { x: 850, y: 1200 }, bossId: "magmaLord",
-    enemies: ["lavaElemental", "ashGolem", "emberBat", "pyroclast"],
-    subzones: [
-      { id: "volcan_base", name: "Laderas de Ceniza", rect: { x: 533, y: 1152, w: 533, h: 100 } },
-      { id: "volcan_crater", name: "Cráter Ardiente", rect: { x: 650, y: 1200, w: 233, h: 120 } },
+    "id": "volcan",
+    "zone": 7,
+    "name": "Volcán Infernal",
+    "short": "Volcán",
+    "kicker": "Región 7 · Nv. 13–14 · Tierra de Magma",
+    "level": [
+      13,
+      14
     ],
-    description: "El volcán late con su corazón de fuego.",
+    "color": "#9e2a1b",
+    "accent": "#ff6a3a",
+    "rect": {
+      "x": 4608,
+      "y": 0,
+      "w": 2048,
+      "h": 2560
+    },
+    "spawn": {
+      "x": 4880,
+      "y": 1480
+    },
+    "bossSpawn": {
+      "x": 5720,
+      "y": 680
+    },
+    "bossId": "magmaLord",
+    "enemies": [
+      "lavaElemental",
+      "ashGolem",
+      "emberBat",
+      "pyroclast"
+    ],
+    "subzones": [],
+    "description": "Ríos de magma, lagos de lava, puentes de piedra y templos de fuego."
   },
   {
-    id: "celestial", zone: 8, name: "Cumbre Celestial", short: "Celestial",
-    kicker: "Zona 8 · Nv. 15–16 · Divina", level: [15, 16], color: "#f8e8c8", accent: "#fff8d8",
-    rect: { x: 1066, y: 1152, w: 534, h: 256 },
-    spawn: { x: 1240, y: 1280 }, bossSpawn: { x: 1380, y: 1200 }, bossId: "archon",
-    enemies: ["lightSentinel", "cherub", "starGuardian", "hallowKnight"],
-    subzones: [
-      { id: "celestial_ascenso", name: "Escalera de Luz", rect: { x: 1066, y: 1152, w: 534, h: 100 } },
-      { id: "celestial_cumbre", name: "Trono del Arcón", rect: { x: 1150, y: 1200, w: 234, h: 120 } },
+    "id": "celestial",
+    "zone": 8,
+    "name": "Reino Celestial",
+    "short": "Celestial",
+    "kicker": "Región 8 · Nv. 15–16 · Cumbre Final",
+    "level": [
+      15,
+      16
     ],
-    description: "La luz más pura juzga a quienes se atreven a ascender.",
-  },
+    "color": "#e8d5a8",
+    "accent": "#fff8d8",
+    "rect": {
+      "x": 6656,
+      "y": 0,
+      "w": 1536,
+      "h": 2560
+    },
+    "spawn": {
+      "x": 7120,
+      "y": 2180
+    },
+    "bossSpawn": {
+      "x": 7420,
+      "y": 540
+    },
+    "bossId": "archon",
+    "enemies": [
+      "lightSentinel",
+      "cherub",
+      "starGuardian",
+      "hallowKnight"
+    ],
+    "subzones": [],
+    "description": "Islas flotantes, cascadas celestiales, jardines mágicos y el trono final."
+  }
+];
+export const WORLD_GATES = [
+  { id: "gate_bosque", name: "Portón del Bosque Encantado", x: 1120, y: 3840, w: 180, h: 48, reqText: "Salida A: Sube a Nivel 2 o derrota 3 enemigos en Pradera.", check: (r) => (r?.level || 1) >= 2 || (r?.stats?.kills || 0) >= 3 },
+  { id: "gate_ruinas", name: "Fortaleza de las Ruinas Antiguas", x: 2880, y: 4680, w: 48, h: 180, reqText: "Salida B: Derrota al Mecha-Stone Golem en la Fortaleza del Guardián.", check: (r) => !!r?.trophies?.golem },
+  { id: "gate_tundra", name: "Paso de Montaña – Ruta Bloqueada", x: 1440, y: 1792, w: 180, h: 48, reqText: "Salida C: Necesitas la Llave del Guardián (derrota al NightBorne en el Bosque).", check: (r) => !!r?.trophies?.nightborne },
+  { id: "gate_abismo", name: "Umbral del Abismo", x: 2560, y: 1020, w: 48, h: 180, reqText: "Derrota al Frost Guardian en la Tundra Helada.", check: (r) => !!r?.trophies?.frost },
+  { id: "gate_cienaga", name: "Puente de la Ciénaga Profunda", x: 5440, y: 4480, w: 48, h: 180, reqText: "Derrota al Necromancer en las Ruinas Antiguas.", check: (r) => !!r?.trophies?.necromancer },
+  { id: "gate_volcan", name: "Desfiladero del Volcán Infernal", x: 4608, y: 1480, w: 48, h: 180, reqText: "Derrota al Bringer of Death en el Abismo.", check: (r) => !!r?.trophies?.bringer },
+  { id: "gate_celestial", name: "Escalera al Reino Celestial", x: 7120, y: 2560, w: 180, h: 48, reqText: "Derrota a la Bruja del Lodo y al Señor del Magma.", check: (r) => !!r?.trophies?.bogWitch && !!r?.trophies?.magmaLord }
 ];
 
 export const ZONE_BY_ID = Object.fromEntries(RPG_ZONES.map((z) => [z.id, z]));
 
-export function zoneAt(x, y) {
-  if (y >= 1152) {
-    if (x < 533) return ZONE_BY_ID.cienaga;
-    if (x < 1066) return ZONE_BY_ID.volcan;
-    return ZONE_BY_ID.celestial;
-  }
-  if (x < 960) return y < 640 ? ZONE_BY_ID.bosque : ZONE_BY_ID.pradera;
-  if (x >= 1600) return y < 700 ? ZONE_BY_ID.tundra : ZONE_BY_ID.abismo;
-  return ZONE_BY_ID.ruinas;
-}
+export function zoneAt(x, y) { for (const z of RPG_ZONES) if (x >= z.rect.x && x < z.rect.x + z.rect.w && y >= z.rect.y && y < z.rect.y + z.rect.h) return z; return RPG_ZONES.at(0); }
 
 export function zoneOfEnemy(type) {
   return RPG_ENEMIES[type]?.zone || 1;
