@@ -14,6 +14,7 @@ import { WorldChunkCache, CHUNK_PX } from '../world/chunkCache.js';
 import { sampleContinent, CONTINENT_ROADS } from '../world/continentMap.js';
 import { buildOpenWorldProps, syncWorldGates, WORLD_LANDMARKS } from '../world/worldBuilder.js';
 import { drawQuestHud, discoverNearbyLandmark, triggerCursedChestAmbush } from '../world/questTravel.js';
+import { initSkillsAndEvents, updateSkillsAndEvents, drawSkillsAndProjectiles, drawSkillsHud } from '../world/combatSkillsAndEvents.js';
 
 const T = TILE_UNITS;
 
@@ -118,6 +119,7 @@ export class AdventureScene extends BaseScene {
     this.chunkCache = new WorldChunkCache(this.assets, WORLD_W, WORLD_H);
     this.exploredChunks = new Set(Save.rpg().exploredChunks || Array.of());
     this.buildWorld();
+    initSkillsAndEvents(this);
     this.spawnAll();
     this.syncRoom(this.room);
     this.enterZone(zoneAt(spawn.x, spawn.y), true);
@@ -1976,6 +1978,7 @@ export class AdventureScene extends BaseScene {
       if (this._saveFogTimer > 5) { this._saveFogTimer = 0; Save.persist(); }
       syncWorldGates(this);
       discoverNearbyLandmark(this);
+      updateSkillsAndEvents(this, dt);
       const ecx = Math.floor(this.player.x / CHUNK_PX), ecy = Math.floor(this.player.y / CHUNK_PX);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const k = `${ecx + dx},${ecy + dy}`;
