@@ -813,9 +813,9 @@ export function forgeCost(rpg, slot) {
   const gear = RPG_GEAR[rpg?.gear?.[slot]];
   const base = gear ? gear.value || 40 : 40;
   return {
-    coins: Math.round(base * 0.35 + level * 45 + (gear?.rarity === 'legendario' ? 80 : 0)),
+    coins: Math.round((Math.round(base * 0.35 + level * 45 + (gear?.rarity === 'legendario' ? 80 : 0))) * 1.85),
     material: slot === 'weapon' ? 'hierro' : 'hueso',
-    amount: 1 + Math.floor(level / 2),
+    amount: Math.ceil((1 + Math.floor(level / 2)) * 1.5),
     next: level + 1,
   };
 }

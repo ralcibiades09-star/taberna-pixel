@@ -5,12 +5,12 @@ import { DEFAULT_RPG, RPG_GEAR, RPG_MAX_LEVEL, RPG_INVENTORY_SIZE, RPG_HOTBAR_SL
 const KEY = 'taberna-pixel-save-v1';
 
 export const UPGRADE_BASE = {
-  garden: { price: 45, max: 4 },
-  forage: { price: 50, max: 3 },
-  boots: { price: 60, max: 3 },
-  lucky: { price: 70, max: 3 },
-  room: { price: 80, max: 3 },
-  chest: { price: 65, max: 3 },
+  garden: { price: 81, max: 4 },
+  forage: { price: 90, max: 3 },
+  boots: { price: 108, max: 3 },
+  lucky: { price: 126, max: 3 },
+  room: { price: 144, max: 3 },
+  chest: { price: 117, max: 3 },
 };
 
 const STARTER_INVENTORY = {

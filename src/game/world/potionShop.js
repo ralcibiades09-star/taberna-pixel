@@ -1,16 +1,16 @@
 import { Save } from '../../core/save.js';
 
 const SHOP_CYCLE = [
-  { id: 'pot1', label: '1 Poción de Vida', cost: 20, buy: () => Save.addPotion(1) },
-  { id: 'pot5', label: 'Pack x5 Pociones de Vida', cost: 85, buy: () => Save.addPotion(5) },
-  { id: 'xp150', label: 'Elixir de Sabiduría (+150 XP)', cost: 110, buy: (scene) => { Save.addRpgXp(150); scene.recalcStats(true); } },
+  { id: 'pot1', label: '1 Poción de Vida', cost: 45, buy: () => Save.addPotion(1) },
+  { id: 'pot5', label: 'Pack x5 Pociones de Vida', cost: 195, buy: () => Save.addPotion(5) },
+  { id: 'xp150', label: 'Elixir de Sabiduría (+150 XP)', cost: 260, buy: (scene) => { Save.addRpgXp(150); scene.recalcStats(true); } },
 ];
 
 export function openPotionMarket(scene) {
   const coins = Save.data.coins || 0;
   // Si tiene menos de 20 monedas, abre inventario; si tiene oro, compra el mejor artículo disponible o cicla ofertas
-  if (coins < 20) {
-    scene.app.ui.toast(`Mercado: Necesitas al menos 20 monedas para comprar pociones (tienes ${coins}).`, 'warn', 4200);
+  if (coins < 45) {
+    scene.app.ui.toast(`Mercado: Necesitas al menos 45 monedas para comprar pociones (tienes ${coins}).`, 'warn', 4200);
     scene.app.ui.openEquipment(scene);
     return;
   }
