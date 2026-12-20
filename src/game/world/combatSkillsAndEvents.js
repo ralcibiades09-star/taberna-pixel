@@ -20,6 +20,21 @@ export function initSkillsAndEvents(scene) {
     else if (k === 'r') castSkill(scene, 'aegis');
   };
   window.addEventListener('keydown', scene._onSkillKey);
+  scene._onSkillClick = (ev) => {
+    if (scene.app.ui.modalOpen || scene.dead) return;
+    const rect = scene.app.canvas.getBoundingClientRect();
+    const vx = ((ev.clientX - rect.left) / rect.width) * scene.view.w;
+    const vy = ((ev.clientY - rect.top) / rect.height) * scene.view.h;
+    const startX = Math.round(scene.view.w / 2 - 84);
+    const y = scene.view.h - 36;
+    if (vy >= y - 4 && vy <= y + 30) {
+      SKILL_DEFS.forEach((s, idx) => {
+        const bx = startX + idx * 58;
+        if (vx >= bx && vx <= bx + 52) castSkill(scene, s.id);
+      });
+    }
+  };
+  scene.app.canvas.addEventListener('pointerdown', scene._onSkillClick);
 }
 
 export function castSkill(scene, skillId) {
