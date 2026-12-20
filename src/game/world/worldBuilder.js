@@ -1,3 +1,4 @@
+import { openPotionMarket } from "./potionShop.js";
 import { useBlacksmithForge, buildDungeonPuzzles, showBestiarySummary } from "./dungeonsAndForge.js";
 import { interactNpcQuest, cycleFastTravel } from "./questTravel.js";
 import { dist, seeded, hashInt } from '../../core/utils.js';
@@ -40,7 +41,7 @@ export function buildOpenWorldProps(scene) {
   const buildings = [
     [1400, 4610, 76, 44, '#9e3a2b', '#c9b496', 'TABERNA CENTRAL', () => scene.app.ui.openAdventureExit(scene)],
     [1570, 4610, 68, 40, '#4a5568', '#a0aec0', 'HERRERÍA (+FORJA)', () => useBlacksmithForge(scene)],
-    [1580, 4790, 64, 38, '#2f6f4e', '#d6c299', 'MERCADO', () => scene.app.ui.openEquipment(scene)],
+    [1580, 4790, 64, 38, '#2f6f4e', '#d6c299', 'TIENDA POCIONES', () => openPotionMarket(scene)],
     [1380, 4790, 62, 36, '#7a4b2a', '#cbb58c', 'POSADA', () => scene.healPlayer(999, true)],
   ];
   for (const [bx, by, bw, bh, rc, wc, lbl, act] of buildings) {
