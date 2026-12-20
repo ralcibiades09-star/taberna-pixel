@@ -142,6 +142,8 @@ function migrate(raw) {
       trophies: { ...base.rpg.trophies, ...(raw.rpg?.trophies || {}) },
       keys: { ...(raw.rpg?.keys || {}) },
       exploredChunks: Array.isArray(raw.rpg?.exploredChunks) ? raw.rpg.exploredChunks : [],
+      quests: { ...(raw.rpg?.quests || {}) },
+      discoveredShrines: Array.isArray(raw.rpg?.discoveredShrines) ? raw.rpg.discoveredShrines : ["capital"],
       stats: { ...base.rpg.stats, ...(raw.rpg?.stats || {}) },
       bag: Array.isArray(raw.rpg?.bag) ? raw.rpg.bag.filter((it) => it && RPG_GEAR[it.id]).slice(0, RPG_INVENTORY_SIZE) : [],
       hotbar: normalizeHotbar(raw.rpg?.hotbar),

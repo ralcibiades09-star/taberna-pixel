@@ -13,6 +13,7 @@ import { buffForFood } from '../../shared/social.js';
 import { WorldChunkCache, CHUNK_PX } from '../world/chunkCache.js';
 import { sampleContinent, CONTINENT_ROADS } from '../world/continentMap.js';
 import { buildOpenWorldProps, syncWorldGates, WORLD_LANDMARKS } from '../world/worldBuilder.js';
+import { drawQuestHud, discoverNearbyLandmark, triggerCursedChestAmbush } from '../world/questTravel.js';
 
 const T = TILE_UNITS;
 
@@ -1974,6 +1975,7 @@ export class AdventureScene extends BaseScene {
       this._saveFogTimer = (this._saveFogTimer || 0) + dt;
       if (this._saveFogTimer > 5) { this._saveFogTimer = 0; Save.persist(); }
       syncWorldGates(this);
+      discoverNearbyLandmark(this);
       const ecx = Math.floor(this.player.x / CHUNK_PX), ecy = Math.floor(this.player.y / CHUNK_PX);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const k = `${ecx + dx},${ecy + dy}`;

@@ -1,3 +1,4 @@
+import { interactNpcQuest, cycleFastTravel } from "./questTravel.js";
 import { dist, seeded, hashInt } from '../../core/utils.js';
 import { RPG_ZONES } from '../../shared/rpg.js';
 import { Save } from '../../core/save.js';
@@ -99,9 +100,16 @@ export function buildOpenWorldProps(scene) {
       ctx.fillText(npc.name, npc.x, npc.y - 27); ctx.restore();
     }});
     scene.solids.push({ x: npc.x - 5, y: npc.y - 6, w: 10, h: 6 });
-    scene.baseInteractables.push({ id: npc.id, x: npc.x, y: npc.y + 4, radius: 36, priority: 14, icon: '💬', label: `Hablar con ${npc.name}`, sub: npc.msg, action: () => scene.app.ui.toast(`${npc.name}: "${npc.msg}"`, 'info', 5200) });
+    scene.baseInteractables.push({ id: npc.id, x: npc.x, y: npc.y + 4, radius: 36, priority: 14, icon: '💬', label: `Hablar con ${npc.name}`, sub: npc.msg, action: () => interactNpcQuest(scene, npc) });
   }
 
+  for (const lm of WORLD_LANDMARKS) {
+    scene.baseInteractables.push({
+      id: "ft-" + lm.id, x: lm.x + 28, y: lm.y + 18, radius: 38, priority: 11, icon: "✦",
+      label: "Piedra de Viaje Rápido", sub: "Teletranspórtate entre ciudades descubiertas.",
+      action: () => cycleFastTravel(scene),
+    });
+  }
   scene.gateSolids = [];
   for (const gate of CONTINENT_GATES) {
     const solid = { x: gate.x - gate.w / 2, y: gate.y - gate.h / 2, w: gate.w, h: gate.h };
