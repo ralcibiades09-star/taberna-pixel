@@ -1,3 +1,4 @@
+import { useBlacksmithForge, buildDungeonPuzzles, showBestiarySummary } from "./dungeonsAndForge.js";
 import { interactNpcQuest, cycleFastTravel } from "./questTravel.js";
 import { dist, seeded, hashInt } from '../../core/utils.js';
 import { RPG_ZONES } from '../../shared/rpg.js';
@@ -38,7 +39,7 @@ export function buildOpenWorldProps(scene) {
 
   const buildings = [
     [1400, 4610, 76, 44, '#9e3a2b', '#c9b496', 'TABERNA CENTRAL', () => scene.app.ui.openAdventureExit(scene)],
-    [1570, 4610, 68, 40, '#4a5568', '#a0aec0', 'HERRERÍA', () => scene.app.ui.openEquipment(scene)],
+    [1570, 4610, 68, 40, '#4a5568', '#a0aec0', 'HERRERÍA (+FORJA)', () => useBlacksmithForge(scene)],
     [1580, 4790, 64, 38, '#2f6f4e', '#d6c299', 'MERCADO', () => scene.app.ui.openEquipment(scene)],
     [1380, 4790, 62, 36, '#7a4b2a', '#cbb58c', 'POSADA', () => scene.healPlayer(999, true)],
   ];
@@ -110,6 +111,12 @@ export function buildOpenWorldProps(scene) {
       action: () => cycleFastTravel(scene),
     });
   }
+  buildDungeonPuzzles(scene);
+  scene.baseInteractables.push({
+    id: "bestiary-stand", x: 1480, y: 4635, radius: 36, priority: 13, icon: "📖",
+    label: "Atril del Bestiario", sub: "Consulta tu progreso de caza y jefes derrotados.",
+    action: () => showBestiarySummary(scene),
+  });
   scene.gateSolids = [];
   for (const gate of CONTINENT_GATES) {
     const solid = { x: gate.x - gate.w / 2, y: gate.y - gate.h / 2, w: gate.w, h: gate.h };
