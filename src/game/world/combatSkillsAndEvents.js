@@ -2,7 +2,7 @@ import { Save } from '../../core/save.js';
 import { RPG_ZONES } from '../../shared/rpg.js';
 
 export const SKILL_DEFS = [
-  { id: 'whirlwind', key: 'Q', name: 'Tajo Giratorio', cd: 4.5, color: '#ffd45e', desc: 'Daño en área alrededor del héroe.' },
+  { id: 'whirlwind', key: 'Q', name: 'Tajo Giratorio', cd: 2.8, color: '#ffd45e', desc: 'Daño en área alrededor del héroe.' },
   { id: 'firebolt', key: 'E', name: 'Descarga Arcana', cd: 3.5, color: '#ff6a3a', desc: 'Proyectil mágico perforante.' },
   { id: 'aegis', key: 'R', name: 'Aura Sanadora', cd: 10.0, color: '#66e88a', desc: 'Restaura 35% HP y otorga escudo.' },
 ];

@@ -280,185 +280,185 @@ export function zoneAt(x, y) { return sampleContinent(x, y).zone; }
 /** Enemigos normales. HP y daño según la tabla de dificultad del encargo. */
 export const RPG_ENEMIES = {
   slime: {
-    id: 'slime', name: 'Slime', zone: 1, hp: 114, dmg: 8, speed: 34, xp: 14,
+    id: 'slime', name: 'Slime', zone: 1, hp: 114, dmg: 8, speed: 34, xp: 19,
     radius: 7, aggro: 150, range: 20, cooldown: 1.45, coins: [2, 5], kind: 'melee',
     materials: ['hierro'], color: '#7dc45a', boss: false, renderScale: 1.5,
   },
   mushroom: {
-    id: 'mushroom', name: 'Hongo', zone: 1, hp: 114, dmg: 8, speed: 22, xp: 15,
+    id: 'mushroom', name: 'Hongo', zone: 1, hp: 114, dmg: 8, speed: 22, xp: 20,
     radius: 8, aggro: 145, range: 22, cooldown: 1.6, coins: [2, 5], kind: 'melee',
     materials: ['hierro'], color: '#c47a55', boss: false, renderScale: 1.5,
   },
   tinyZombie: {
-    id: 'tinyZombie', name: 'Zombi Diminuto', zone: 1, hp: 86, dmg: 6, speed: 28, xp: 10,
+    id: 'tinyZombie', name: 'Zombi Diminuto', zone: 1, hp: 86, dmg: 6, speed: 28, xp: 14,
     radius: 6, aggro: 130, range: 18, cooldown: 1.4, coins: [1, 4], kind: 'melee',
     materials: ['hueso'], color: '#8b9a72', boss: false, renderScale: 1.5,
   },
   bombGoblin: {
-    id: 'bombGoblin', name: 'Duende Bomba', zone: 2, hp: 247, dmg: 16, speed: 44, xp: 27,
+    id: 'bombGoblin', name: 'Duende Bomba', zone: 2, hp: 247, dmg: 16, speed: 44, xp: 36,
     radius: 8, aggro: 190, range: 92, cooldown: 2.2, coins: [4, 9], kind: 'ranged',
     projectile: 'bomb', materials: ['hierro', 'oro'], color: '#7c9a4c', boss: false, renderScale: 1.6,
   },
   orc: {
-    id: 'orc', name: 'Orco', zone: 2, hp: 247, dmg: 16, speed: 40, xp: 29,
+    id: 'orc', name: 'Orco', zone: 2, hp: 247, dmg: 16, speed: 40, xp: 39,
     radius: 9, aggro: 185, range: 24, cooldown: 1.35, coins: [5, 10], kind: 'melee',
     materials: ['hierro', 'hueso'], color: '#6f8a54', boss: false, renderScale: 1.6,
   },
   pumpkin: {
-    id: 'pumpkin', name: 'Calabaza Errante', zone: 2, hp: 171, dmg: 12, speed: 30, xp: 18,
+    id: 'pumpkin', name: 'Calabaza Errante', zone: 2, hp: 171, dmg: 12, speed: 30, xp: 24,
     radius: 7, aggro: 150, range: 20, cooldown: 1.5, coins: [3, 7], kind: 'melee',
     materials: ['esencia'], color: '#d08032', boss: false, renderScale: 1.5,
   },
   skeleton: {
-    id: 'skeleton', name: 'Esqueleto con Escudo', zone: 3, hp: 456, dmg: 26, speed: 36, xp: 48,
+    id: 'skeleton', name: 'Esqueleto con Escudo', zone: 3, hp: 456, dmg: 26, speed: 36, xp: 65,
     radius: 9, aggro: 200, range: 24, cooldown: 1.35, coins: [8, 15], kind: 'melee',
     defense: 4, materials: ['hueso', 'hierro'], color: '#d9d0b0', boss: false, renderScale: 1.7,
   },
   flyingEye: {
-    id: 'flyingEye', name: 'Ojo Volador', zone: 3, hp: 456, dmg: 26, speed: 44, xp: 50,
+    id: 'flyingEye', name: 'Ojo Volador', zone: 3, hp: 456, dmg: 26, speed: 44, xp: 68,
     radius: 8, aggro: 220, range: 110, cooldown: 2.3, coins: [8, 15], kind: 'ranged',
     projectile: 'dark', materials: ['esencia', 'hueso'], color: '#c07870', boss: false, renderScale: 1.6,
   },
   doc: {
-    id: 'doc', name: 'Doctor Errante', zone: 3, hp: 342, dmg: 20, speed: 32, xp: 34,
+    id: 'doc', name: 'Doctor Errante', zone: 3, hp: 342, dmg: 20, speed: 32, xp: 46,
     radius: 7, aggro: 170, range: 20, cooldown: 1.6, coins: [6, 12], kind: 'melee',
     materials: ['esencia'], color: '#b7a58c', boss: false, renderScale: 1.6,
   },
   iceBeast: {
-    id: 'iceBeast', name: 'Bestia de Hielo', zone: 4, hp: 760, dmg: 40, speed: 42, xp: 82,
+    id: 'iceBeast', name: 'Bestia de Hielo', zone: 4, hp: 760, dmg: 40, speed: 42, xp: 111,
     radius: 10, aggro: 220, range: 28, cooldown: 1.4, coins: [14, 24], kind: 'melee',
     materials: ['hielo', 'hierro'], color: '#9ad5ea', boss: false, renderScale: 1.8,
   },
   fallenKnight: {
-    id: 'fallenKnight', name: 'Caballero Caído', zone: 4, hp: 760, dmg: 40, speed: 36, xp: 86,
+    id: 'fallenKnight', name: 'Caballero Caído', zone: 4, hp: 760, dmg: 40, speed: 36, xp: 116,
     radius: 9, aggro: 210, range: 25, cooldown: 1.25, coins: [15, 26], kind: 'melee',
     defense: 6, materials: ['hielo', 'oro'], color: '#8ea4b8', boss: false, renderScale: 1.8,
   },
   specter: {
-    id: 'specter', name: 'Espectro de Élite', zone: 5, hp: 1235, dmg: 58, speed: 46, xp: 132,
+    id: 'specter', name: 'Espectro de Élite', zone: 5, hp: 1235, dmg: 58, speed: 46, xp: 178,
     radius: 9, aggro: 240, range: 115, cooldown: 2.1, coins: [25, 40], kind: 'ranged',
     projectile: 'dark', materials: ['abisal', 'esencia'], color: '#a86fc8', boss: false, renderScale: 2.0,
   },
   // Zona 1 - Nuevos enemigos
   bunnyHopper: {
-    id: 'bunnyHopper', name: 'Conejo Saltarín', zone: 1, hp: 67, dmg: 5, speed: 50, xp: 8,
+    id: 'bunnyHopper', name: 'Conejo Saltarín', zone: 1, hp: 67, dmg: 5, speed: 50, xp: 11,
     radius: 5, aggro: 120, range: 16, cooldown: 1.2, coins: [1, 3], kind: 'melee',
     materials: ['hierro'], color: '#c8b8a0', boss: false, renderScale: 1.4,
   },
   firefly: {
-    id: 'firefly', name: 'Luciérnaga Brillante', zone: 1, hp: 48, dmg: 4, speed: 60, xp: 6,
+    id: 'firefly', name: 'Luciérnaga Brillante', zone: 1, hp: 48, dmg: 4, speed: 60, xp: 8,
     radius: 4, aggro: 100, range: 80, cooldown: 1.8, coins: [1, 2], kind: 'ranged',
     projectile: 'light', materials: ['esencia'], color: '#fff8a0', boss: false, renderScale: 1.2,
   },
   // Zona 2 - Nuevos enemigos
   thornBeast: {
-    id: 'thornBeast', name: 'Bestia Espinosa', zone: 2, hp: 285, dmg: 18, speed: 32, xp: 32,
+    id: 'thornBeast', name: 'Bestia Espinosa', zone: 2, hp: 285, dmg: 18, speed: 32, xp: 43,
     radius: 8, aggro: 170, range: 22, cooldown: 1.5, coins: [5, 10], kind: 'melee',
     defense: 2, materials: ['esencia', 'hueso'], color: '#6b8e5a', boss: false, renderScale: 1.7,
   },
   mossWalker: {
-    id: 'mossWalker', name: 'Caminante de Musgo', zone: 2, hp: 266, dmg: 15, speed: 28, xp: 28,
+    id: 'mossWalker', name: 'Caminante de Musgo', zone: 2, hp: 266, dmg: 15, speed: 28, xp: 38,
     radius: 9, aggro: 160, range: 100, cooldown: 2.0, coins: [4, 8], kind: 'ranged',
     projectile: 'nature', materials: ['esencia', 'hierro'], color: '#5d8a4e', boss: false, renderScale: 1.6,
   },
   // Zona 3 - Nuevos enemigos
   cursedKnight: {
-    id: 'cursedKnight', name: 'Caballero Maldito', zone: 3, hp: 608, dmg: 32, speed: 34, xp: 62,
+    id: 'cursedKnight', name: 'Caballero Maldito', zone: 3, hp: 608, dmg: 32, speed: 34, xp: 84,
     radius: 10, aggro: 210, range: 26, cooldown: 1.3, coins: [12, 20], kind: 'melee',
     defense: 8, materials: ['hueso', 'oro'], color: '#8b7a9a', boss: false, renderScale: 1.8,
   },
   shadowStalker: {
-    id: 'shadowStalker', name: 'Acechador Sombrío', zone: 3, hp: 380, dmg: 28, speed: 50, xp: 55,
+    id: 'shadowStalker', name: 'Acechador Sombrío', zone: 3, hp: 380, dmg: 28, speed: 50, xp: 74,
     radius: 8, aggro: 230, range: 120, cooldown: 2.2, coins: [10, 18], kind: 'ranged',
     projectile: 'shadow', materials: ['esencia', 'abisal'], color: '#4a3a5e', boss: false, renderScale: 1.7,
   },
   // Zona 4 - Nuevos enemigos
   frostWyrm: {
-    id: 'frostWyrm', name: 'Vermis de Escarcha', zone: 4, hp: 950, dmg: 48, speed: 38, xp: 100,
+    id: 'frostWyrm', name: 'Vermis de Escarcha', zone: 4, hp: 950, dmg: 48, speed: 38, xp: 135,
     radius: 12, aggro: 250, range: 30, cooldown: 1.5, coins: [20, 32], kind: 'melee',
     materials: ['hielo', 'oro'], color: '#a8d0e8', boss: false, renderScale: 2.0,
   },
   blizzardSpirit: {
-    id: 'blizzardSpirit', name: 'Espíritu de Ventisca', zone: 4, hp: 665, dmg: 42, speed: 48, xp: 92,
+    id: 'blizzardSpirit', name: 'Espíritu de Ventisca', zone: 4, hp: 665, dmg: 42, speed: 48, xp: 124,
     radius: 9, aggro: 240, range: 130, cooldown: 2.3, coins: [18, 28], kind: 'ranged',
     projectile: 'ice', materials: ['hielo', 'esencia'], color: '#c8e8f8', boss: false, renderScale: 1.8,
   },
   // Zona 5 - Nuevos enemigos
   voidWalker: {
-    id: 'voidWalker', name: 'Caminante del Vacío', zone: 5, hp: 1368, dmg: 62, speed: 42, xp: 150,
+    id: 'voidWalker', name: 'Caminante del Vacío', zone: 5, hp: 1368, dmg: 62, speed: 42, xp: 203,
     radius: 10, aggro: 260, range: 120, cooldown: 2.0, coins: [30, 48], kind: 'ranged',
     projectile: 'void', materials: ['abisal', 'esencia'], color: '#6a2a7e', boss: false, renderScale: 2.1,
   },
   abyssMaw: {
-    id: 'abyssMaw', name: 'Fauces Abisales', zone: 5, hp: 1710, dmg: 70, speed: 30, xp: 180,
+    id: 'abyssMaw', name: 'Fauces Abisales', zone: 5, hp: 1710, dmg: 70, speed: 30, xp: 243,
     radius: 14, aggro: 220, range: 35, cooldown: 1.8, coins: [35, 55], kind: 'melee',
     defense: 10, materials: ['abisal', 'hueso'], color: '#3a1a4e', boss: false, renderScale: 2.3,
   },
   soulHarvester: {
-    id: 'soulHarvester', name: 'Cosechador de Almas', zone: 5, hp: 1045, dmg: 65, speed: 52, xp: 160,
+    id: 'soulHarvester', name: 'Cosechador de Almas', zone: 5, hp: 1045, dmg: 65, speed: 52, xp: 216,
     radius: 9, aggro: 280, range: 140, cooldown: 2.5, coins: [28, 44], kind: 'ranged',
     projectile: 'soul', materials: ['abisal', 'oro'], color: '#8a3aae', boss: false, renderScale: 2.0,
   },
   // Zona 6 - Ciénaga
   bogSlime: {
-    id: 'bogSlime', name: 'Slime Cienagoso', zone: 6, hp: 1615, dmg: 75, speed: 28, xp: 200,
+    id: 'bogSlime', name: 'Slime Cienagoso', zone: 6, hp: 1615, dmg: 75, speed: 28, xp: 270,
     radius: 12, aggro: 200, range: 28, cooldown: 1.6, coins: [40, 60], kind: 'melee',
     materials: ['abisal', 'esencia'], color: '#4a6b3a', boss: false, renderScale: 2.2,
   },
   mosquitoSwarm: {
-    id: 'mosquitoSwarm', name: 'Enjambre Mosquito', zone: 6, hp: 760, dmg: 55, speed: 70, xp: 140,
+    id: 'mosquitoSwarm', name: 'Enjambre Mosquito', zone: 6, hp: 760, dmg: 55, speed: 70, xp: 189,
     radius: 7, aggro: 300, range: 150, cooldown: 2.8, coins: [25, 40], kind: 'ranged',
     projectile: 'poison', materials: ['esencia'], color: '#2a3a2a', boss: false, renderScale: 1.5,
   },
   rotWorm: {
-    id: 'rotWorm', name: 'Gusano Putrefacto', zone: 6, hp: 1482, dmg: 68, speed: 32, xp: 180,
+    id: 'rotWorm', name: 'Gusano Putrefacto', zone: 6, hp: 1482, dmg: 68, speed: 32, xp: 243,
     radius: 11, aggro: 220, range: 30, cooldown: 1.7, coins: [38, 58], kind: 'melee',
     defense: 5, materials: ['hueso', 'abisal'], color: '#5a6b4a', boss: false, renderScale: 2.1,
   },
   willowWisp: {
-    id: 'willowWisp', name: 'Fatuo del Sauce', zone: 6, hp: 988, dmg: 60, speed: 55, xp: 160,
+    id: 'willowWisp', name: 'Fatuo del Sauce', zone: 6, hp: 988, dmg: 60, speed: 55, xp: 216,
     radius: 8, aggro: 280, range: 160, cooldown: 2.4, coins: [32, 50], kind: 'ranged',
     projectile: 'willow', materials: ['esencia', 'oro'], color: '#8aa87a', boss: false, renderScale: 1.8,
   },
   // Zona 7 - Volcán
   lavaElemental: {
-    id: 'lavaElemental', name: 'Elemental de Lava', zone: 7, hp: 2090, dmg: 85, speed: 30, xp: 250,
+    id: 'lavaElemental', name: 'Elemental de Lava', zone: 7, hp: 2090, dmg: 85, speed: 30, xp: 338,
     radius: 13, aggro: 250, range: 32, cooldown: 1.5, coins: [50, 75], kind: 'melee',
     materials: ['hierro', 'oro'], color: '#ff5a2a', boss: false, renderScale: 2.4,
   },
   ashGolem: {
-    id: 'ashGolem', name: 'Gólem de Ceniza', zone: 7, hp: 2470, dmg: 78, speed: 22, xp: 280,
+    id: 'ashGolem', name: 'Gólem de Ceniza', zone: 7, hp: 2470, dmg: 78, speed: 22, xp: 378,
     radius: 15, aggro: 200, range: 28, cooldown: 1.8, coins: [55, 82], kind: 'melee',
     defense: 12, materials: ['hierro', 'hueso'], color: '#4a3a3a', boss: false, renderScale: 2.5,
   },
   emberBat: {
-    id: 'emberBat', name: 'Murciélago de Brasa', zone: 7, hp: 912, dmg: 65, speed: 65, xp: 180,
+    id: 'emberBat', name: 'Murciélago de Brasa', zone: 7, hp: 912, dmg: 65, speed: 65, xp: 243,
     radius: 7, aggro: 320, range: 180, cooldown: 2.6, coins: [30, 48], kind: 'ranged',
     projectile: 'fire', materials: ['esencia', 'oro'], color: '#ff8a3a', boss: false, renderScale: 1.6,
   },
   pyroclast: {
-    id: 'pyroclast', name: 'Piroclasto Vivo', zone: 7, hp: 1235, dmg: 72, speed: 40, xp: 210,
+    id: 'pyroclast', name: 'Piroclasto Vivo', zone: 7, hp: 1235, dmg: 72, speed: 40, xp: 284,
     radius: 10, aggro: 260, range: 140, cooldown: 2.2, coins: [38, 58], kind: 'ranged',
     projectile: 'lava', materials: ['oro', 'esencia'], color: '#ffaa2a', boss: false, renderScale: 1.9,
   },
   // Zona 8 - Celestial
   lightSentinel: {
-    id: 'lightSentinel', name: 'Centinela de Luz', zone: 8, hp: 2660, dmg: 95, speed: 35, xp: 320,
+    id: 'lightSentinel', name: 'Centinela de Luz', zone: 8, hp: 2660, dmg: 95, speed: 35, xp: 432,
     radius: 12, aggro: 220, range: 30, cooldown: 1.4, coins: [60, 90], kind: 'melee',
     defense: 8, materials: ['oro', 'esencia'], color: '#fff8c8', boss: false, renderScale: 2.3,
   },
   cherub: {
-    id: 'cherub', name: 'Querubín Guardián', zone: 8, hp: 1330, dmg: 82, speed: 58, xp: 240,
+    id: 'cherub', name: 'Querubín Guardián', zone: 8, hp: 1330, dmg: 82, speed: 58, xp: 324,
     radius: 8, aggro: 280, range: 160, cooldown: 2.5, coins: [40, 62], kind: 'ranged',
     projectile: 'holy', materials: ['esencia', 'oro'], color: '#ffe8a8', boss: false, renderScale: 1.7,
   },
   starGuardian: {
-    id: 'starGuardian', name: 'Guardián Estelar', zone: 8, hp: 1900, dmg: 90, speed: 42, xp: 280,
+    id: 'starGuardian', name: 'Guardián Estelar', zone: 8, hp: 1900, dmg: 90, speed: 42, xp: 378,
     radius: 10, aggro: 250, range: 150, cooldown: 2.3, coins: [50, 75], kind: 'ranged',
     projectile: 'star', materials: ['oro', 'esencia'], color: '#e8d8a8', boss: false, renderScale: 2.0,
   },
   hallowKnight: {
-    id: 'hallowKnight', name: 'Caballero Sagrado', zone: 8, hp: 2280, dmg: 88, speed: 38, xp: 300,
+    id: 'hallowKnight', name: 'Caballero Sagrado', zone: 8, hp: 2280, dmg: 88, speed: 38, xp: 405,
     radius: 11, aggro: 240, range: 32, cooldown: 1.6, coins: [55, 82], kind: 'melee',
     defense: 10, materials: ['hierro', 'oro'], color: '#f8e8b8', boss: false, renderScale: 2.2,
   },
@@ -468,50 +468,50 @@ export const RPG_ENEMIES = {
 export const RPG_BOSSES = {
   golem: {
     id: 'golem', name: 'Mecha-Stone Golem', zone: 1, hp: 855, dmg: 18, speed: 24,
-    radius: 22, coins: 80, chestTier: 2, xp: 160, color: '#9ca5b0', accent: '#69d8e8',
+    radius: 22, coins: 108, chestTier: 2, xp: 216, color: '#9ca5b0', accent: '#69d8e8',
     attacks: ['slam', 'rocks'], enrage: 0.35, renderScale: 2.2,
     lore: 'Una estatua de guerra que despertó con el primer terremoto.',
   },
   nightborne: {
     id: 'nightborne', name: 'NightBorne Warrior', zone: 2, hp: 1710, dmg: 30, speed: 34,
-    radius: 20, coins: 180, chestTier: 3, xp: 320, color: '#9c76c8', accent: '#c58cff',
+    radius: 20, coins: 243, chestTier: 3, xp: 432, color: '#9c76c8', accent: '#c58cff',
     attacks: ['charge', 'darkBurst'], enrage: 0.35, renderScale: 2.3,
     lore: 'Un campeón sin rostro que carga contra la luz.',
   },
   necromancer: {
     id: 'necromancer', name: 'Necromancer', zone: 3, hp: 3040, dmg: 44, speed: 26,
-    radius: 20, coins: 350, chestTier: 3, xp: 560, color: '#7d5a97', accent: '#ce4a5a',
+    radius: 20, coins: 473, chestTier: 3, xp: 756, color: '#7d5a97', accent: '#ce4a5a',
     attacks: ['darkRay', 'summon'], enrage: 0.3, renderScale: 2.4,
     lore: 'Habla con los muertos y les pide que se levanten otra vez.',
   },
   frost: {
     id: 'frost', name: 'Frost Guardian', zone: 4, hp: 5320, dmg: 62, speed: 28,
-    radius: 24, coins: 650, chestTier: 4, xp: 900, color: '#8fd6ee', accent: '#d6f5ff',
+    radius: 24, coins: 878, chestTier: 4, xp: 1215, color: '#8fd6ee', accent: '#d6f5ff',
     attacks: ['iceWave', 'slam'], enrage: 0.32, renderScale: 2.5,
     lore: 'El centinela de hielo que congela a quien huye de la tundra.',
   },
   bringer: {
     id: 'bringer', name: 'Bringer of Death', zone: 5, hp: 9120, dmg: 85, speed: 32,
-    radius: 25, coins: 1200, chestTier: 4, xp: 1600, color: '#5a2e6e', accent: '#e05aef',
+    radius: 25, coins: 1620, chestTier: 4, xp: 2160, color: '#5a2e6e', accent: '#e05aef',
     attacks: ['scythe', 'abyssHands', 'teleport'], enrage: 0.25, final: true, renderScale: 2.6,
     lore: 'El segador que recoge las almas que el abismo dejó atrás.',
   },
   // Nuevos jefes para zonas 6-8
   bogWitch: {
     id: 'bogWitch', name: 'Bruja del Lodo', zone: 6, hp: 13680, dmg: 105, speed: 26,
-    radius: 26, coins: 2000, chestTier: 5, xp: 2400, color: '#2a4a2a', accent: '#6a9a5a',
+    radius: 26, coins: 2700, chestTier: 5, xp: 3240, color: '#2a4a2a', accent: '#6a9a5a',
     attacks: ['bogBurst', 'summonSwarm', 'willowBind'], enrage: 0.3, renderScale: 2.6,
     lore: 'El sauce llorón es su trono, la ciénaga su reino.',
   },
   magmaLord: {
     id: 'magmaLord', name: 'Señor del Magma', zone: 7, hp: 18240, dmg: 125, speed: 28,
-    radius: 28, coins: 2800, chestTier: 5, xp: 3200, color: '#aa2a1a', accent: '#ff6a3a',
+    radius: 28, coins: 3780, chestTier: 5, xp: 4320, color: '#aa2a1a', accent: '#ff6a3a',
     attacks: ['magmaWave', 'meteorRain', 'lavaSurge'], enrage: 0.28, renderScale: 2.6,
     lore: 'El volcán late con su corazón de fuego.',
   },
   archon: {
     id: 'archon', name: 'El Arcón Eterno', zone: 8, hp: 22800, dmg: 140, speed: 30,
-    radius: 30, coins: 4000, chestTier: 5, xp: 4000, color: '#f8e8c8', accent: '#fff8d8',
+    radius: 30, coins: 5400, chestTier: 5, xp: 5400, color: '#f8e8c8', accent: '#fff8d8',
     attacks: ['divineRay', 'starfall', 'holyNova', 'judgment'], enrage: 0.25, final: true, renderScale: 2.6,
     lore: 'La luz más pura juzga a quienes se atreven a ascender.',
   },
@@ -858,9 +858,9 @@ export const RPG_ZONE_LEGEND = RPG_ZONES.map((z) => ({
 }));
 
 export const RPG_QUESTS = [
-  { id: "q_pradera", npc: "npc-captain", title: "Patrulla de la Capital", desc: "Derrota 5 enemigos en el continente.", goal: 5, stat: "kills", reward: { coins: 120, xp: 90, mat: "iron", qty: 4 } },
-  { id: "q_golem", npc: "npc-smith", title: "Corazón de Piedra", desc: "Derrota al Mecha-Stone Golem en Pradera.", goal: 1, trophy: "golem", reward: { coins: 260, xp: 180, mat: "gold", qty: 3 } },
-  { id: "q_bosque", npc: "npc-innkeeper", title: "Sombra del Bosque", desc: "Derrota al NightBorne Warrior en Bosque Encantado.", goal: 1, trophy: "nightborne", reward: { coins: 450, xp: 320, mat: "essence", qty: 3 } },
-  { id: "q_ruinas", npc: "npc-captain", title: "Señor de las Catacumbas", desc: "Derrota al Necromancer en Ruinas Antiguas.", goal: 1, trophy: "necromancer", reward: { coins: 700, xp: 500, mat: "crystal", qty: 3 } },
-  { id: "q_volcan", npc: "npc-smith", title: "Forja Infernal", desc: "Derrota al Señor del Magma en Volcán Infernal.", goal: 1, trophy: "magmaLord", reward: { coins: 1200, xp: 900, mat: "essence", qty: 6 } },
+  { id: "q_pradera", npc: "npc-captain", title: "Patrulla de la Capital", desc: "Derrota 5 enemigos en el continente.", goal: 5, stat: "kills", reward: { coins: 162, xp: 122, mat: "iron", qty: 4 } },
+  { id: "q_golem", npc: "npc-smith", title: "Corazón de Piedra", desc: "Derrota al Mecha-Stone Golem en Pradera.", goal: 1, trophy: "golem", reward: { coins: 351, xp: 243, mat: "gold", qty: 3 } },
+  { id: "q_bosque", npc: "npc-innkeeper", title: "Sombra del Bosque", desc: "Derrota al NightBorne Warrior en Bosque Encantado.", goal: 1, trophy: "nightborne", reward: { coins: 608, xp: 432, mat: "essence", qty: 3 } },
+  { id: "q_ruinas", npc: "npc-captain", title: "Señor de las Catacumbas", desc: "Derrota al Necromancer en Ruinas Antiguas.", goal: 1, trophy: "necromancer", reward: { coins: 945, xp: 675, mat: "crystal", qty: 3 } },
+  { id: "q_volcan", npc: "npc-smith", title: "Forja Infernal", desc: "Derrota al Señor del Magma en Volcán Infernal.", goal: 1, trophy: "magmaLord", reward: { coins: 1620, xp: 1215, mat: "essence", qty: 6 } },
 ];
