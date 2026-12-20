@@ -2210,8 +2210,12 @@ export class AdventureScene extends BaseScene {
       this.drawEnemyFallback(ctx, e, def);
       return;
     }
-    const idx = Math.floor(e.animT * (meta.fps || 6)) % meta.frames;
-    const sx = idx * meta.frameW;
+    const cols = Math.max(1, Math.round(img.width / meta.frameW));
+    const rows = Math.max(1, Math.round(img.height / meta.frameH));
+    const totalFrames = meta.frames > 0 ? Math.min(meta.frames, cols * rows) : cols * rows;
+    const idx = Math.floor(e.animT * (meta.fps || 6)) % totalFrames;
+    const sx = (idx % cols) * meta.frameW;
+    const sy = Math.floor(idx / cols) * meta.frameH;
     // Use explicit renderScale from enemy definition (with elite scaling)
     const baseScale = def.renderScale || 1.5;
     // Elite enemies (higher tier zones) get 1.5x scale
@@ -2251,7 +2255,7 @@ export class AdventureScene extends BaseScene {
     ctx.translate(Math.round(e.x + shakeX), Math.round(e.y + 3 + hopY));
     ctx.scale(flipX * sxScale, syScale);
     if (tilt) ctx.rotate(tilt);
-    ctx.drawImage(img, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh);
+    ctx.drawImage(img, sx, sy, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh);
     if (white) { ctx.globalAlpha = alpha * flash; ctx.drawImage(white, sx, 0, meta.frameW, meta.frameH, Math.round(-dw / 2), Math.round(-dh), dw, dh); }
     ctx.restore();
     if (e.dead) return;

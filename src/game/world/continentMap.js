@@ -3,8 +3,8 @@ import { RPG_ZONES } from '../../shared/rpg.js';
 
 export const WORLD_TILES_W = 512;
 export const WORLD_TILES_H = 384;
-export const WORLD_PX_W = WORLD_TILES_W * TILE_UNITS; // 8192
-export const WORLD_PX_H = WORLD_TILES_H * TILE_UNITS; // 6144
+export const WORLD_PX_W = WORLD_TILES_W * TILE_UNITS;
+export const WORLD_PX_H = WORLD_TILES_H * TILE_UNITS;
 
 function hash(x, y, s = 1) {
   let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0;
@@ -23,14 +23,9 @@ function smoothNoise(x, y, scale, seed) {
 }
 
 export function fbm2d(wx, wy, seed = 42) {
-  return (
-    smoothNoise(wx, wy, 900, seed) * 0.55 +
-    smoothNoise(wx, wy, 360, seed + 19) * 0.30 +
-    smoothNoise(wx, wy, 130, seed + 53) * 0.15
-  );
+  return smoothNoise(wx, wy, 900, seed) * 0.55 + smoothNoise(wx, wy, 360, seed + 19) * 0.30 + smoothNoise(wx, wy, 130, seed + 53) * 0.15;
 }
 
-// Centros geográficos orgánicos de las 8 regiones (sin bordes rectos)
 const BIOME_SEEDS = [
   { id: 'pradera',   x: 1650, y: 4650, weight: 1.25 },
   { id: 'bosque',    x: 1550, y: 2750, weight: 1.15 },
@@ -43,31 +38,20 @@ const BIOME_SEEDS = [
 ];
 
 export const CONTINENT_ROADS = [
-  // Carretera Real Norte: Capital -> Bosque Encantado -> Paso de Montaña -> Tundra
-  [[1480, 4720], [1520, 4200], [1460, 3680], [1550, 3100], [1480, 2450], [1580, 1850], [1620, 1320], [1520, 680]],
-  // Carretera Real Este: Capital -> Fortaleza del Guardián -> Puente del Río -> Ruinas Antiguas -> Ciénaga
-  [[1480, 4720], [2150, 4620], [2780, 4680], [3350, 4720], [4120, 4650], [4850, 4520], [5480, 4550], [6450, 4480]],
-  // Sendero Norte: Tundra -> Umbral del Abismo -> Volcán Infernal
-  [[1620, 1320], [2450, 1380], [3120, 1520], [3850, 1480], [4680, 1420], [5550, 1280]],
-  // Ascenso Celestial: Ciénaga -> Senda de Nubes -> Reino Celestial
-  [[6450, 4480], [6780, 3550], [7050, 2650], [7220, 1850], [7280, 920]],
-  // Ruta Secundaria Central: Bosque -> Ruinas Antiguas (atajo por desfiladero)
+  [[1480, 4720], [1520, 4200], [1480, 3820], [1550, 3100], [1520, 2350], [1580, 1850], [1620, 1320], [1360, 620]],
+  [[1480, 4720], [2420, 4580], [2680, 4660], [3250, 4680], [4120, 4650], [4680, 4340], [5480, 4550], [6450, 4480], [7180, 4260]],
+  [[1620, 1320], [2650, 1400], [2850, 1450], [3780, 900], [4680, 1420], [4880, 1420], [5720, 820]],
+  [[6450, 4480], [7050, 2650], [7120, 2450], [7280, 920], [7420, 680]],
   [[1550, 3100], [2480, 3380], [3320, 3880], [4120, 4650]],
 ];
 
+const SAFE_HUBS = [, [2420, 4580, 240], [1550, 3100, 260], [1520, 2350, 240],
+, [4680, 4340, 240], [1520, 680, 280], [1360, 620, 240],
+, [3780, 900, 240], [6450, 4480, 280], [7180, 4260, 240],
+, [5720, 820, 240], [7280, 920, 280], [7420, 680, 240],
+];
+
 export function sampleContinent(wx, wy) {
-  // 1. Forma orgánica del continente + archipiélagos e islas
-  const nx = (wx - WORLD_PX_W * 0.5) / (WORLD_PX_W * 0.46);
-  const ny = (wy - WORLD_PX_H * 0.5) / (WORLD_PX_H * 0.45);
-  const radial = Math.hypot(nx * 0.92, ny * 1.02);
-  const coastNoise = fbm2d(wx, wy, 101);
-  let elevation = 1.08 - radial * 0.88 + (coastNoise - 0.5) * 0.52;
-
-  // Islas celestiales y archipiélagos en esquinas
-  if (wx > 6400 && wy < 2400) elevation += 0.25;
-  if (Math.hypot(wx - 680, wy - 5480) < 340) elevation += 0.35; // Isla del Sur
-
-  // 2. Red de carreteras principales y senderos
   let roadDist = 9999;
   for (const poly of CONTINENT_ROADS) {
     for (let i = 0; i < poly.length - 1; i++) {
@@ -78,38 +62,36 @@ export function sampleContinent(wx, wy) {
       if (d < roadDist) roadDist = d;
     }
   }
-  const onRoad = roadDist < 34;
+  const onRoad = roadDist < 42;
+  const nearHub = SAFE_HUBS.some(([hx, hy, hr]) => Math.hypot(wx - hx, wy - hy) < hr);
 
-  // 3. Ríos sinuosos y lagos naturales
-  const river1X = 2960 + Math.sin(wy * 0.0018) * 210 + (fbm2d(wx, wy, 211) - 0.5) * 180;
-  const river2X = 5280 + Math.cos(wy * 0.0021) * 190 + (fbm2d(wx, wy, 307) - 0.5) * 160;
-  const inRiver = (Math.abs(wx - river1X) < 42 && wy > 1100 && wy < 5650) ||
-                  (Math.abs(wx - river2X) < 38 && wy > 1600 && wy < 5500);
-  const inLake = Math.hypot(wx - 1080, wy - 4980) < 165 || Math.hypot(wx - 4380, wy - 4250) < 150;
+  const nx = (wx - WORLD_PX_W * 0.5) / (WORLD_PX_W * 0.47);
+  const ny = (wy - WORLD_PX_H * 0.5) / (WORLD_PX_H * 0.46);
+  const radial = Math.hypot(nx * 0.9, ny * 0.98);
+  const coastNoise = fbm2d(wx, wy, 101);
+  let elevation = 1.15 - radial * 0.82 + (coastNoise - 0.5) * 0.45;
+  if (nearHub || onRoad || (wx > 6200 && wy < 2600)) elevation = Math.max(elevation, 0.52);
 
-  // 4. Selección orgánica de bioma con transición suave por ruido fractal
-  const warpX = wx + (fbm2d(wx, wy, 401) - 0.5) * 680;
-  const warpY = wy + (fbm2d(wx, wy, 509) - 0.5) * 680;
-  let best = BIOME_SEEDS[0], second = BIOME_SEEDS[1];
-  let bestD = Infinity, secondD = Infinity;
+  const river1X = 2960 + Math.sin(wy * 0.0018) * 190;
+  const river2X = 5280 + Math.cos(wy * 0.0021) * 170;
+  const inRiver = !nearHub && ((Math.abs(wx - river1X) < 38 && wy > 1200 && wy < 5600) || (Math.abs(wx - river2X) < 36 && wy > 1650 && wy < 5450));
+  const inLake = !nearHub && (Math.hypot(wx - 1020, wy - 5040) < 150 || Math.hypot(wx - 4380, wy - 4120) < 130);
+
+  const warpX = wx + (fbm2d(wx, wy, 401) - 0.5) * 580;
+  const warpY = wy + (fbm2d(wx, wy, 509) - 0.5) * 580;
+  let best = BIOME_SEEDS[0], second = BIOME_SEEDS[1], bestD = Infinity, secondD = Infinity;
   for (const s of BIOME_SEEDS) {
     const d = Math.hypot(warpX - s.x, warpY - s.y) / s.weight;
     if (d < bestD) { second = best; secondD = bestD; best = s; bestD = d; }
     else if (d < secondD) { second = s; secondD = d; }
   }
-  const transition = Math.min(1, Math.max(0, (secondD - bestD) / 260));
+  const transition = Math.min(1, Math.max(0, (secondD - bestD) / 240));
   const zoneObj = RPG_ZONES.find(z => z.id === best.id) || RPG_ZONES[0];
 
-  // 5. Cordilleras montañosas naturales entre regiones (con pasos abiertos en carreteras)
-  const ridge = Math.abs(fbm2d(wx * 1.4, wy * 1.4, 613) - 0.5);
-  const isCliff = !onRoad && elevation > 0.34 && ridge < 0.032 && transition < 0.35;
-
-  const isOcean = elevation < 0.24 && !onRoad;
-  const isWater = !onRoad && (isOcean || inRiver || inLake);
+  const isOcean = elevation < 0.22 && !onRoad && !nearHub;
+  const isWater = !onRoad && !nearHub && (isOcean || inRiver || inLake);
   const isBridge = onRoad && (isOcean || inRiver || inLake);
+  const isCliff = false; // Sin muros aleatorios que bloqueen el mapa
 
-  return {
-    elevation, onRoad, isWater, isOcean, isBridge, isCliff,
-    zone: zoneObj, blendZone: second.id, transition,
-  };
+  return { elevation, onRoad, isWater, isOcean, isBridge, isCliff, zone: zoneObj, blendZone: second.id, transition };
 }
